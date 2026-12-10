@@ -1,0 +1,35 @@
+/* Glass theme: the Coral theme with the glass layer on top.
+   The theme sets html[data-reel][data-glass] together, so every colour, type,
+   accent, size, radius and shadow geometry comes from the Coral theme
+   (reel.css) untouched. The rules below change surfaces only: the page
+   background becomes a picture, and the plain card surfaces become
+   translucent. Nothing here sets a text colour, a border colour or an accent,
+   and the coloured cards (the orange hero, the teal Class average) are left
+   exactly as Coral draws them. Every selector needs both attributes, so Coral
+   on its own and every other theme are untouched. */
+html[data-reel][data-glass] body{background:#F4EEE7 url(/bg/glass1.jpg) center/cover fixed no-repeat}
+
+/* Plain surfaces: Coral's own surface colours, with alpha, so the picture
+   shows through without the card changing hue. .stat is the student course
+   page's KPI tile, .kpi the teacher course page's. */
+html[data-reel][data-glass] .stat:not(.hero):not(.teal),
+html[data-reel][data-glass] .kpi{
+  background:rgba(244,238,231,.62)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.4);
+  backdrop-filter:blur(16px) saturate(1.4);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 10px 26px rgba(24,18,12,.12)!important;
+}
+/* The one tinted tile keeps its own tint, also with alpha. */
+html[data-reel][data-glass] .kpi.warn{background:rgba(241,226,214,.66)!important}
+html[data-reel][data-glass] [data-theme] .kpi.warn{background:rgba(246,230,217,.66)!important}
+
+html[data-reel][data-glass] .panel,
+html[data-reel][data-glass] .card,
+html[data-reel][data-glass] .card.course,
+html[data-reel][data-glass] section.panel,
+html[data-reel][data-glass] .overall .panel{
+  background:rgba(255,255,255,.55)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.4);
+  backdrop-filter:blur(16px) saturate(1.4);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 10px 26px rgba(24,18,12,.12)!important;
+}

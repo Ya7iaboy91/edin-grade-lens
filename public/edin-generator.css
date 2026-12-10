@@ -1,0 +1,88 @@
+/* EDIN palette for the Course Outline Generator frame (/generator/?embed=1).
+   The generator is its own document with its own stylesheet (olive #3f5a1d,
+   gold #c9a53c, cream #e6d9a8, forest-green sidebar). This file is loaded into
+   that document after its own styles, so it only overrides colour.
+
+   Same roles as src/edin.css: white ground, navy #0E156B for structure, key
+   figures and data, burgundy #8F0D40 for the brand mark and for anything that
+   warns or destroys. No green, amber or cream is left.
+
+   Contrast, measured on the pairs this file sets: body text #1A1428 on #FFFFFF
+   17.9:1, muted #5F5A72 on #FFFFFF 6.58:1, navy on #FFFFFF 15.69:1, white on
+   navy 15.69:1, white on burgundy 9.13:1, sidebar caps #BDC1E9 on #0E156B
+   10.2:1, field border #8F93A8 on #FFFFFF 3.04:1, focus ring #0E156B 15.69:1. */
+
+:root{
+  --brand:#0E156B;--accent:#8F0D40;--ink:#1A1428;--mut:#5F5A72;
+  --sh-sm:0 1px 2px rgba(14,21,107,.05),0 2px 8px rgba(14,21,107,.06);
+  --sh-md:0 2px 4px rgba(14,21,107,.07),0 8px 24px rgba(14,21,107,.10);
+}
+
+/* ground */
+body{color:#1A1428;background:#FFFFFF;background-attachment:initial}
+:focus-visible{outline:2px solid #0E156B;outline-offset:2px}
+
+/* sidebar: the navy surface, burgundy only on the primary action */
+.sidebar{background:linear-gradient(185deg,#0E156B,#1B2480);border-right:1px solid #D9DBE6;color:#FFFFFF}
+.sidebar h1{color:#FFFFFF}
+.sidebar .cap{color:#BDC1E9}
+.sidebar .hd{color:#9CA2DC}
+.sidebar .save,.sidebar .note{color:#BDC1E9}
+.sidebar button.btn{background:rgba(255,255,255,.10);color:#EDEFF8}
+.sidebar button.btn:hover{background:rgba(255,255,255,.18)}
+.sidebar button.btn.primary{background:#8F0D40;color:#FFFFFF}
+.sidebar button.btn.primary:hover{background:#7A0B36}
+.sidebar .expbadge{background:#8F0D40;color:#FFFFFF}
+.sidebar button.btn#dashExit,.sidebar button.btn#dashExit:hover{background:#8F0D40;color:#FFFFFF}
+
+/* tabs, cards, rules */
+.tabs{border-bottom:1px solid #D9DBE6;background:#FFFFFF}
+.tabs .tb{color:#5F5A72}
+.tabs .tb:hover{background:#EDEFF8;color:#0E156B}
+.tabs .tb.active{background:#0E156B;color:#FFFFFF;border-color:#0E156B}
+.card,.rowblock,.pols .polcard{background:#FFFFFF;border:1px solid #D9DBE6;box-shadow:var(--sh-sm)}
+.card h3,.card .cardtitle,.sidebar h1,.pols .polcard h3{color:#0E156B}
+.card .caption,.foot{color:#5F5A72}
+.rule,.rowblock{border-color:#D9DBE6}
+.gridhead{color:#0E156B}
+.gridhead span,.field label,.rowblock .lbl{color:#0E156B}
+.clsrow,.card-grading .row{background:#FAFAFD}
+.coverph,.coverpick{background:#F4F5FA;border-color:#D9DBE6}
+
+/* fields: a 3:1 boundary and a navy focus ring */
+.field input[type=text],.field input[type=number],.field textarea,
+.field select,input,select,textarea{border:1px solid #8F93A8;background:#FFFFFF;color:#1A1428}
+.field input:focus,.field textarea:focus,.field select:focus,
+input:focus,select:focus,textarea:focus{border-color:#0E156B;box-shadow:0 0 0 3px rgba(14,21,107,.16)}
+.field input::placeholder,.field textarea::placeholder{color:#5F5A72}
+option{background:#FFFFFF;color:#1A1428}
+
+/* buttons: navy is the neutral action, burgundy the brand or the destructive one */
+.minibtn{border:1px solid #8F93A8;background:#FFFFFF;color:#1A1428}
+.minibtn:hover{border-color:#0E156B;color:#0E156B}
+.btn-add-lecture{background:#FFFFFF;border:1px solid #0E156B;color:#0E156B}
+.btn-add-lecture:hover{background:#EDEFF8}
+.btn-add-group{background:#FFFFFF;border:1px solid #0E156B;color:#0E156B}
+.btn-add-group:hover{background:#EDEFF8}
+.btn-rm-lecture,.delbtn{color:#8F0D40}
+.btn-rm-lecture:hover,.delbtn:hover{background:#F8E9F0;border-color:#B3557D}
+.delbtn:disabled{color:#5F5A72;border-color:#D9DBE6}
+a{color:#0E156B}
+.preview img,.coverpick img{border-color:#D9DBE6}
+
+/* the generator's own rules are specific, so the last pass is forced */
+.tabs .tb{color:#5F5A72!important;background:#FFFFFF!important}
+.tabs .tb:hover{background:#EDEFF8!important;color:#0E156B!important}
+.tabs .tb.active{background:#0E156B!important;color:#FFFFFF!important;border-color:#0E156B!important}
+.pdot.err{background:#8F0D40!important}
+.pdot.ok{background:#0E156B!important}
+.pdot{background:#D9DBE6!important}
+.badge{background:#EDEFF8!important;color:#0E156B!important;border-color:#D9DBE6!important}
+.req{color:#8F0D40!important;border-color:#8F0D40!important}
+.field input,.field textarea,.field select,input,select,textarea{border-color:#8F93A8!important}
+.field input:focus,.field textarea:focus,.field select:focus,input:focus,select:focus,textarea:focus{border-color:#0E156B!important}
+.delbtn.btn-rm-lecture,.delbtn{color:#8F0D40!important;border-color:#B3557D!important}
+.minibtn.btn-add-lecture{color:#0E156B!important;border-color:#0E156B!important;background:#FFFFFF!important}
+.minibtn.btn-add-group{color:#0E156B!important;border-color:#0E156B!important;background:#FFFFFF!important}
+.btn.exp{color:#EDEFF8!important;border-color:#9CA2DC!important}
+.btn.embedonly{color:#E3B9CB!important;border-color:#B3557D!important}

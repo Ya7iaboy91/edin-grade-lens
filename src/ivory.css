@@ -1,0 +1,178 @@
+/* Ivory theme (branch theme-ivory): warm ivory canvas, cards one tone darker
+   than the page and separated by a hairline instead of a shadow, ink text, and
+   one muted olive accent - a deep olive for type and links, a soft olive for
+   filled surfaces - replacing the gold of the live theme. Nothing bright: the
+   olive is desaturated on purpose. The sidebar keeps its live gold tile.
+   Tabs and sidebar items keep their live design exactly: the declarations below
+   repeat the live ones and change hue only, never shape, size, padding or
+   radius. Light mode only; dark mode keeps its own palette. */
+
+/* 1. palette */
+html[data-ivory] [data-theme="6"]{
+  --bg:#F2EDE3;
+  --card:#E9E2D5;
+  --line:#DCD3C2;
+  --ink:#24211D;
+  --mute:#6E675C;
+  --or:#4E5A2A;
+  --or2:#E4E6D0;
+  --teal:#4E5A2A;
+  --tabon:#4E5A2A;
+  --tabink:#F7F6EA;
+}
+html[data-ivory] body{background:#F2EDE3;background-image:none;color:#24211D}
+html[data-ivory] .coursewrap[data-theme="6"],
+html[data-ivory] .themed[data-theme="6"]{background:transparent}
+html[data-ivory] .boot{background:#F2EDE3}
+
+/* 2. cards: darker than the page, hairline, no gloss, no blur, no shadow */
+html[data-ivory] [data-theme] .panel,
+html[data-ivory] [data-theme] .card,
+html[data-ivory] [data-theme] .catcard,
+html[data-ivory] [data-theme] .kpi,
+html[data-ivory] [data-theme] .stats .stat:not(.hero){
+  background:#E9E2D5;
+  background-image:none;
+  border:1px solid #DCD3C2;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  box-shadow:none;
+}
+html[data-ivory] [data-theme] .card:hover{
+  border-color:#C6C6AE;
+  box-shadow:none;
+  background:#E9E2D5;
+}
+html[data-ivory] [data-theme] .kpi.warn{background:#EBE8D6;border-color:#D8D5C0}
+/* the class-average card: same ivory as the rest, marked by its label only */
+html[data-ivory] [data-theme] .stats .stat.teal{background:#E9E2D5;border-color:#DCD3C2}
+html[data-ivory] [data-theme] .stat.teal small{color:#6E675C}
+
+/* 3. header and rail */
+html[data-ivory] .top,
+html[data-ivory] [data-theme="6"] .top{background:#F2EDE3;border-bottom:1px solid #DCD3C2}
+html[data-ivory] .hicon.circ{background:#E9E2D5;border-color:#DCD3C2;box-shadow:none}
+html[data-ivory] .hicon.circ:hover{background:#E2DFD0}
+html[data-ivory] [data-theme="6"] .siden{background:#EDE7DB;border-color:#DCD3C2;color:#24211D;box-shadow:none}
+html[data-ivory] [data-theme="6"] .siden .sbrand,
+html[data-ivory] [data-theme="6"] .siden .sbrand b{color:#24211D}
+html[data-ivory] [data-theme="6"] .siden .shead small{color:#6E675C}
+html[data-ivory] [data-theme="6"] .siden button{color:#4A443B}
+html[data-ivory] [data-theme="6"] .siden button:hover{background:#E2DFD0;color:#24211D}
+html[data-ivory] [data-theme="6"] .scourses{border-top-color:#DCD3C2;border-bottom-color:#DCD3C2}
+html[data-ivory] [data-theme="6"] .scourses small{color:#6E675C}
+html[data-ivory] [data-theme="6"] .sbrand{border-bottom-color:#DCD3C2}
+html[data-ivory] [data-theme="6"] .siden .shead{border-top-color:#DCD3C2}
+/* the active item is the live gold tile and gold bar, untouched: the sidebar
+   design is not ours to restyle. Only the type colour is ink instead of the
+   live dark green. */
+html[data-ivory] [data-theme="6"] .siden button.on{color:#24211D}
+@media (min-width:900px){
+  html[data-ivory] [data-theme="6"] .siden button.on{
+    background:linear-gradient(90deg,rgba(230,185,60,.30),rgba(230,185,60,.06));
+    color:#24211D;
+    box-shadow:inset 4px 0 0 #C08A2E;
+    text-decoration:underline;
+    text-decoration-color:#C08A2E;
+  }
+}
+
+/* 4. numbers: one accent, not a colour per card */
+html[data-ivory] [data-theme] .stat>b,
+html[data-ivory] [data-theme] .kpi b{color:#4E5A2A}
+html[data-ivory] [data-theme] .stat>b i,
+html[data-ivory] [data-theme] .stat>b small,
+html[data-ivory] [data-theme] .stat>b span{color:#6E675C}
+html[data-ivory] [data-theme] .stat small,
+html[data-ivory] [data-theme] .stat em,
+html[data-ivory] [data-theme] .kpi small{color:#6E675C}
+html[data-ivory] [data-theme] .kpi em{color:#24211D}
+
+/* 5. the standing plate: the muted olive, cream type */
+html[data-ivory] .stats.eight .stat.hero{
+  background:linear-gradient(135deg,#6B7743 0%,#5F6B3A 55%,#4E5A2A 100%);
+  border-color:#5F6B3A;
+  box-shadow:none;
+}
+html[data-ivory] .stat.hero small{color:#DDE2C4}
+html[data-ivory] .stat.hero h4{color:#F7F6EA}
+html[data-ivory] .hero3 b{color:#F7F6EA!important}
+html[data-ivory] .hero3 span,
+html[data-ivory] .stat.hero em{color:#DDE2C4!important}
+/* the ring keeps its live colours in every theme: gold got, rust lost, the same
+   in-ring type. Only the plate under it changes hue here. */
+
+/* 6. course tabs: the folder tab from the reference, in olive. The shape lives in
+   motion.css once, for every theme; here only the three colour variables and the
+   rule under the row change. */
+html[data-ivory]{--tabline:#5F6B3A;--tabfill:#E9E2D5;--tabink:#24211D}
+@media (min-width:900px){
+  html[data-ivory] [data-theme] .ovtabs{border-bottom-color:#5F6B3A}
+  html[data-ivory] [data-theme] .ovtabs button{color:#5F6B3A}
+  html[data-ivory] [data-theme] .ovtabs button:hover{background:rgba(95,107,58,.10);color:#24211D}
+}
+
+/* the active label: bold with a short underline, at every width */
+html[data-ivory] [data-theme] .ovtabs button.on{
+  font-weight:700;text-decoration:underline;
+  text-decoration-color:#5F6B3A;text-underline-offset:6px;text-decoration-thickness:2px;
+}
+
+/* 6b. narrow widths: the same folder tab on one continuous scrollable line. The
+   items sit flush so their bottom edges make one unbroken rule; the active item's
+   bottom edge is transparent, so the indicator's fill breaks the rule under it. */
+@media (max-width:899px){
+  html[data-ivory] [data-theme] .ovtabs{
+    display:flex;flex-wrap:nowrap;gap:0;
+    overflow-x:auto;overflow-y:hidden;
+    margin:6px 0 14px;padding:0;border-bottom:0;
+    box-shadow:inset 0 -2px 0 #5F6B3A;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  }
+  html[data-ivory] [data-theme] .ovtabs::-webkit-scrollbar{height:0;display:none}
+  html[data-ivory] [data-theme] .ovtabs .tabind{
+    box-sizing:border-box;border-radius:12px 12px 0 0;
+    background:#E9E2D5;border:2px solid #5F6B3A;border-bottom:2px solid #E9E2D5;
+  }
+  html[data-ivory] [data-theme] .ovtabs button{
+    flex:0 0 auto;white-space:nowrap;
+    border:2px solid transparent;
+    background:transparent;border-radius:12px 12px 0 0;
+    padding:8px 18px;font-size:16px;font-weight:600;color:#5F6B3A;
+  }
+  html[data-ivory] [data-theme] .ovtabs button:hover{background:rgba(95,107,58,.10);color:#24211D}
+}
+
+/* 7. controls */
+html[data-ivory] .chip{background:#E9E2D5;border-color:#DCD3C2;color:#24211D}
+html[data-ivory] .primary,
+html[data-ivory] button.primary{background:linear-gradient(180deg,#5F6B3A,#4E5A2A);color:#F7F6EA}
+html[data-ivory] .menu{background:#E9E2D5;border-color:#DCD3C2;box-shadow:0 10px 26px rgba(36,33,29,.16)}
+html[data-ivory] .menu button{color:#24211D}
+html[data-ivory] .menu button:hover{background:#E9E7D6}
+html[data-ivory] .menuwho{border-bottom-color:#DCD3C2}
+html[data-ivory] .sample{background:#E9E2D5;color:#6E675C}
+
+/* 8. tables and the remaining live golds */
+html[data-ivory] .allt th{background:#E4E6D0;color:#4E5A2A}
+html[data-ivory] [data-theme] .itm-sec{background:#E4E6D0;color:#4E5A2A}
+html[data-ivory] .faculty .ftable th{background:#4E5A2A;color:#F7F6EA}
+html[data-ivory] .faculty .ftable td{color:#24211D;border-bottom-color:#DCD3C2}
+html[data-ivory] .faculty .ftable tr:nth-child(even) td{background:#EDEBDB}
+html[data-ivory] .sbrand .sname{color:#24211D}
+html[data-ivory] .stools small{color:#6E675C}
+html[data-ivory] .gs-field{border-color:#DCD3C2;background:#E9E2D5;color:#24211D;box-shadow:none}
+html[data-ivory] .gs-ico{border-color:#DCD3C2;background:#E9E2D5;color:#4E5A2A;box-shadow:none}
+html[data-ivory] .spill.open{background:#E9E2D5;border-color:#DCD3C2}
+html[data-ivory] .spill.open:focus-within{border-color:#4E5A2A;box-shadow:0 0 0 2px #4E5A2A33}
+html[data-ivory] .filebtn{border-color:#DCD3C2;background:#E9E2D5;color:#4E5A2A}
+html[data-ivory] .gbadge{background:#4E5A2A;color:#F7F6EA}
+html[data-ivory] .mailgo.ghost{color:#4E5A2A!important;border-color:#DCD3C2!important}
+html[data-ivory] .cropstage{box-shadow:0 0 0 2px #4E5A2A,0 2px 10px #0002}
+html[data-ivory] .menuwho img{border-color:#DCD3C2}
+/* "this is you" marker in the legends: pale olive, not acid */
+html[data-ivory] [data-theme] .dlegend li.me{background:#E4E6D0;box-shadow:0 0 0 2px #E4E6D0}
+html[data-ivory] [data-theme] .glegend li.me{background:#E4E6D0;box-shadow:0 0 0 2px #E4E6D0}
+html[data-ivory] .sumdonuts .panel:not(.gcard) .dlegend li.me,
+html[data-ivory] .gcard .glegend li.me{background:#E4E6D0;box-shadow:0 0 0 2px #E4E6D0}
+html[data-ivory] [data-theme] .youtag{background:#4E5A2A;color:#F7F6EA}

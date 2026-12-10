@@ -1,0 +1,726 @@
+/* EDIN theme - the palette of the My EDIN app (com.codenesslab.edin), sampled
+   from its icon, sign-in screen and screenshots: burgundy #8F0D40, navy #0E156B,
+   white ground, white cards, hairlines #D7D7D7 in the app.
+
+   A named theme in the theme system: html[data-edin] turns it on, exactly like
+   data-reel, data-ivory, data-glass and data-mode="dark". Every declaration here
+   overrides the live default's own colour, so the default theme and the others are
+   untouched. Colours only: nothing changes size, spacing, radius, border width,
+   font, shadow geometry or motion. Dark Mode is retired from the picker but its
+   tokens stay in dark.css and data-mode="dark" still works; restoring its picker
+   entry is one line in App.tsx (THEMES).
+
+   Roles, revised:
+     white #FFFFFF     the page ground. Cards are white too, so a card is told
+                       apart by a hairline #D9DBE6 plus a cool shadow.
+     navy #0E156B      structure and data: headings, section titles, key figures,
+                       the active nav item, links, bars, tracks and the rings.
+                       This is the colour that does the work.
+     burgundy #8F0D40  the brand mark (primary button, the app's own buttons, the
+                       active-nav rail, card hover) and risk (below 50%, below
+                       25%, warnings, alerts, the worst ring segment).
+     tints             navy #EDEFF8, risk #F8E9F0, light burgundy #E3B9CB.
+     ink #1A1428, muted #5F5A72.
+   There is no green, amber or coral left: success reads navy, warnings read
+   burgundy. The university crest keeps its own green and gold: it is the logo.
+
+   Contrast is measured in WCAG 2.1 terms for every pair the theme sets, and the
+   measured table travels with this file: text pairs 4.5:1 or better, large text
+   and meaningful boundaries 3:1 or better. */
+
+html[data-edin]{color-scheme:light}
+
+/* --- style.css --- */
+html[data-edin]{--bg:#FFFFFF;--card:#FFFFFF;--ink:#1A1428;--or:#8F0D40;--or2:#F8E9F0;--teal:#0E156B;--line:#D9DBE6;--mute:#5F5A72}
+html[data-edin] input{background:#FFFFFF}
+html[data-edin] .primary{color:#FFFFFF}
+html[data-edin] .tabs .on{color:#FFFFFF}
+html[data-edin] .stat small{color:#8F0D40}
+html[data-edin] .stat.teal{background:#EAECF6}
+html[data-edin] .bar{background:#F4F5FA}
+html[data-edin] .viewas{color:#FFFFFF}
+html[data-edin] .small{background:#FFFFFF}
+html[data-edin] .bucket.Q2-to-Q3{border-left:6px solid #0E156B}
+html[data-edin] .stat em{color:#8F0D40}
+html[data-edin] .ok{color:#0E156B}
+html[data-edin] .mailbtn{border:1px solid var(--accent,#8F0D40)}
+html[data-edin] .hit{background:#FFFFFF;border:1px solid #D9DBE6}
+html[data-edin] .home .card h2{color:#1A1428}
+html[data-edin] .home h1{color:#1A1428}
+html[data-edin] .menu button:hover{background:#F4F5FA}
+html[data-edin] .stats .range i{color:#8F0D40}
+html[data-edin] .battery{border:3px solid #1A1428;background:#FFFFFF}
+html[data-edin] .bfill{background:linear-gradient(90deg,var(--or),#E3B9CB)}
+html[data-edin] .bnub{background:#1A1428}
+html[data-edin] .tickswitch button{background:#FFFFFF}
+html[data-edin] .tickswitch button.on{background:#1A1428;color:#FFFFFF;border-color:#1A1428}
+html[data-edin] .chip{background:#FFFFFF}
+html[data-edin] .chip.on{background:#1A1428;color:#FFFFFF;border-color:#1A1428}
+html[data-edin] .cprog b{color:#1A1428}
+html[data-edin] .cptrack{background:#D9DBE6}
+html[data-edin] .cpfill{background:#0E156B}
+html[data-edin] .split2>div+div{border-left:1px solid #F8E9F0}
+@media (min-width:900px){
+  html[data-edin] .siden button:hover{background:#1A142808}
+  html[data-edin] .siden button.on{color:#FFFFFF}
+}
+html[data-edin] .gbadge{background:#1A1428;color:#FFFFFF}
+html[data-edin] .crow .regtag{color:var(--teal,#0E156B)}
+html[data-edin] .lx{background:radial-gradient(circle at 15% 10%,#FFFFFF 0,transparent 58%),radial-gradient(circle at 90% 95%,#F4F5FA 0,transparent 58%),#FFFFFF}
+html[data-edin] .lx-title{color:#1A1428}
+html[data-edin] .lx-in{background:#F4F5FA;border:1px solid #D9DBE6;color:#1A1428}
+html[data-edin] .lx-in::placeholder{color:#5F5A72}
+html[data-edin] .lx-in:focus{border-color:#8F0D40;box-shadow:0 0 0 3px #0E156B26}
+html[data-edin] .lx-btn{background:linear-gradient(180deg,#8F0D40,#8F0D40);color:#FFFFFF;box-shadow:0 4px 12px #1A142844,inset 0 1px 0 #FFFFFF40}
+html[data-edin] .lx-small{color:#5F5A72}
+html[data-edin] .lx-small a{color:#8F0D40}
+html[data-edin] .lx-ask{color:#5F5A72}
+html[data-edin] .lx-ok{background:#EAECF6;color:#0E156B}
+html[data-edin] .lx-crest{background:#1A1428;border:2px solid #8F0D40;box-shadow:0 8px 22px #1A142844}
+html[data-edin]{--bg:#FFFFFF;--card:#FFFFFF;--ink:#1A1428;--or:#8F0D40;--or2:#EAECF6;--teal:#8F0D40;--line:#D9DBE6;--mute:#5F5A72}
+html[data-edin] body{background:radial-gradient(circle at 15% 5%,#FFFFFF 0,transparent 55%),radial-gradient(circle at 90% 95%,#F4F5FA 0,transparent 55%),#FFFFFF}
+html[data-edin] .top{background:#FFFFFFcc;border-bottom:2px solid #8F0D40}
+html[data-edin] .stat small,html[data-edin] .stat em,html[data-edin] .stats .range i{color:#8F0D40}
+html[data-edin] .menu button:hover{background:#F4F5FA}
+html[data-edin] .split2>div+div{border-left-color:#D9DBE6}
+html[data-edin] .card:hover{border-color:#8F0D40}
+html[data-edin] .panel,html[data-edin] .card{box-shadow:0 2px 8px #8F0D401f}
+html[data-edin] .mailbtn{border-color:var(--accent,#8F0D40)}
+html[data-edin] button.primary{background:linear-gradient(180deg,#8F0D40,#8F0D40);color:#FFFFFF}
+html[data-edin] .bfill{background:linear-gradient(90deg,#8F0D40,#8F0D40)!important}
+html[data-edin] .wi-out span{color:#8F0D40}
+html[data-edin] .wi-out b.ok{color:#0E156B}
+html[data-edin] .wi-out b.bad{color:#8F0D40}
+html[data-edin] .stools small{color:#5F5A72;opacity:1}
+html[data-edin] .youline b{color:#1A1428}
+html[data-edin] .gcard .glegend li.me{background:#EAECF6;box-shadow:0 0 0 2px #EAECF6}
+html[data-edin] .gcard .glegend{background:linear-gradient(#D9DBE6,#D9DBE6) center/1px 100% no-repeat}
+html[data-edin] .gcard .glegend li b small{color:#5F5A72}
+html[data-edin] .sumdonuts .panel:not(.gcard) .dlegend li.me{background:#EAECF6;box-shadow:0 0 0 2px #EAECF6}
+html[data-edin] .faculty .fring small{color:#5F5A72}
+html[data-edin] .faculty .ftable th{background:#8F0D40;color:#FFFFFF}
+html[data-edin] .faculty .ftable td{border-bottom:1px solid #F4F5FA;color:#1A1428}
+html[data-edin] .faculty .ftable tr:nth-child(even) td{background:#F4F5FA}
+html[data-edin] .faculty .flegend small{color:#5F5A72}
+html[data-edin] .faculty .fnote{color:#5F5A72}
+html[data-edin] .faculty .fbarrow{color:#1A1428}
+html[data-edin] .faculty .fbarrow i{background:linear-gradient(90deg,#8F0D40,#0E156B)}
+html[data-edin] .genfull{background:#FFFFFF}
+html[data-edin] .genfull .genframe{background:#FFFFFF}
+html[data-edin] .hicon:hover,html[data-edin] .uchip:hover{background:#1A142808}
+html[data-edin] .hicon.circ{background:#FFFFFF}
+html[data-edin] .hicon.circ:hover{background:#F4F5FA}
+html[data-edin] .sbrand .sname{color:#8F0D40}
+html[data-edin] .avatar.noimg{background:#F4F5FA;color:#1A1428}
+html[data-edin] .avatar.big.noimg{background:#F4F5FA;color:#1A1428}
+html[data-edin] [data-theme] .siden .sbrand.slogo img{background:#FFFFFF}
+html[data-edin] .cropstage{box-shadow:0 0 0 2px #8F0D40,0 2px 10px #0002}
+html[data-edin] .cropslider{accent-color:#8F0D40}
+html[data-edin] .crophint{color:#5F5A72}
+html[data-edin] .spill.open{background:#FFFFFF}
+html[data-edin] .spill.open:focus-within{border-color:#8F0D40;box-shadow:0 0 0 2px #8F0D4055}
+@media (hover:hover){
+  html[data-edin] .card:hover{box-shadow:0 10px 22px #8F0D4030}
+}
+html[data-edin] .themepick>small{color:#5F5A72}
+html[data-edin][data-mode="dark"] .themepick>small{color:#62636F}
+
+/* --- themes.css --- */
+html[data-edin] [data-theme="3"]{--bg:#FFFFFF;--card:#FFFFFF;--line:#F4F5FA;--or:#8F0D40;--or2:#FFFFFF;--ink:#1A1428;--mute:#5F5A72;--teal:#0E156B}
+html[data-edin][data-theme="3"]{background:linear-gradient(180deg,#FFFFFF,#F4F5FA) fixed}
+html[data-edin] [data-theme="3"] .siden{background:linear-gradient(185deg,#1A1428 0%,#8F0D40 60%,#8F0D40 100%);color:#FFFFFF}
+html[data-edin] [data-theme="3"] .siden .sbrand,html[data-edin] [data-theme="3"] .siden .shead b{color:#FFFFFF}
+html[data-edin] [data-theme="3"] .siden .shead small{color:#E3B9CB}
+html[data-edin] [data-theme="3"] .siden .sbrand img{background:#FFFFFF}
+html[data-edin] [data-theme="3"] .siden .shead{border-top:1px solid #FFFFFF2a}
+html[data-edin] [data-theme="3"] .siden button{color:#F8E9F0}
+html[data-edin] [data-theme="3"] .siden button:hover{background:#FFFFFF1a;color:#FFFFFF}
+html[data-edin] [data-theme="3"] .siden button.on{background:#FFFFFF;color:#8F0D40}
+html[data-edin] [data-theme="3"] .stat{background:#FFFFFF;box-shadow:0 6px 18px #1A14281f;border-top:4px solid #8F0D40}
+html[data-edin] [data-theme="3"] .stat.teal{border-top-color:#0E156B}
+html[data-edin] [data-theme="3"] .stat small{color:#5F5A72}
+html[data-edin] [data-theme="3"] .panel{box-shadow:0 6px 24px #1A142814}
+html[data-edin] [data-theme="4"]{--bg:#FFFFFF;--card:#FFFFFF;--line:#F4F5FA;--or2:#FFFFFF;--ink:#1A1428;--mute:#5F5A72}
+html[data-edin] [data-theme="4"] .siden{background:#F4F5FA;border-color:#D9DBE6}
+html[data-edin] [data-theme="4"] .siden button.on{background:#1A1428;color:#F4F5FA}
+html[data-edin] [data-theme="4"] .siden button:hover{background:#F4F5FA}
+html[data-edin] [data-theme="4"] .stat{background:#FFFFFF;border:1px solid #D9DBE6}
+html[data-edin] [data-theme="4"] .stat.teal{border-left-color:#0E156B}
+html[data-edin] [data-theme="4"] .stat small{color:#5F5A72}
+html[data-edin] [data-theme="4"] .panel{border-color:#D9DBE6}
+html[data-edin] [data-theme="5"]{--bg:#FFFFFF;--card:#FFFFFF;--line:#EAECF6;--or:#8F0D40;--or2:#EAECF6;--ink:#1A1428;--mute:#5F5A72;--teal:#0E156B}
+html[data-edin] [data-theme="5"] .siden{background:#1A1428;border-color:#1A1428;color:#FFFFFF}
+html[data-edin] [data-theme="5"] .siden .sbrand,html[data-edin] [data-theme="5"] .siden .shead b{color:#FFFFFF}
+html[data-edin] [data-theme="5"] .siden .shead small{color:#EAECF6}
+html[data-edin] [data-theme="5"] .siden .sbrand img{background:#FFFFFF}
+html[data-edin] [data-theme="5"] .siden .shead{border-top:1px solid #FFFFFF22}
+html[data-edin] [data-theme="5"] .siden button{color:#EAECF6}
+html[data-edin] [data-theme="5"] .siden button:hover{background:#FFFFFF14;color:#FFFFFF}
+html[data-edin] [data-theme="5"] .siden button.on{background:#8F0D40;color:#FFFFFF}
+html[data-edin] [data-theme="5"] .stat{background:#EAECF6}
+html[data-edin] [data-theme="5"] .stat small{color:#0E156B}
+html[data-edin] [data-theme="5"] .stat.teal{background:#F8E9F0}
+html[data-edin] .coursewrap[data-theme="3"],html[data-edin] .themed[data-theme="3"]{background:linear-gradient(180deg,#FFFFFF,#F4F5FA)}
+html[data-edin] [data-theme="3"] .siden .sbrand img,html[data-edin] [data-theme="5"] .siden .sbrand img{background:#FFFFFF}
+html[data-edin] [data-theme="4"] .siden .sbrand img{background:#FFFFFF;border:1px solid #D9DBE6}
+html[data-edin] [data-theme="3"] .siden .sbrand b,html[data-edin] [data-theme="5"] .siden .sbrand b{color:#FFFFFF}
+html[data-edin] [data-theme="4"] .gbadge{background:#1A1428;color:#F4F5FA}
+html[data-edin] [data-theme="3"] .gbadge{background:#8F0D40}
+html[data-edin] [data-theme="5"] .gbadge{background:#1A1428}
+html[data-edin] [data-theme="6"]{--card:#FFFFFF;--line:#D9DBE6;--or:#8F0D40;--or2:#EAECF6;--ink:#1A1428;--mute:#5F5A72;--teal:#8F0D40}
+html[data-edin] [data-theme="6"] .siden{background:linear-gradient(185deg,#1A1428,#1A1428);border-color:#8F0D40;color:#FFFFFF}
+html[data-edin] [data-theme="6"] .siden .sbrand,html[data-edin] [data-theme="6"] .siden .shead b{color:#FFFFFF}
+html[data-edin] [data-theme="6"] .siden .shead small{color:#D9DBE6}
+html[data-edin] [data-theme="6"] .siden .sbrand img{background:#FFFFFF}
+html[data-edin] [data-theme="6"] .siden .shead{border-top:1px solid #8F0D4055}
+html[data-edin] [data-theme="6"] .siden button{color:#F4F5FA}
+html[data-edin] [data-theme="6"] .siden button:hover{background:#FFFFFF14;color:#FFFFFF}
+html[data-edin] [data-theme="6"] .siden button.on{background:linear-gradient(180deg,#E3B9CB,#8F0D40);color:#1A1428}
+html[data-edin] [data-theme="6"] .stat{background:#F4F5FA;border:1px solid #D9DBE6}
+html[data-edin] [data-theme="6"] .stat small{color:#8F0D40}
+html[data-edin] [data-theme="6"] .stat.teal{background:#F4F5FA}
+html[data-edin] [data-theme="6"] .stat.teal small{color:#8F0D40}
+html[data-edin] [data-theme="6"] .panel{border:1px solid #D9DBE6}
+html[data-edin] [data-theme="6"] .top{background:#FFFFFFcc}
+html[data-edin] [data-theme="6"] .gbadge{background:#1A1428;color:#E3B9CB}
+html[data-edin] [data-theme="6"] .siden .sbrand img{background:#FFFFFF}
+html[data-edin] [data-theme] .siden .sphoto img.avatar{background:#FFFFFF;border:3px solid #8F0D40}
+html[data-edin] [data-theme] .siden .sphoto img.crest{background:#1A1428;border:2px solid #8F0D40}
+html[data-edin] [data-theme] .siden .sphoto b{color:#FFFFFF}
+html[data-edin] .photobox .avatar.big{border:3px solid #8F0D40}
+html[data-edin] .photobox .crest.big{border:2px solid #8F0D40}
+html[data-edin] .filebtn{border:1px solid #8F0D40;color:#8F0D40;background:#FFFFFF}
+html[data-edin] [data-theme="6"]{--burg:#8F0D40}
+html[data-edin] [data-theme="6"] .stat>b i,html[data-edin] [data-theme="6"] .stat>b small,html[data-edin] [data-theme="6"] .stat>b span{color:#8F0D40}
+html[data-edin] .scourses{border-top:1px solid #FFFFFF22;border-bottom:1px solid #FFFFFF22}
+html[data-edin] .scourses small{color:#5F5A72}
+html[data-edin] [data-theme] .siden .pwrap .pencil{background:#FFFFFF;color:#8F0D40;border:2px solid #8F0D40}
+html[data-edin] [data-theme] .siden .pwrap .pencil:hover{background:#8F0D40;color:#FFFFFF}
+html[data-edin] .boot{background:linear-gradient(135deg,#F4F5FA,#D9DBE6)}
+html[data-edin] [data-theme="6"] .lgrade{color:#1A1428}
+html[data-edin] [data-theme="6"] .stat em{color:#1A1428}
+html[data-edin] [data-theme="6"] .gbadge{color:#F4F5FA!important;background:#1A1428;box-shadow:0 0 0 2px #8F0D40}
+html[data-edin] .kpi{background:#F4F5FA;border:1px solid #D9DBE6}
+html[data-edin] .kpi small{color:#8F0D40}
+html[data-edin] .kpi b{color:#8F0D40}
+html[data-edin] .kpi em{color:#1A1428}
+html[data-edin] .kpi.warn{background:#F8E9F0;border-color:#F8E9F0}
+html[data-edin] .ovtabs button{border:1px solid #F8E9F0;background:#FFFFFF;color:#1A1428}
+html[data-edin] .ovtabs button.on{background:#8F0D40;color:#FFFFFF;border-color:#8F0D40}
+html[data-edin] .avrow{border-bottom:1px solid #F4F5FA}
+html[data-edin] .avtrack{background:#F4F5FA}
+html[data-edin] .avfill{background:linear-gradient(90deg,#8F0D40,#8F0D40)}
+html[data-edin] .avrow b{color:#8F0D40}
+html[data-edin] .catcard{background:#FFFFFF;border:1px solid #D9DBE6}
+html[data-edin] .keyfig td{border-top:1px solid #F4F5FA}
+html[data-edin] .keyfig td:nth-child(odd){color:#8F0D40}
+html[data-edin] .keyfig td:nth-child(even){color:#1A1428}
+html[data-edin] .allt th,html[data-edin] .allt td{border-bottom:1px solid #F4F5FA}
+html[data-edin] .allt th{background:#F4F5FA;color:#1A1428}
+html[data-edin] .allt .sticky{background:#FFFFFF}
+html[data-edin] .allt th.sticky{background:#F4F5FA}
+html[data-edin] .allt .tot{background:#F4F5FA;border-left:2px solid #F8E9F0}
+html[data-edin] .namebtn{color:#1A1428}
+html[data-edin] .kpi em{color:#5F5A72}
+html[data-edin]{background-color:#FFFFFF}
+html[data-edin] .battery{background:#F8E9F0!important;box-shadow:inset 0 0 0 1px #D9DBE6}
+html[data-edin] .battery .bfill{background:linear-gradient(90deg,#8F0D40,#8F0D40)!important}
+html[data-edin] .battery .bfill::after{background:#FFFFFF;border:2px solid #8F0D40}
+html[data-edin] .dlegend{color:#1A1428}
+html[data-edin] .qlist li{border-top:1px solid #F4F5FA}
+html[data-edin] .qrow b{color:#8F0D40}
+html[data-edin] .qact{color:#8F0D40}
+html[data-edin] .qname{color:#1A1428}
+html[data-edin] .qtitle b{color:#1A1428}
+html[data-edin] .qbadge{background:#F4F5FA;color:#1A1428}
+html[data-edin] .qhead small{color:#5F5A72}
+html[data-edin] .mailgo{background:#8F0D40;color:#FFFFFF}
+html[data-edin] .itm .itm-sec{background:#F4F5FA;color:#8F0D40}
+html[data-edin] .itm .itm-sec em{background:#8F0D40;color:#FFFFFF}
+html[data-edin] .itm .itm-sec.pend{background:#F4F5FA;color:#5F5A72}
+html[data-edin] .itm .itm-sec.pend em{background:#5F5A72}
+html[data-edin] .itm .itm-row{border-bottom:1px solid #F4F5FA}
+html[data-edin] .itm .itm-row i{border:1.5px solid #5F5A72}
+html[data-edin] .itm .itm-row.done i{background:#0E156B;border-color:#0E156B}
+html[data-edin] .itm .itm-name{color:#1A1428}
+html[data-edin] .itm .itm-row:not(.done) .itm-name{color:#5F5A72}
+html[data-edin] .itm .itm-name small{color:#5F5A72}
+html[data-edin] .itm .itm-row b{background:#F4F5FA;color:#8F0D40}
+html[data-edin] .allt th.sortable:hover{background:#D9DBE6}
+html[data-edin] a.mailgo{color:#FFFFFF!important}
+html[data-edin] .youtag{background:#8F0D40;color:#FFFFFF}
+html[data-edin] .gs-field{background:#FFFFFF;border:1.5px solid #8F0D40;box-shadow:0 2px 10px #F8E9F022;color:#5F5A72}
+html[data-edin] .gs-field:focus-within{border-color:#8F0D40;box-shadow:0 0 0 3px #0E156B33}
+html[data-edin] .gs-field input{color:#1A1428}
+html[data-edin] .gs-mag{color:#8F0D40}
+html[data-edin] .gs-x{color:#5F5A72}
+html[data-edin] .gs-field kbd{border:1px solid #F8E9F0;color:#5F5A72;background:#F4F5FA}
+html[data-edin] .gs-ico{border:1.5px solid #8F0D40;background:#FFFFFF;color:#8F0D40;box-shadow:0 2px 10px #F8E9F022}
+html[data-edin] .gs-drop{background:#FFFFFF;border:1px solid #D9DBE6;box-shadow:0 10px 30px #1A142833}
+html[data-edin] .gs-hit{color:#1A1428}
+html[data-edin] .gs-hit:hover{background:#F4F5FA}
+html[data-edin] .gs-hit small{color:#5F5A72}
+html[data-edin] .menuwho{border-bottom:1px solid #D9DBE6}
+html[data-edin] .menuwho img{border:2px solid #8F0D40;background:#FFFFFF}
+html[data-edin] .menuwho b{color:#1A1428}
+html[data-edin] .mailgo.mbdel{background:#FFFFFF!important;color:#8F0D40!important;border:1.5px solid #8F0D40!important}
+html[data-edin] .mailgo.mbdel.on{background:#8F0D40!important;color:#FFFFFF!important}
+html[data-edin] .mailgo.ghost{color:#8F0D40!important;border:1.5px solid #8F0D40!important}
+html[data-edin] .delask{border:1.5px solid #8F0D40}
+html[data-edin] .photobox .avatar.big.noimg{background:#F4F5FA;color:#1A1428}
+html[data-edin] .stats.eight .stat.hero{color:#F4F5FA;background:linear-gradient(135deg,#0E156B 0%,#1A1428 60%,#1A1428 100%)}
+html[data-edin] .hr-got{stroke:#8F0D40}
+html[data-edin] .hr-pct{fill:#FFFFFF}
+html[data-edin] .hr-sub{fill:#FFFFFF}
+html[data-edin] .stat.hero small{color:#F4F5FA}
+html[data-edin] .stat.hero h4{color:#FFFFFF}
+html[data-edin] .hero3 span{color:#FFFFFF}
+html[data-edin] .hero3 b{color:#F4F5FA!important}
+html[data-edin] .d.got{background:#8F0D40}
+html[data-edin] .stat.hero em{color:#F4F5FA!important}
+@media (min-width:900px){
+  html[data-edin] [data-theme] .siden button.on{color:#F4F5FA;box-shadow:inset 4px 0 0 #8F0D40;text-decoration-color:#8F0D40}
+}
+@media (min-width:900px){
+  html[data-edin] .ovtabs{border-bottom:2px solid #8F0D40}
+  html[data-edin] .ovtabs button{color:#8F0D40}
+  html[data-edin] .ovtabs button:hover{color:#1A1428}
+  html[data-edin] .ovtabs button.on{color:#FFFFFF;border-color:#8F0D40;border-bottom:2px solid #F4F5FA;box-shadow:inset 0 3px 0 #8F0D40;text-decoration-color:#8F0D40}
+}
+html[data-edin] .resempty{color:#8F0D40}
+html[data-edin] .allt th.tot{background:#F4F5FA}
+html[data-edin] .allt tbody td,html[data-edin] .allt tbody td.sticky,html[data-edin] .allt tbody td.tot{background:#FFFFFF}
+html[data-edin] .allt tbody tr:hover td,html[data-edin] .allt tbody tr:hover td.sticky,html[data-edin] .allt tbody tr:hover td.tot{background:#F4F5FA}
+html[data-edin] .allt tbody tr:has(.rowck:checked) td,html[data-edin] .allt tbody tr:has(.rowck:checked) td.sticky,html[data-edin] .allt tbody tr:has(.rowck:checked) td.tot{background:#F4F5FA}
+html[data-edin] [data-theme="6"] .chip.on{background:linear-gradient(180deg,#E3B9CB,#8F0D40);color:#1A1428;border-color:#8F0D40}
+html[data-edin][data-ivory] .chip.on{color:#1A1428;border-color:#8F0D40;box-shadow:inset 0 0 0 1.5px #8F0D40}
+html[data-edin][data-mode="dark"] .chip.on{background:linear-gradient(180deg,#E3B9CB,#8F0D40);color:#1A1428;border-color:#E3B9CB}
+
+/* --- motion.css --- */
+html[data-edin] .ovtabs .tabind{background:var(--tabon,#8F0D40)}
+@media (min-width:900px){
+  html[data-edin] .ovtabs .tabind{background:var(--tabfill,#FFFFFF);border:2px solid var(--tabline,#8F0D40);border-bottom:2px solid var(--tabfill,#FFFFFF)}
+}
+html[data-edin] .ovtabs.has-ind button.on{color:var(--tabink,#1A1428);text-decoration-color:var(--tabline,#8F0D40)}
+html[data-edin] main.swiping,html[data-edin] .cbody.swiping{box-shadow:-26px 0 52px #1A14282b}
+
+/* --- corrections: surfaces the automatic mapping sent to the wrong tone --- */
+
+/* The live sidebar is a dark green rail. The reel has no dark rail, so it takes
+   the panel tone with ink text and the coral active item, as previewed. */
+html[data-edin] [data-theme="6"] .siden{background:#F4F5FA;border-color:#D9DBE6;color:#1A1428}
+html[data-edin] [data-theme="6"] .siden .sbrand,html[data-edin] [data-theme="6"] .siden .shead b,html[data-edin] [data-theme="6"] .siden .sname,html[data-edin] [data-theme="6"] .siden .shead small{color:#1A1428}
+html[data-edin] [data-theme="6"] .siden button{color:#1A1428}
+html[data-edin] [data-theme="6"] .siden button:hover{background:#FFFFFF80;color:#1A1428}
+html[data-edin] [data-theme="6"] .siden button.on{background:#8F0D40;color:#FFFFFF}
+html[data-edin] [data-theme="6"] .siden .sbrand{border-bottom-color:#D9DBE6}
+html[data-edin] [data-theme="6"] .siden .scourses>small{color:#5F5A72}
+html[data-edin] [data-theme="6"] .siden .stools{border-top-color:#D9DBE6;border-bottom-color:#D9DBE6}
+html[data-edin] [data-theme="6"] .siden .stools small{color:#5F5A72}
+
+/* Hero card: the coral feature surface with white type. */
+html[data-edin] .stats.eight .stat.hero{background:linear-gradient(135deg,#8F0D40 0%,#8F0D40 60%,#8F0D40 100%);border-color:rgba(255,255,255,.35);box-shadow:0 10px 28px rgba(143,13,64,.28),inset 0 1px 0 rgba(255,255,255,.35)}
+html[data-edin] .stat.hero small{color:#FFFFFF}
+html[data-edin] .stat.hero em{color:#FFFFFF!important}
+html[data-edin] .stat.hero .d.got{background:#FFFFFF}
+html[data-edin] .stat.hero .d.lost{background:#4A0520}
+html[data-edin] .stat.hero .d.rem{background:rgba(255,255,255,.30)}
+/* The card's white corner sheen lifted the coral under the eyebrow to 4.01:1 against white. Flat coral keeps every label on this card at 4.85:1. */
+html[data-edin] .stat.hero::before{background:none}
+
+/* Warning and error keep the dashboard's own colours: the reel has no amber or red. */
+html[data-edin] [data-theme] .kpi.warn{background:#f6e6d9;border-color:#e6c3a5}
+html[data-edin] .kpi.warn small,html[data-edin] .kpi.warn em{color:#7a4a2e}
+html[data-edin] .kpi.warn b{color:#7a4a2e}
+html[data-edin] .err{color:#b3261e}
+html[data-edin] .stats .stat.teal{background:#EAECF6}
+html[data-edin] [data-theme="6"] .stat.teal{background:#EAECF6}
+html[data-edin] [data-theme="6"] .stat.teal small{color:#0E156B}
+
+/* --- inline chart colours, retinted --- */
+html[data-edin]{--cv-1f6f78:#0E156B;--cv-1f7a3a:#0E156B;--cv-232463:#1A1428;--cv-2b2118:#1A1428;--cv-2b2f12:#1A1428;--cv-33400f:#1A1428;--cv-3f7d8c:#0E156B;--cv-4b4630:#5F5A72;--cv-4b5a1f:#8F0D40;--cv-4b5a22:#8F0D40;--cv-4d6a1f:#8F0D40;--cv-5f7e2a:#8F0D40;--cv-6b6240:#5F5A72;--cv-6b6a44:#5F5A72;--cv-6b6b6b:#5F5A72;--cv-6c8c35:#8F0D40;--cv-6e1530:#8F0D40;--cv-6f6a50:#5F5A72;--cv-7d9a3a:#0E156B;--cv-8a6a10:#8F0D40;--cv-8a7a68:#5F5A72;--cv-8a8a8a:#5F5A72;--cv-8b1e3f:#8F0D40;--cv-9fbb6a:#E3B9CB;--cv-a02a12:#a02a12;--cv-a3b94c:#E3B9CB;--cv-a8345a:#8F0D40;--cv-b08d2a:#8F0D40;--cv-b4691f:#8F0D40;--cv-b84a3a:#b84a3a;--cv-b9ad9c:#62636F;--cv-c47410:#8F0D40;--cv-c9602f:#8F0D40;--cv-cbc450:#E3B9CB;--cv-cdbf8a:#F8E9F0;--cv-cfc2b1:#D9DBE6;--cv-d3cba8:#F8E9F0;--cv-d6401f:#d6401f;--cv-d9803a:#E3B9CB;--cv-d9cbb7:#D9DBE6;--cv-e0642b:#8F0D40;--cv-e0bd55:#E3B9CB;--cv-e39a52:#E3B9CB;--cv-e4d9b4:#D9DBE6;--cv-e6b93c:#8F0D40;--cv-e6d9c8:#F4F5FA;--cv-e6dfc4:#F4F5FA;--cv-e8a94a:#E3B9CB;--cv-e8d48a:#F8E9F0;--cv-e9e0b8:#F8E9F0;--cv-eadfce:#D9DBE6;--cv-efe6d8:#F4F5FA;--cv-f08a52:#E3B9CB;--cv-f0e6d8:#F4F5FA;--cv-f39a1e:#E3B9CB;--cv-fff:#FFFFFF;--cv-fffdf5:#FFFFFF;--cv-fffdf9:#FFFFFF;}
+
+/* Chart correction: the navy that draws the distribution bars and its reference
+   lines is the reel's coral, not ink, so a histogram does not read as graphite. */
+html[data-edin]{--cv-232463:#8F0D40}
+
+/* Ring and donut segments: an ordered ramp, best to worst, green through mint to
+   deep coral, so neighbouring slices never share a tone. Derived shades sit
+   between the reel colours where 13 letter buckets need more steps than the
+   reel has colours. Quartiles use the same ramp: green, mint, light coral, deep coral. */
+html[data-edin]{--rg1:#091169;--rg2:#0E156B;--rg3:#33409E;--rg4:#6B77C4;--rg5:#C3C9EC;--rg6:#E3B9CB;--rg7:#B3557D;--rg8:#8F0D40;--rg9:#8F0D40;--rg10:#7A0B36;--rg11:#5F0829;--rg12:#43061D;--rg13:#1A1428;--rq1:#0E156B;--rq2:#091169;--rq3:#EAECF6;--rq4:#AEB6E4;--rq5:#E3B9CB;--rq6:#8F0D40;--rq7:#8F0D40;--rq8:#5F0829;}
+
+/* Course-progress ring: one pair per completion band, low (deep coral), mid
+   (light to mid coral) and high (green), so the two tones of the arc stay
+   apart at phone size. The arc length still carries the percentage. */
+html[data-edin]{--sr1:#8F0D40;--sr2:#5F0829;--sr3:#E3B9CB;--sr4:#8F0D40;--sr5:#0E156B;--sr6:#091169}
+
+/* Sidebar active row: the treatment the live theme uses, in coral. Desktop is a
+   soft tint with coral type, not a block; phone is a coral gradient block with
+   ink type, the way the gold one behaved. */
+@media (min-width:900px){
+  html[data-edin] [data-theme] .siden button.on{background:linear-gradient(90deg,rgba(143,13,64,.22),rgba(143,13,64,.04));color:#8F0D40;font-weight:700;box-shadow:inset 4px 0 0 #8F0D40}
+}
+@media (max-width:899px){
+  html[data-edin] [data-theme] .siden button.on{background:linear-gradient(180deg,#E3B9CB,#8F0D40);color:#1A1428;font-weight:700;box-shadow:none}
+}
+
+/* --- login page: two background options in the Coral palette --- */
+/* a: restrained. Cream wash on the reel ground, coral kept for the button and links. */
+html[data-edin] .lx[data-lxbg="a"]{background:radial-gradient(circle at 15% 8%,#F4F5FA 0,transparent 60%),radial-gradient(circle at 88% 92%,#D9DBE6 0,transparent 55%),#FFFFFF}
+/* b: more coral, lightened. The same ground with coral light bleeding in from two
+   corners, gentle enough that the crest and the form carry the page. */
+html[data-edin] .lx[data-lxbg="b"]{background:radial-gradient(circle at 10% 6%,rgba(245,163,132,.42) 0,transparent 58%),radial-gradient(circle at 92% 96%,rgba(143,13,64,.26) 0,transparent 66%),#FFFFFF}
+/* the form keeps its own cream panel so it stays readable over either wash */
+html[data-edin] .lx .lx-in{background:#FFFFFF;border-color:#D9DBE6;color:#1A1428}
+html[data-edin] .lx .lx-in::placeholder{color:#62636F}
+
+/* --- rings that sit on a coral surface, not on the page ground --- */
+/* The hero ring drew a coral arc on the coral card, so it vanished, and lost and
+   remaining then read the same. Three tones that stay apart on the coral panel:
+   white for what is earned (the headline, kept the strongest), a deep coral shade
+   for what is lost, a light wash for what is still to come. The legend dots
+   under the ring carry the same three tones. */
+html[data-edin] .stat.hero .hr-got{stroke:#FFFFFF}
+html[data-edin] .stat.hero .hr-lost{stroke:#4A0520}
+html[data-edin] .stat.hero .hr-track{stroke:rgba(255,255,255,.30)}
+html[data-edin] .stat.hero .hr-pct{fill:#FFFFFF}
+html[data-edin] .stat.hero .hr-sub{fill:#FFFFFF}
+/* any donut or segmented ring that lands inside the hero card */
+html[data-edin] .stat.hero .segring path{fill:rgba(255,255,255,.22)}
+html[data-edin] .stat.hero .segring g.sweep path:first-child{fill:#FFFFFF}
+html[data-edin] .stat.hero .segring g.sweep path:last-child{fill:#E3B9CB}
+html[data-edin] .stat.hero .segring text{fill:#FFFFFF}
+
+/* Stage 0 contrast: accent-as-text tokens (all pairs below clear 4.5:1) */
+html[data-edin]{--accent-text:#8F0D40;--ok-text:#091169}
+html[data-edin] .stat small,html[data-edin] .stat em,html[data-edin] .stats .range i,html[data-edin] .kpi small,html[data-edin] .ovtabs button,html[data-edin] .wi-out span,html[data-edin] .wi-out b.bad,html[data-edin] .sbrand .sname,html[data-edin] .resempty,html[data-edin] .qact,html[data-edin] .itm .itm-sec,html[data-edin] .itm .itm-row b,html[data-edin] .keyfig td:nth-child(odd),html[data-edin] .muted.small,html[data-edin] .stools small{color:var(--accent-text)}
+html[data-edin] .ok,html[data-edin] .wi-out b.ok,html[data-edin] [data-theme="5"] .stat small,html[data-edin] [data-theme="5"] .stat.teal small,html[data-edin] .lx-ok{color:var(--ok-text)}
+/* dark surfaces keep the brand coral: it already clears 4.5:1 there */
+html[data-edin] [data-theme] .stat.hero small{color:#FFFFFF}
+html[data-edin] [data-theme="6"] .stat small{color:#8F0D40}
+html[data-edin] .stat.teal small,html[data-edin] .stat.teal b span,html[data-edin] .stat.teal em{color:var(--ok-text)}
+html[data-edin] .stat.teal{color:var(--ok-text)}
+html[data-edin] .stat.teal small{color:var(--ok-text)!important}
+html[data-edin] .mailgo.mbdel.off{background:#F4F5FA!important;color:#5F5A72!important;border-color:#CBCEDB!important;cursor:not-allowed}
+html[data-edin] .mailgo.mbdel.off:hover{background:#F4F5FA!important}
+@media (max-width:600px){html[data-edin] .allt .sticky{max-width:172px}html[data-edin] .allt .namebtn{max-width:134px}}
+
+/* On mobile and tablet the active tab's sliding pill is coral, so its label is
+   white (4.85:1 on #8F0D40). Desktop keeps the dark label on the white pill. */
+@media (max-width:899px){
+  html[data-edin] .ovtabs.has-ind button.on{color:#FFFFFF}
+}
+
+/* Contrast pass on three pairs that predate stage 0: colours only. */
+html[data-edin] .scourses small,html[data-edin] .stools small{color:#5F5A72}
+html[data-edin] .stools small{opacity:1}
+html[data-edin] [data-theme="5"] .siden .sbrand .sname{color:#E3B9CB}
+html[data-edin] .link{color:#091169}
+
+/* Class average card: the Courses-link green, white text (chosen by the user) */
+html[data-edin] .stat.teal,html[data-edin] .stats .stat.teal,html[data-edin] .hero2col .stat.teal{background:#2B3A96}
+html[data-edin] .stat.teal small,html[data-edin] .stat.teal b,html[data-edin] .stat.teal b span,html[data-edin] .stat.teal em{color:#0B1030!important}
+
+/* Histogram curves: green over the coral bars. Coral only; Glass (which sets data-glass too) keeps its own colours. */
+html[data-edin]:not([data-glass]){--cv-curve:#2B3A96}
+
+/* --- EDIN: burgundy is the brand and the risk colour, so it cannot also be the
+   score colour. Bars, rings and progress fills read navy; burgundy stays for
+   below-threshold and below-Q1, where it means something is wrong. --- */
+html[data-edin] .bar-fill,html[data-edin] .avfill,html[data-edin] .cpfill,html[data-edin] .bfill{background:linear-gradient(90deg,#0E156B,#0E156B)!important}
+html[data-edin] .battery .bfill::after{border-color:#0E156B}
+html[data-edin] .bar-avg{background:#8F0D40}
+html[data-edin] .cprog b{color:#0E156B}
+html[data-edin] .hr-got{stroke:#0E156B}
+html[data-edin] .d.got{background:#0E156B}
+html[data-edin] .bucket.below-Q1{border-left:6px solid #8F0D40}
+html[data-edin] .bucket.Q1-to-Q2{border-left:6px solid #B98BA4}
+html[data-edin] .bucket.Q2-to-Q3{border-left:6px solid #0E156B}
+html[data-edin] .bucket.above-Q3{border-left:6px solid #0E156B}
+/* the histogram curve over the navy bars */
+html[data-edin]:not([data-glass]){--cv-curve:#8F0D40}
+/* hero card: the navy brand surface with white type */
+html[data-edin] .stats.eight .stat.hero{background:linear-gradient(135deg,#0E156B 0%,#2B2A7A 60%,#1B1F6E 100%);border-color:rgba(255,255,255,.35);box-shadow:0 10px 28px rgba(14,21,107,.30),inset 0 1px 0 rgba(255,255,255,.35)}
+html[data-edin] .stat.hero small{color:#FFFFFF}
+html[data-edin] .stat.hero em{color:#FFFFFF!important}
+html[data-edin] .stat.hero .d.got{background:#FFFFFF}
+html[data-edin] .stat.hero .d.lost{background:#4A0520}
+html[data-edin] .stat.hero .d.rem{background:rgba(255,255,255,.30)}
+html[data-edin] .stat.hero .hr-got{stroke:#FFFFFF}
+html[data-edin] .stat.hero .hr-lost{stroke:#4A0520}
+html[data-edin] .stat.hero .hr-track{stroke:rgba(255,255,255,.30)}
+html[data-edin] .stat.hero .hr-pct,html[data-edin] .stat.hero .hr-sub{fill:#FFFFFF}
+html[data-edin] .stat.hero .segring path{fill:rgba(255,255,255,.22)}
+html[data-edin] .stat.hero .segring g.sweep path:first-child{fill:#FFFFFF}
+html[data-edin] .stat.hero .segring g.sweep path:last-child{fill:#E3B9CB}
+html[data-edin] .stat.hero .segring text{fill:#FFFFFF}
+html[data-edin] .stat.hero::before{background:none}
+/* class-average card: the navy surface, white type (9.77:1) */
+html[data-edin] .stat.teal,html[data-edin] .stats .stat.teal,html[data-edin] .hero2col .stat.teal{background:#2B3A96}
+html[data-edin] .stat.teal small,html[data-edin] .stat.teal b,html[data-edin] .stat.teal b span,html[data-edin] .stat.teal em{color:#FFFFFF!important}
+
+/* --- surfaces the automatic mapping sent to the wrong tone --- */
+/* the "+ Courses" action is the app's own green button, not a token: brand burgundy */
+html[data-edin] .cabtn{background:#8F0D40;border-color:#8F0D40;color:#FFFFFF}
+html[data-edin] .cabtn:hover{background:#7A0B36;border-color:#7A0B36}
+html[data-edin] .ok,html[data-edin] .regtag{color:#0E156B}
+html[data-edin] .lx-ok{background:#EAECF6;color:#0E156B}
+/* warning tiles: burgundy is the risk colour here, so a warning reads burgundy on
+   its tint. The dashboard's amber fought the lavender and added a fourth hue. */
+html[data-edin] .kpi.warn,html[data-edin] [data-theme] .kpi.warn{background:#F8E9F0;border-color:#EFD3DF}
+html[data-edin] .kpi.warn small,html[data-edin] .kpi.warn em{color:#6E4A5C}
+html[data-edin] .kpi.warn b{color:#8F0D40}
+/* the donut card carried a gold sheen; a white one keeps the same lift */
+html[data-edin] .gcard{background-image:linear-gradient(145deg,rgba(255,255,255,.62),rgba(233,235,249,.40))}
+
+/* --- ordered ramps: rings, donuts and quartile bands run navy (best) through a
+   pale middle to burgundy (worst), so the two brand hues carry the order. --- */
+html[data-edin]{--rg1:#0E156B;--rg2:#1B2480;--rg3:#2B3496;--rg4:#3E48AC;--rg5:#5A63BE;--rg6:#7A82CE;--rg7:#9CA2DC;--rg8:#BDC1E9;--rg9:#D6D9F2;--rg10:#DCDEEA;--rg11:#D9A2B8;--rg12:#B3557D;--rg13:#8F0D40;
+  --rq1:#0E156B;--rq2:#2B3496;--rq3:#7A82CE;--rq4:#BDC1E9;--rq5:#D9A2B8;--rq6:#B3557D;--rq7:#8F0D40;--rq8:#5F0829;
+  --sr1:#8F0D40;--sr2:#5F0829;--sr3:#D9A2B8;--sr4:#B3557D;--sr5:#0E156B;--sr6:#091169}
+
+/* =====================================================================
+   EDIN v2 - revised roles, applied last so they win.
+   White ground. Navy #0E156B carries structure, headings, key figures,
+   bars and rings, the active nav item and links. Burgundy #8F0D40 is the
+   brand mark (primary action, the app's own buttons, the active-nav rail)
+   and the risk colour (below 50%, below 25%, warnings, alerts, the worst
+   ring segment). Nothing else is left in coral, green, amber or warm grey.
+   ===================================================================== */
+
+/* 1. tokens: one block, single source of truth */
+html[data-edin]{
+  --bg:#FFFFFF;--card:#FFFFFF;--line:#D9DBE6;--ink:#1A1428;--mute:#5F5A72;
+  --or:#8F0D40;
+  --or2:#EDEFF8;
+  --teal:#0E156B;
+  --navy:#0E156B;--navy-deep:#091169;--navy-mid:#2B3A96;--navy-soft:#3E48AC;
+  --navy-tint:#EDEFF8;--navy-line:#B9BEDC;
+  --brand:#8F0D40;--brand-deep:#7A0B36;--brand-soft:#E3B9CB;
+  --risk:#8F0D40;--risk-deep:#5F0829;--risk-tint:#F8E9F0;--risk-line:#C9799A;
+  --focus:#0E156B;
+}
+
+/* 2. white ground; cards separate by a hairline plus a cool shadow */
+html[data-edin],html[data-edin] body{background:#FFFFFF;background-image:none}
+html[data-edin] .top{background:#FFFFFF;border-bottom:1px solid #D9DBE6}
+html[data-edin] .card,html[data-edin] .panel,html[data-edin] .catcard,html[data-edin] .stat{
+  border:1px solid #D9DBE6;
+  box-shadow:0 1px 2px rgba(14,21,107,.05),0 10px 26px -12px rgba(14,21,107,.18)}
+html[data-edin] .card:hover{border-color:#8F0D40}
+html[data-edin] .siden{background:#FFFFFF;border:1px solid #D9DBE6;box-shadow:0 1px 2px rgba(14,21,107,.05),0 10px 26px -12px rgba(14,21,107,.18)}
+html[data-edin] .stat,html[data-edin] .kpi{background:#EDEFF8;border:1px solid #D9DBE6}
+html[data-edin] .genfull,html[data-edin] .genfull .genframe,html[data-edin] .lx{background:#FFFFFF}
+
+/* 3. headings and section titles: navy */
+html[data-edin] h1,html[data-edin] h2,html[data-edin] h3,html[data-edin] h4,
+html[data-edin] .card h2,html[data-edin] .card>h3,html[data-edin] .panel h2,
+html[data-edin] .panel h3,html[data-edin] .panel>h3,html[data-edin] .home h1,
+html[data-edin] .home .card h2,html[data-edin] .sect h2,html[data-edin] .bucket h3,
+html[data-edin] .grouphead,html[data-edin] .allt th,html[data-edin] .allt th.sticky,
+html[data-edin] .itm .itm-sec,html[data-edin] .coursehead h1,html[data-edin] .ovt h2,
+html[data-edin] .modal h3,html[data-edin] .coptpop h4,html[data-edin] .siden .shead small{
+  color:#0E156B}
+
+/* 4. key figures: navy. Labels drop to muted so the number is the loud thing */
+html[data-edin] .kpi b,html[data-edin] .kpi small,html[data-edin] .stat b,
+html[data-edin] .big,html[data-edin] .num,html[data-edin] .avg,html[data-edin] .pct,
+html[data-edin] .score,html[data-edin] .keyfig b,html[data-edin] .ovt b,
+html[data-edin] .cstats b,html[data-edin] .wi-out b,html[data-edin] .itm-row b,
+html[data-edin] .stat em,html[data-edin] .hr-pct{color:#0E156B}
+html[data-edin] .kpi small,html[data-edin] .stat small,html[data-edin] .stat .note,
+html[data-edin] .kpi em{color:#5F5A72}
+
+/* 5. risk stays burgundy, and only risk */
+html[data-edin] .kpi.warn,html[data-edin] [data-theme] .kpi.warn{background:#F8E9F0;border:1px solid #C9799A}
+html[data-edin] .kpi.warn b{color:#8F0D40}
+html[data-edin] .kpi.warn small,html[data-edin] .kpi.warn em{color:#7A3550}
+html[data-edin] .bad,html[data-edin] .wi-out b.bad,html[data-edin] .below{color:#8F0D40}
+html[data-edin] .bucket.below-Q1{border-left:6px solid #8F0D40}
+html[data-edin] .bucket.above-Q3{border-left:6px solid #0E156B}
+html[data-edin] .bucket.Q2-to-Q3,html[data-edin] .bucket.Q1-to-Q2{border-left:6px solid #9CA2DC}
+
+/* 6. navigation: the active item is navy with a burgundy rail */
+html[data-edin] .siden button.on,html[data-edin] [data-theme] .siden button.on{
+  background:#0E156B;color:#FFFFFF;box-shadow:inset 4px 0 0 #8F0D40}
+html[data-edin] .siden button:hover{background:#EDEFF8;color:#0E156B}
+html[data-edin] .tabs .on,html[data-edin] .tickswitch .on{background:#0E156B;border-color:#0E156B;color:#FFFFFF}
+html[data-edin] .menu button:hover{background:#EDEFF8;color:#0E156B}
+
+/* 7. data: bars, tracks, rings */
+html[data-edin] .bar{background:#EDEFF8}
+html[data-edin] .bar-fill{background:#0E156B}
+html[data-edin] .bfill{background:#0E156B;background-image:linear-gradient(90deg,#0E156B,#3E48AC)}
+html[data-edin] .bar-avg{background:#E3B9CB}
+html[data-edin] .cptrack{background:#EDEFF8}
+html[data-edin] .avtrack{background:#EDEFF8}
+html[data-edin] .skel-line,html[data-edin] .skel-card{background:#EDEFF8}
+
+/* 8. controls: form boundaries and focus rings at 3:1 on white */
+html[data-edin] input,html[data-edin] select,html[data-edin] textarea{
+  background:#FFFFFF;color:#1A1428;border:1px solid #8F93A8}
+html[data-edin] input:focus,html[data-edin] select:focus,html[data-edin] textarea:focus{border-color:#0E156B}
+html[data-edin] :focus-visible{outline-color:#0E156B}
+html[data-edin] .kpi.kpibtn:focus-visible{outline:2px solid #0E156B;outline-offset:2px}
+html[data-edin] .chip,html[data-edin] .tickswitch button,html[data-edin] .coptbtn{
+  background:#FFFFFF;border-color:#D9DBE6;color:#1A1428}
+html[data-edin] .small{border-color:#8F0D40;color:#8F0D40;background:#FFFFFF}
+html[data-edin] .coptbtn:hover{border-color:#0E156B;color:#0E156B}
+
+/* 9. states that used to be green: success is navy, the palette has no green */
+html[data-edin] .ok,html[data-edin] .regtag{color:#0E156B}
+html[data-edin] .lx-ok{background:#EDEFF8;color:#0E156B}
+
+/* 10. tables */
+html[data-edin] .allt th,html[data-edin] .allt th.sticky{background:#EDEFF8;color:#0E156B}
+html[data-edin] .allt .tot{background:#EDEFF8;border-left:2px solid #D9DBE6}
+html[data-edin] .allt tr:nth-child(even) td,html[data-edin] .faculty .ftable tr:nth-child(even) td{background:#FAFAFD}
+html[data-edin] .allt th,html[data-edin] .allt td,html[data-edin] .faculty .ftable td{border-bottom:1px solid #E6E7EF}
+
+/* 11. surfaces that must stay light-on-dark */
+html[data-edin] .stat.hero h1,html[data-edin] .stat.hero h2,html[data-edin] .stat.hero h3,
+html[data-edin] .stat.hero b,html[data-edin] .stat.hero .big,html[data-edin] .viewas,
+html[data-edin] .stat.teal b,html[data-edin] .stat.teal b span,html[data-edin] .stat.teal em,
+html[data-edin] .stat.teal small{color:#FFFFFF!important}
+html[data-edin] .stat.teal{background:#2B3A96}
+
+/* 12. chart variables the app sets inline on SVG fills and strokes. Data reads
+   navy; the three series in the class-average chart are a navy ramp so they stay
+   distinguishable without borrowing the risk colour. */
+html[data-edin]:not([data-glass]){
+  --cv-4b5a1f:#0E156B;
+  --cv-a8345a:#5A63BE;
+  --cv-e6b93c:#A9AEE2;
+  --cv-232463:#0E156B;
+  --cv-curve:#0E156B;
+  --cv-d3cba8:#EDEFF8;
+  --cv-e6dfc4:#EDEFF8;
+  --cv-a02a12:#8F0D40;
+  --cv-b84a3a:#8F0D40;
+  --cv-d6401f:#8F0D40;
+  --sr3:#5A63BE;--sr4:#0E156B;
+}
+
+/* 13. the same chart variables on the course and analytics screens */
+html[data-edin]:not([data-glass]){
+  --cv-4b5a22:#0E156B;
+  --cv-8b1e3f:#5A63BE;
+  --cv-fffdf5:#5F5A72;
+  --cv-cdbf8a:#E6E7EF;
+  --cv-1f7a3a:#E6E7EF;
+  --cv-cfc2b1:#E6E7EF;
+  --cv-e4d9b4:#E6E7EF;
+  --cv-9fbb6a:#EAECF6;
+  --cv-a3b94c:#EAECF6;
+  --cv-cbc450:#EAECF6;
+}
+
+/* 14. tab bars, assessment rows and the accent-text token */
+html[data-edin]{--accent-text:#0E156B;--tabon:#0E156B;--tabline:#0E156B;--tabfill:#FFFFFF;--tabink:#FFFFFF}
+html[data-edin] .ovtabs{border-bottom:2px solid #D9DBE6}
+html[data-edin] .ovtabs button{border:1px solid #D9DBE6;background:#FFFFFF;color:#5F5A72}
+html[data-edin] .ovtabs button:hover{color:#0E156B}
+html[data-edin] .ovtabs button.on{background:#0E156B;color:#FFFFFF;border-color:#0E156B;box-shadow:inset 0 3px 0 #8F0D40;text-decoration-color:#0E156B;border-bottom:2px solid #0E156B}
+html[data-edin] .ovtabs.has-ind button.on{color:#FFFFFF!important;background:#0E156B!important;text-decoration-color:#0E156B}
+html[data-edin] .ovtabs .tabind{background:#0E156B}
+html[data-edin] .avrow b{color:#0E156B}
+html[data-edin] .wi-out b.bad{color:#8F0D40}
+html[data-edin] .resempty,html[data-edin] .muted.small,html[data-edin] .stools small,
+html[data-edin] .keyfig td:nth-child(odd){color:#5F5A72}
+
+/* 15. chart ramps: every step is at least 3:1 against the white card and against
+   the tile tint, so a ring segment or a series line is always distinguishable.
+   Navy carries the healthy end, burgundy the at-risk end. */
+html[data-edin]:not([data-glass]){
+  --rg1:#0E156B;--rg2:#1B2480;--rg3:#2B3496;--rg4:#3E48AC;--rg5:#5A63BE;--rg6:#7A82CE;
+  --rg7:#7A82CE;--rg8:#7A82CE;--rg9:#7A82CE;--rg10:#C05A7E;--rg11:#B3557D;--rg12:#8F0D40;--rg13:#5F0829;
+  --rq1:#0E156B;--rq2:#1B2480;--rq3:#2B3496;--rq4:#3E48AC;--rq5:#5A63BE;--rq6:#7A82CE;--rq7:#8F0D40;--rq8:#5F0829;
+  --sr1:#8F0D40;--sr2:#5F0829;--sr3:#5A63BE;--sr4:#0E156B;--sr5:#2B3496;--sr6:#0E156B;
+  --cv-e6b93c:#7A82CE;
+}
+html[data-edin] .kpi.warn,html[data-edin] [data-theme] .kpi.warn{border:1px solid #B3557D}
+
+/* 16. the last of the old palette, and the two places a burgundy rail sat on navy
+   where it could not be seen (1.72:1). The rail is light burgundy now, 9.02:1. */
+html[data-edin] .siden button.on,html[data-edin] [data-theme] .siden button.on{box-shadow:inset 4px 0 0 #E3B9CB}
+html[data-edin] .ovtabs button.on{box-shadow:inset 0 3px 0 #E3B9CB}
+html[data-edin] .lx-in,html[data-edin] .lx .lx-in{border-color:#8F93A8}
+html[data-edin] .lx[data-lxbg="b"]{background:radial-gradient(circle at 10% 6%,rgba(14,21,107,.10) 0,transparent 58%),radial-gradient(circle at 88% 92%,rgba(143,13,64,.08) 0,transparent 60%),#FFFFFF}
+
+/* 17. the mean and median rules in the score-distribution charts. They are the
+   only dashed lines in the app: mean 5 3, median 2 3. Mean reads navy, the
+   median muted, so the caption can name them. */
+html[data-edin] line[stroke-dasharray="5 3"]{stroke:#0E156B}
+html[data-edin] line[stroke-dasharray="2 3"]{stroke:#5F5A72}
+html[data-edin]:not([data-glass]){--cv-1f7a3a:#5A63BE}
+
+/* --- student hero card: one card colour, the letter with the standing line, visible arcs --- */
+/* The card had a navy-to-ink gradient that read as a different component next to the
+   burgundy and pale cards, the grade letter sat alone on the right with dead space, and the
+   lost arc was #4A0520 on a dark card, which is invisible. Flat navy, letter as a badge on the
+   standing line, and lost/remaining given real contrast. */
+html[data-edin] .hero2 .stats.heroonly .stat.hero{
+  background:#0E156B;border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 24px rgba(14,21,107,.18);
+  padding:16px 20px;grid-template-columns:184px minmax(0,1fr);row-gap:8px;
+}
+html[data-edin] .hero2 .stat.hero>small{color:rgba(255,255,255,.78);letter-spacing:.06em}
+html[data-edin] .hero2 .stat.hero h4{color:#FFFFFF;font-size:18px;line-height:1.3}
+html[data-edin] .hero2 .stat.hero .herobody{position:relative;padding-right:60px;gap:10px;justify-content:center}
+html[data-edin] .hero2 .stat.hero .hero3{padding-top:10px;border-top-color:rgba(255,255,255,.22);gap:6px}
+html[data-edin] .hero2 .stat.hero .hero3 span{color:#FFFFFF}
+html[data-edin] .hero2 .stat.hero .hero3 b{color:#FFFFFF!important;font-size:18px!important}
+html[data-edin] .hero2 .stat.hero .hero3 label{color:rgba(255,255,255,.80)}
+html[data-edin] .hero2 .stat.hero .d.got{background:#FFFFFF}
+html[data-edin] .hero2 .stat.hero .d.lost{background:#E7A0B6}
+html[data-edin] .hero2 .stat.hero .d.rem{background:rgba(255,255,255,.45)}
+html[data-edin] .hero2 .stat.hero .hr-got{stroke:#FFFFFF}
+html[data-edin] .hero2 .stat.hero .hr-lost{stroke:#E7A0B6}
+html[data-edin] .hero2 .stat.hero .hr-track{stroke:rgba(255,255,255,.22)}
+html[data-edin] .hero2 .stat.hero .hr-pct,html[data-edin] .hero2 .stat.hero .hr-sub{fill:#FFFFFF}
+html[data-edin] .hero2 .stat.hero .heronum b{color:#FFFFFF}
+/* the grade letter rides beside the standing line instead of floating in the corner */
+html[data-edin] .hero2 .stat.hero .heroletter{
+  position:absolute;top:0;right:0;margin:0;font-size:20px;line-height:1;font-weight:800;
+  padding:7px 11px;border-radius:9px;background:#8F0D40;color:#FFFFFF;letter-spacing:0;
+}
+/* the cards beside and below it join the same palette set */
+html[data-edin] .hero2col .stat.teal{background:#EAECF6;border-color:#D9DBE6}
+html[data-edin] .hero2col .stat.teal small{color:#0E156B}
+html[data-edin] .hero2col .stat.teal b{color:#0E156B}
+html[data-edin] .hero2col .stat.teal em{color:#8F0D40!important}
+/* the four small cards under the hero: coral labels off the palette */
+html[data-edin] .hero2 .stat small,html[data-edin] .hero2 .trendcard small{color:#5F5A72}
+html[data-edin] .hero2 .stat em,html[data-edin] .hero2 .trendcard em{color:#8F0D40!important}
+/* the pale class-average card needs ink text, not the white the dark cards use */
+html[data-edin] .hero2col .stat.teal small,html[data-edin] .hero2col .stat.teal b,
+html[data-edin] .hero2col .stat.teal b span,html[data-edin] .hero2col .stat.teal .note{color:#0E156B!important}
+html[data-edin] .hero2col .stat.teal em{color:#8F0D40!important}
+
+/* --- the four small cards under the student hero (Trend / Next grade / Credit hours / You beat) --- */
+/* These live in .stats.fourcards, not inside .hero2, which is why the earlier pass missed them:
+   the labels kept the coral-brown of the coral theme, the trend spark kept its salmon bars and
+   coral line, and the accent rule turned the big "You beat" number coral instead of navy. */
+html[data-edin] .stats.fourcards .stat{background:#FFFFFF;border:1px solid #D9DBE6}
+html[data-edin] .stats.fourcards .stat small{color:#5F5A72!important}
+html[data-edin] .stats.fourcards .stat b{color:#0E156B!important}
+html[data-edin] .stats.fourcards .stat em{color:#5F5A72!important;font-weight:600}
+html[data-edin] .stats.fourcards .trendcard .dir{color:#8F0D40!important}
+html[data-edin] .stats.fourcards .trendspark .sparkbar{fill:#C9CFE4!important}
+html[data-edin] .stats.fourcards .trendspark .sparkline{stroke:#8F0D40!important}
+html[data-edin] .stats.fourcards .trendspark .sparkring{stroke:#8F0D40!important}
+html[data-edin] .stats.fourcards .trendspark .sparkdot{fill:#8F0D40!important}
+
+/* --- chart colours that were hardcoded in the SVG (class tick green, spark salmon, bar stripe) --- */
+/* The class tick was #4EB494, a green that exists in no EDIN swatch; it now takes the navy the
+   class average already uses. The stripe on the "you" bar was salmon on coral; it is burgundy on
+   pale blue-grey, the same pale the trend spark uses. */
+html[data-edin]{--cv-4eb494:#0E156B;--cv-c54825:#8F0D40;--cv-e8c2b4:#C9CFE4;--cv-youstripe:#DCE0EE}
+
+/* --- login crest: the crest itself on the page, not in a card --- */
+/* The crest sat in the green marble photo, which meant a dark rectangle with a burgundy
+   border and a drop shadow on a white page. EDIN uses the same crest with the marble cut
+   away (public/crest-edin.webp), so the gold mark sits on the page and its edges are the
+   artwork's own edges. The other themes keep the marble card. */
+html[data-edin] .lx-crest{background:transparent;border:0;box-shadow:none;border-radius:0;overflow:visible}
+html[data-edin] .lx-crest img{object-fit:contain}

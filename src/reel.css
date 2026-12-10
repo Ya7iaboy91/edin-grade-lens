@@ -1,0 +1,412 @@
+/* Coral theme (the palette from the reel). A named theme in the theme system:
+   html[data-reel] turns it on, exactly like data-ivory, data-glass and
+   data-mode="dark". Every declaration below overrides the live default's own
+   colour, so the default theme and the other themes are untouched. Colours
+   only: nothing here changes size, spacing, radius, border width, font,
+   shadow geometry or motion. The gate that keeps it to the instructor role
+   lives in App.tsx (THEMES / currentTheme / the who effect in Top).
+
+   Palette: ground #FDFDF9, panels and sidebar #F4EEE7, hairlines #E7E3DB,
+   cards #FFFFFF, coral #C54825, pressed #C54825, tints #F1E2D6 and #F5A384,
+   success #098E70 with #E3EBE1 pills, mint #DBF3E9, ink #191713, muted
+   #6E6862 and #8B857D derived from the ink against the panel. The reel has no
+   amber or red, so the warning and error colours keep their live values.
+   The university crest keeps its own green and gold: it is the logo. */
+
+html[data-reel]{color-scheme:light}
+
+/* --- style.css --- */
+html[data-reel]{--bg:#FDFDF9;--card:#FFFFFF;--ink:#191713;--or:#C54825;--or2:#F1E2D6;--teal:#098E70;--line:#E7E3DB;--mute:#6E6862}
+html[data-reel] input{background:#FFFFFF}
+html[data-reel] .primary{color:#FFFFFF}
+html[data-reel] .tabs .on{color:#FFFFFF}
+html[data-reel] .stat small{color:#C54825}
+html[data-reel] .stat.teal{background:#DBF3E9}
+html[data-reel] .bar{background:#F4EEE7}
+html[data-reel] .viewas{color:#FFFFFF}
+html[data-reel] .small{background:#FFFFFF}
+html[data-reel] .bucket.Q2-to-Q3{border-left:6px solid #098E70}
+html[data-reel] .stat em{color:#C54825}
+html[data-reel] .ok{color:#098E70}
+html[data-reel] .mailbtn{border:1px solid var(--accent,#C54825)}
+html[data-reel] .hit{background:#FFFFFF;border:1px solid #E7E3DB}
+html[data-reel] .home .card h2{color:#191713}
+html[data-reel] .home h1{color:#191713}
+html[data-reel] .menu button:hover{background:#F4EEE7}
+html[data-reel] .stats .range i{color:#C54825}
+html[data-reel] .battery{border:3px solid #191713;background:#FFFFFF}
+html[data-reel] .bfill{background:linear-gradient(90deg,var(--or),#F5A384)}
+html[data-reel] .bnub{background:#191713}
+html[data-reel] .tickswitch button{background:#FFFFFF}
+html[data-reel] .tickswitch button.on{background:#191713;color:#FFFFFF;border-color:#191713}
+html[data-reel] .chip{background:#FFFFFF}
+html[data-reel] .chip.on{background:#191713;color:#FFFFFF;border-color:#191713}
+html[data-reel] .cprog b{color:#191713}
+html[data-reel] .cptrack{background:#E7E3DB}
+html[data-reel] .cpfill{background:#098E70}
+html[data-reel] .split2>div+div{border-left:1px solid #F1E2D6}
+@media (min-width:900px){
+  html[data-reel] .siden button:hover{background:#19171308}
+  html[data-reel] .siden button.on{color:#FFFFFF}
+}
+html[data-reel] .gbadge{background:#191713;color:#FFFFFF}
+html[data-reel] .crow .regtag{color:var(--teal,#098E70)}
+html[data-reel] .lx{background:radial-gradient(circle at 15% 10%,#FDFDF9 0,transparent 58%),radial-gradient(circle at 90% 95%,#F4EEE7 0,transparent 58%),#FDFDF9}
+html[data-reel] .lx-title{color:#191713}
+html[data-reel] .lx-in{background:#F4EEE7;border:1px solid #E7E3DB;color:#191713}
+html[data-reel] .lx-in::placeholder{color:#6E6862}
+html[data-reel] .lx-in:focus{border-color:#C54825;box-shadow:0 0 0 3px #098E7026}
+html[data-reel] .lx-btn{background:linear-gradient(180deg,#C54825,#C54825);color:#FFFFFF;box-shadow:0 4px 12px #19171344,inset 0 1px 0 #FFFFFF40}
+html[data-reel] .lx-small{color:#6E6862}
+html[data-reel] .lx-small a{color:#C54825}
+html[data-reel] .lx-ask{color:#6E6862}
+html[data-reel] .lx-ok{background:#E3EBE1;color:#098E70}
+html[data-reel] .lx-crest{background:#191713;border:2px solid #C54825;box-shadow:0 8px 22px #19171344}
+html[data-reel]{--bg:#FDFDF9;--card:#FFFFFF;--ink:#191713;--or:#C54825;--or2:#DBF3E9;--teal:#C54825;--line:#E7E3DB;--mute:#6E6862}
+html[data-reel] body{background:radial-gradient(circle at 15% 5%,#FDFDF9 0,transparent 55%),radial-gradient(circle at 90% 95%,#F4EEE7 0,transparent 55%),#FDFDF9}
+html[data-reel] .top{background:#FFFFFFcc;border-bottom:2px solid #C54825}
+html[data-reel] .stat small,html[data-reel] .stat em,html[data-reel] .stats .range i{color:#C54825}
+html[data-reel] .menu button:hover{background:#F4EEE7}
+html[data-reel] .split2>div+div{border-left-color:#E7E3DB}
+html[data-reel] .card:hover{border-color:#C54825}
+html[data-reel] .panel,html[data-reel] .card{box-shadow:0 2px 8px #C548251f}
+html[data-reel] .mailbtn{border-color:var(--accent,#C54825)}
+html[data-reel] button.primary{background:linear-gradient(180deg,#C54825,#C54825);color:#FFFFFF}
+html[data-reel] .bfill{background:linear-gradient(90deg,#C54825,#C54825)!important}
+html[data-reel] .wi-out span{color:#C54825}
+html[data-reel] .wi-out b.ok{color:#098E70}
+html[data-reel] .wi-out b.bad{color:#C54825}
+html[data-reel] .stools small{color:#6E6862;opacity:1}
+html[data-reel] .youline b{color:#191713}
+html[data-reel] .gcard .glegend li.me{background:#DBF3E9;box-shadow:0 0 0 2px #DBF3E9}
+html[data-reel] .gcard .glegend{background:linear-gradient(#E7E3DB,#E7E3DB) center/1px 100% no-repeat}
+html[data-reel] .gcard .glegend li b small{color:#6E6862}
+html[data-reel] .sumdonuts .panel:not(.gcard) .dlegend li.me{background:#DBF3E9;box-shadow:0 0 0 2px #DBF3E9}
+html[data-reel] .faculty .fring small{color:#6E6862}
+html[data-reel] .faculty .ftable th{background:#C54825;color:#FFFFFF}
+html[data-reel] .faculty .ftable td{border-bottom:1px solid #F4EEE7;color:#191713}
+html[data-reel] .faculty .ftable tr:nth-child(even) td{background:#F4EEE7}
+html[data-reel] .faculty .flegend small{color:#6E6862}
+html[data-reel] .faculty .fnote{color:#6E6862}
+html[data-reel] .faculty .fbarrow{color:#191713}
+html[data-reel] .faculty .fbarrow i{background:linear-gradient(90deg,#C54825,#098E70)}
+html[data-reel] .genfull{background:#FDFDF9}
+html[data-reel] .genfull .genframe{background:#FDFDF9}
+html[data-reel] .hicon:hover,html[data-reel] .uchip:hover{background:#19171308}
+html[data-reel] .hicon.circ{background:#FFFFFF}
+html[data-reel] .hicon.circ:hover{background:#F4EEE7}
+html[data-reel] .sbrand .sname{color:#C54825}
+html[data-reel] .avatar.noimg{background:#F4EEE7;color:#191713}
+html[data-reel] .avatar.big.noimg{background:#F4EEE7;color:#191713}
+html[data-reel] [data-theme] .siden .sbrand.slogo img{background:#FFFFFF}
+html[data-reel] .cropstage{box-shadow:0 0 0 2px #C54825,0 2px 10px #0002}
+html[data-reel] .cropslider{accent-color:#C54825}
+html[data-reel] .crophint{color:#6E6862}
+html[data-reel] .spill.open{background:#FFFFFF}
+html[data-reel] .spill.open:focus-within{border-color:#C54825;box-shadow:0 0 0 2px #C5482555}
+@media (hover:hover){
+  html[data-reel] .card:hover{box-shadow:0 10px 22px #C5482530}
+}
+html[data-reel] .themepick>small{color:#6E6862}
+html[data-reel][data-mode="dark"] .themepick>small{color:#8B857D}
+
+/* --- themes.css --- */
+html[data-reel] [data-theme="3"]{--bg:#FDFDF9;--card:#FFFFFF;--line:#F4EEE7;--or:#C54825;--or2:#FFFFFF;--ink:#191713;--mute:#6E6862;--teal:#098E70}
+html[data-reel][data-theme="3"]{background:linear-gradient(180deg,#FDFDF9,#F4EEE7) fixed}
+html[data-reel] [data-theme="3"] .siden{background:linear-gradient(185deg,#191713 0%,#C54825 60%,#C54825 100%);color:#FFFFFF}
+html[data-reel] [data-theme="3"] .siden .sbrand,html[data-reel] [data-theme="3"] .siden .shead b{color:#FFFFFF}
+html[data-reel] [data-theme="3"] .siden .shead small{color:#F5A384}
+html[data-reel] [data-theme="3"] .siden .sbrand img{background:#FFFFFF}
+html[data-reel] [data-theme="3"] .siden .shead{border-top:1px solid #FFFFFF2a}
+html[data-reel] [data-theme="3"] .siden button{color:#F1E2D6}
+html[data-reel] [data-theme="3"] .siden button:hover{background:#FFFFFF1a;color:#FFFFFF}
+html[data-reel] [data-theme="3"] .siden button.on{background:#FFFFFF;color:#C54825}
+html[data-reel] [data-theme="3"] .stat{background:#FFFFFF;box-shadow:0 6px 18px #1917131f;border-top:4px solid #C54825}
+html[data-reel] [data-theme="3"] .stat.teal{border-top-color:#098E70}
+html[data-reel] [data-theme="3"] .stat small{color:#6E6862}
+html[data-reel] [data-theme="3"] .panel{box-shadow:0 6px 24px #19171314}
+html[data-reel] [data-theme="4"]{--bg:#FFFFFF;--card:#FFFFFF;--line:#F4EEE7;--or2:#FFFFFF;--ink:#191713;--mute:#6E6862}
+html[data-reel] [data-theme="4"] .siden{background:#F4EEE7;border-color:#E7E3DB}
+html[data-reel] [data-theme="4"] .siden button.on{background:#191713;color:#F4EEE7}
+html[data-reel] [data-theme="4"] .siden button:hover{background:#F4EEE7}
+html[data-reel] [data-theme="4"] .stat{background:#FFFFFF;border:1px solid #E7E3DB}
+html[data-reel] [data-theme="4"] .stat.teal{border-left-color:#098E70}
+html[data-reel] [data-theme="4"] .stat small{color:#6E6862}
+html[data-reel] [data-theme="4"] .panel{border-color:#E7E3DB}
+html[data-reel] [data-theme="5"]{--bg:#FDFDF9;--card:#FFFFFF;--line:#DBF3E9;--or:#C54825;--or2:#DBF3E9;--ink:#191713;--mute:#6E6862;--teal:#098E70}
+html[data-reel] [data-theme="5"] .siden{background:#191713;border-color:#191713;color:#FFFFFF}
+html[data-reel] [data-theme="5"] .siden .sbrand,html[data-reel] [data-theme="5"] .siden .shead b{color:#FFFFFF}
+html[data-reel] [data-theme="5"] .siden .shead small{color:#DBF3E9}
+html[data-reel] [data-theme="5"] .siden .sbrand img{background:#FFFFFF}
+html[data-reel] [data-theme="5"] .siden .shead{border-top:1px solid #FFFFFF22}
+html[data-reel] [data-theme="5"] .siden button{color:#DBF3E9}
+html[data-reel] [data-theme="5"] .siden button:hover{background:#FFFFFF14;color:#FFFFFF}
+html[data-reel] [data-theme="5"] .siden button.on{background:#C54825;color:#FFFFFF}
+html[data-reel] [data-theme="5"] .stat{background:#DBF3E9}
+html[data-reel] [data-theme="5"] .stat small{color:#098E70}
+html[data-reel] [data-theme="5"] .stat.teal{background:#F1E2D6}
+html[data-reel] .coursewrap[data-theme="3"],html[data-reel] .themed[data-theme="3"]{background:linear-gradient(180deg,#FDFDF9,#F4EEE7)}
+html[data-reel] [data-theme="3"] .siden .sbrand img,html[data-reel] [data-theme="5"] .siden .sbrand img{background:#FFFFFF}
+html[data-reel] [data-theme="4"] .siden .sbrand img{background:#FFFFFF;border:1px solid #E7E3DB}
+html[data-reel] [data-theme="3"] .siden .sbrand b,html[data-reel] [data-theme="5"] .siden .sbrand b{color:#FFFFFF}
+html[data-reel] [data-theme="4"] .gbadge{background:#191713;color:#F4EEE7}
+html[data-reel] [data-theme="3"] .gbadge{background:#C54825}
+html[data-reel] [data-theme="5"] .gbadge{background:#191713}
+html[data-reel] [data-theme="6"]{--card:#FFFFFF;--line:#E7E3DB;--or:#C54825;--or2:#DBF3E9;--ink:#191713;--mute:#6E6862;--teal:#C54825}
+html[data-reel] [data-theme="6"] .siden{background:linear-gradient(185deg,#191713,#191713);border-color:#C54825;color:#FFFFFF}
+html[data-reel] [data-theme="6"] .siden .sbrand,html[data-reel] [data-theme="6"] .siden .shead b{color:#FFFFFF}
+html[data-reel] [data-theme="6"] .siden .shead small{color:#E7E3DB}
+html[data-reel] [data-theme="6"] .siden .sbrand img{background:#FFFFFF}
+html[data-reel] [data-theme="6"] .siden .shead{border-top:1px solid #C5482555}
+html[data-reel] [data-theme="6"] .siden button{color:#F4EEE7}
+html[data-reel] [data-theme="6"] .siden button:hover{background:#FFFFFF14;color:#FFFFFF}
+html[data-reel] [data-theme="6"] .siden button.on{background:linear-gradient(180deg,#F5A384,#C54825);color:#191713}
+html[data-reel] [data-theme="6"] .stat{background:#F4EEE7;border:1px solid #E7E3DB}
+html[data-reel] [data-theme="6"] .stat small{color:#C54825}
+html[data-reel] [data-theme="6"] .stat.teal{background:#F4EEE7}
+html[data-reel] [data-theme="6"] .stat.teal small{color:#C54825}
+html[data-reel] [data-theme="6"] .panel{border:1px solid #E7E3DB}
+html[data-reel] [data-theme="6"] .top{background:#FFFFFFcc}
+html[data-reel] [data-theme="6"] .gbadge{background:#191713;color:#F5A384}
+html[data-reel] [data-theme="6"] .siden .sbrand img{background:#FFFFFF}
+html[data-reel] [data-theme] .siden .sphoto img.avatar{background:#FFFFFF;border:3px solid #C54825}
+html[data-reel] [data-theme] .siden .sphoto img.crest{background:#191713;border:2px solid #C54825}
+html[data-reel] [data-theme] .siden .sphoto b{color:#FFFFFF}
+html[data-reel] .photobox .avatar.big{border:3px solid #C54825}
+html[data-reel] .photobox .crest.big{border:2px solid #C54825}
+html[data-reel] .filebtn{border:1px solid #C54825;color:#C54825;background:#FFFFFF}
+html[data-reel] [data-theme="6"]{--burg:#C54825}
+html[data-reel] [data-theme="6"] .stat>b i,html[data-reel] [data-theme="6"] .stat>b small,html[data-reel] [data-theme="6"] .stat>b span{color:#C54825}
+html[data-reel] .scourses{border-top:1px solid #FFFFFF22;border-bottom:1px solid #FFFFFF22}
+html[data-reel] .scourses small{color:#6E6862}
+html[data-reel] [data-theme] .siden .pwrap .pencil{background:#FFFFFF;color:#C54825;border:2px solid #C54825}
+html[data-reel] [data-theme] .siden .pwrap .pencil:hover{background:#C54825;color:#FFFFFF}
+html[data-reel] .boot{background:linear-gradient(135deg,#F4EEE7,#E7E3DB)}
+html[data-reel] [data-theme="6"] .lgrade{color:#191713}
+html[data-reel] [data-theme="6"] .stat em{color:#191713}
+html[data-reel] [data-theme="6"] .gbadge{color:#F4EEE7!important;background:#191713;box-shadow:0 0 0 2px #C54825}
+html[data-reel] .kpi{background:#F4EEE7;border:1px solid #E7E3DB}
+html[data-reel] .kpi small{color:#C54825}
+html[data-reel] .kpi b{color:#C54825}
+html[data-reel] .kpi em{color:#191713}
+html[data-reel] .kpi.warn{background:#F1E2D6;border-color:#F1E2D6}
+html[data-reel] .ovtabs button{border:1px solid #F1E2D6;background:#FFFFFF;color:#191713}
+html[data-reel] .ovtabs button.on{background:#C54825;color:#FFFFFF;border-color:#C54825}
+html[data-reel] .avrow{border-bottom:1px solid #F4EEE7}
+html[data-reel] .avtrack{background:#F4EEE7}
+html[data-reel] .avfill{background:linear-gradient(90deg,#C54825,#C54825)}
+html[data-reel] .avrow b{color:#C54825}
+html[data-reel] .catcard{background:#FFFFFF;border:1px solid #E7E3DB}
+html[data-reel] .keyfig td{border-top:1px solid #F4EEE7}
+html[data-reel] .keyfig td:nth-child(odd){color:#C54825}
+html[data-reel] .keyfig td:nth-child(even){color:#191713}
+html[data-reel] .allt th,html[data-reel] .allt td{border-bottom:1px solid #F4EEE7}
+html[data-reel] .allt th{background:#F4EEE7;color:#191713}
+html[data-reel] .allt .sticky{background:#FFFFFF}
+html[data-reel] .allt th.sticky{background:#F4EEE7}
+html[data-reel] .allt .tot{background:#F4EEE7;border-left:2px solid #F1E2D6}
+html[data-reel] .namebtn{color:#191713}
+html[data-reel] .kpi em{color:#6E6862}
+html[data-reel]{background-color:#FDFDF9}
+html[data-reel] .battery{background:#F1E2D6!important;box-shadow:inset 0 0 0 1px #E7E3DB}
+html[data-reel] .battery .bfill{background:linear-gradient(90deg,#C54825,#C54825)!important}
+html[data-reel] .battery .bfill::after{background:#FFFFFF;border:2px solid #C54825}
+html[data-reel] .dlegend{color:#191713}
+html[data-reel] .qlist li{border-top:1px solid #F4EEE7}
+html[data-reel] .qrow b{color:#C54825}
+html[data-reel] .qact{color:#C54825}
+html[data-reel] .qname{color:#191713}
+html[data-reel] .qtitle b{color:#191713}
+html[data-reel] .qbadge{background:#F4EEE7;color:#191713}
+html[data-reel] .qhead small{color:#6E6862}
+html[data-reel] .mailgo{background:#C54825;color:#FFFFFF}
+html[data-reel] .itm .itm-sec{background:#F4EEE7;color:#C54825}
+html[data-reel] .itm .itm-sec em{background:#C54825;color:#FFFFFF}
+html[data-reel] .itm .itm-sec.pend{background:#F4EEE7;color:#6E6862}
+html[data-reel] .itm .itm-sec.pend em{background:#6E6862}
+html[data-reel] .itm .itm-row{border-bottom:1px solid #F4EEE7}
+html[data-reel] .itm .itm-row i{border:1.5px solid #6E6862}
+html[data-reel] .itm .itm-row.done i{background:#098E70;border-color:#098E70}
+html[data-reel] .itm .itm-name{color:#191713}
+html[data-reel] .itm .itm-row:not(.done) .itm-name{color:#6E6862}
+html[data-reel] .itm .itm-name small{color:#6E6862}
+html[data-reel] .itm .itm-row b{background:#F4EEE7;color:#C54825}
+html[data-reel] .allt th.sortable:hover{background:#E7E3DB}
+html[data-reel] a.mailgo{color:#FFFFFF!important}
+html[data-reel] .youtag{background:#C54825;color:#FFFFFF}
+html[data-reel] .gs-field{background:#FFFFFF;border:1.5px solid #C54825;box-shadow:0 2px 10px #F1E2D622;color:#6E6862}
+html[data-reel] .gs-field:focus-within{border-color:#C54825;box-shadow:0 0 0 3px #098E7033}
+html[data-reel] .gs-field input{color:#191713}
+html[data-reel] .gs-mag{color:#C54825}
+html[data-reel] .gs-x{color:#6E6862}
+html[data-reel] .gs-field kbd{border:1px solid #F1E2D6;color:#6E6862;background:#F4EEE7}
+html[data-reel] .gs-ico{border:1.5px solid #C54825;background:#FFFFFF;color:#C54825;box-shadow:0 2px 10px #F1E2D622}
+html[data-reel] .gs-drop{background:#FFFFFF;border:1px solid #E7E3DB;box-shadow:0 10px 30px #19171333}
+html[data-reel] .gs-hit{color:#191713}
+html[data-reel] .gs-hit:hover{background:#F4EEE7}
+html[data-reel] .gs-hit small{color:#6E6862}
+html[data-reel] .menuwho{border-bottom:1px solid #E7E3DB}
+html[data-reel] .menuwho img{border:2px solid #C54825;background:#FFFFFF}
+html[data-reel] .menuwho b{color:#191713}
+html[data-reel] .mailgo.mbdel{background:#FFFFFF!important;color:#C54825!important;border:1.5px solid #C54825!important}
+html[data-reel] .mailgo.mbdel.on{background:#C54825!important;color:#FFFFFF!important}
+html[data-reel] .mailgo.ghost{color:#C54825!important;border:1.5px solid #C54825!important}
+html[data-reel] .delask{border:1.5px solid #C54825}
+html[data-reel] .photobox .avatar.big.noimg{background:#F4EEE7;color:#191713}
+html[data-reel] .stats.eight .stat.hero{color:#F4EEE7;background:linear-gradient(135deg,#098E70 0%,#191713 60%,#191713 100%)}
+html[data-reel] .hr-got{stroke:#C54825}
+html[data-reel] .hr-pct{fill:#FFFFFF}
+html[data-reel] .hr-sub{fill:#FFFFFF}
+html[data-reel] .stat.hero small{color:#F4EEE7}
+html[data-reel] .stat.hero h4{color:#FFFFFF}
+html[data-reel] .hero3 span{color:#FFFFFF}
+html[data-reel] .hero3 b{color:#F4EEE7!important}
+html[data-reel] .d.got{background:#C54825}
+html[data-reel] .stat.hero em{color:#F4EEE7!important}
+@media (min-width:900px){
+  html[data-reel] [data-theme] .siden button.on{color:#F4EEE7;box-shadow:inset 4px 0 0 #C54825;text-decoration-color:#C54825}
+}
+@media (min-width:900px){
+  html[data-reel] .ovtabs{border-bottom:2px solid #C54825}
+  html[data-reel] .ovtabs button{color:#C54825}
+  html[data-reel] .ovtabs button:hover{color:#191713}
+  html[data-reel] .ovtabs button.on{color:#FFFFFF;border-color:#C54825;border-bottom:2px solid #F4EEE7;box-shadow:inset 0 3px 0 #C54825;text-decoration-color:#C54825}
+}
+html[data-reel] .resempty{color:#C54825}
+html[data-reel] .allt th.tot{background:#F4EEE7}
+html[data-reel] .allt tbody td,html[data-reel] .allt tbody td.sticky,html[data-reel] .allt tbody td.tot{background:#FFFFFF}
+html[data-reel] .allt tbody tr:hover td,html[data-reel] .allt tbody tr:hover td.sticky,html[data-reel] .allt tbody tr:hover td.tot{background:#F4EEE7}
+html[data-reel] .allt tbody tr:has(.rowck:checked) td,html[data-reel] .allt tbody tr:has(.rowck:checked) td.sticky,html[data-reel] .allt tbody tr:has(.rowck:checked) td.tot{background:#F4EEE7}
+html[data-reel] [data-theme="6"] .chip.on{background:linear-gradient(180deg,#F5A384,#C54825);color:#191713;border-color:#C54825}
+html[data-reel][data-ivory] .chip.on{color:#191713;border-color:#C54825;box-shadow:inset 0 0 0 1.5px #C54825}
+html[data-reel][data-mode="dark"] .chip.on{background:linear-gradient(180deg,#F5A384,#C54825);color:#191713;border-color:#F5A384}
+
+/* --- motion.css --- */
+html[data-reel] .ovtabs .tabind{background:var(--tabon,#C54825)}
+@media (min-width:900px){
+  html[data-reel] .ovtabs .tabind{background:var(--tabfill,#FFFFFF);border:2px solid var(--tabline,#C54825);border-bottom:2px solid var(--tabfill,#FFFFFF)}
+}
+html[data-reel] .ovtabs.has-ind button.on{color:var(--tabink,#191713);text-decoration-color:var(--tabline,#C54825)}
+html[data-reel] main.swiping,html[data-reel] .cbody.swiping{box-shadow:-26px 0 52px #1917132b}
+
+/* --- corrections: surfaces the automatic mapping sent to the wrong tone --- */
+
+/* The live sidebar is a dark green rail. The reel has no dark rail, so it takes
+   the panel tone with ink text and the coral active item, as previewed. */
+html[data-reel] [data-theme="6"] .siden{background:#F4EEE7;border-color:#E7E3DB;color:#191713}
+html[data-reel] [data-theme="6"] .siden .sbrand,html[data-reel] [data-theme="6"] .siden .shead b,html[data-reel] [data-theme="6"] .siden .sname,html[data-reel] [data-theme="6"] .siden .shead small{color:#191713}
+html[data-reel] [data-theme="6"] .siden button{color:#191713}
+html[data-reel] [data-theme="6"] .siden button:hover{background:#FFFFFF80;color:#191713}
+html[data-reel] [data-theme="6"] .siden button.on{background:#C54825;color:#FFFFFF}
+html[data-reel] [data-theme="6"] .siden .sbrand{border-bottom-color:#E7E3DB}
+html[data-reel] [data-theme="6"] .siden .scourses>small{color:#6E6862}
+html[data-reel] [data-theme="6"] .siden .stools{border-top-color:#E7E3DB;border-bottom-color:#E7E3DB}
+html[data-reel] [data-theme="6"] .siden .stools small{color:#6E6862}
+
+/* Hero card: the coral feature surface with white type. */
+html[data-reel] .stats.eight .stat.hero{background:linear-gradient(135deg,#C54825 0%,#C54825 60%,#C54825 100%);border-color:rgba(255,255,255,.35);box-shadow:0 10px 28px rgba(197,72,37,.28),inset 0 1px 0 rgba(255,255,255,.35)}
+html[data-reel] .stat.hero small{color:#FFFFFF}
+html[data-reel] .stat.hero em{color:#FFFFFF!important}
+html[data-reel] .stat.hero .d.got{background:#FFFFFF}
+html[data-reel] .stat.hero .d.lost{background:#6B2410}
+html[data-reel] .stat.hero .d.rem{background:rgba(255,255,255,.30)}
+/* The card's white corner sheen lifted the coral under the eyebrow to 4.01:1 against white. Flat coral keeps every label on this card at 4.85:1. */
+html[data-reel] .stat.hero::before{background:none}
+
+/* Warning and error keep the dashboard's own colours: the reel has no amber or red. */
+html[data-reel] [data-theme] .kpi.warn{background:#f6e6d9;border-color:#e6c3a5}
+html[data-reel] .kpi.warn small,html[data-reel] .kpi.warn em{color:#7a4a2e}
+html[data-reel] .kpi.warn b{color:#7a4a2e}
+html[data-reel] .err{color:#b3261e}
+html[data-reel] .stats .stat.teal{background:#DBF3E9}
+html[data-reel] [data-theme="6"] .stat.teal{background:#DBF3E9}
+html[data-reel] [data-theme="6"] .stat.teal small{color:#098E70}
+
+/* --- inline chart colours, retinted --- */
+html[data-reel]{--cv-1f6f78:#098E70;--cv-1f7a3a:#098E70;--cv-232463:#191713;--cv-2b2118:#191713;--cv-2b2f12:#191713;--cv-33400f:#191713;--cv-3f7d8c:#098E70;--cv-4b4630:#6E6862;--cv-4b5a1f:#C54825;--cv-4b5a22:#C54825;--cv-4d6a1f:#C54825;--cv-5f7e2a:#C54825;--cv-6b6240:#6E6862;--cv-6b6a44:#6E6862;--cv-6b6b6b:#6E6862;--cv-6c8c35:#C54825;--cv-6e1530:#C54825;--cv-6f6a50:#6E6862;--cv-7d9a3a:#098E70;--cv-8a6a10:#C54825;--cv-8a7a68:#6E6862;--cv-8a8a8a:#6E6862;--cv-8b1e3f:#C54825;--cv-9fbb6a:#F5A384;--cv-a02a12:#a02a12;--cv-a3b94c:#F5A384;--cv-a8345a:#C54825;--cv-b08d2a:#C54825;--cv-b4691f:#C54825;--cv-b84a3a:#b84a3a;--cv-b9ad9c:#8B857D;--cv-c47410:#C54825;--cv-c9602f:#C54825;--cv-cbc450:#F5A384;--cv-cdbf8a:#F1E2D6;--cv-cfc2b1:#E7E3DB;--cv-d3cba8:#F1E2D6;--cv-d6401f:#d6401f;--cv-d9803a:#F5A384;--cv-d9cbb7:#E7E3DB;--cv-e0642b:#C54825;--cv-e0bd55:#F5A384;--cv-e39a52:#F5A384;--cv-e4d9b4:#E7E3DB;--cv-e6b93c:#C54825;--cv-e6d9c8:#F4EEE7;--cv-e6dfc4:#F4EEE7;--cv-e8a94a:#F5A384;--cv-e8d48a:#F1E2D6;--cv-e9e0b8:#F1E2D6;--cv-eadfce:#E7E3DB;--cv-efe6d8:#F4EEE7;--cv-f08a52:#F5A384;--cv-f0e6d8:#F4EEE7;--cv-f39a1e:#F5A384;--cv-fff:#FFFFFF;--cv-fffdf5:#FFFFFF;--cv-fffdf9:#FFFFFF;}
+
+/* Chart correction: the navy that draws the distribution bars and its reference
+   lines is the reel's coral, not ink, so a histogram does not read as graphite. */
+html[data-reel]{--cv-232463:#C54825}
+
+/* Ring and donut segments: an ordered ramp, best to worst, green through mint to
+   deep coral, so neighbouring slices never share a tone. Derived shades sit
+   between the reel colours where 13 letter buckets need more steps than the
+   reel has colours. Quartiles use the same ramp: green, mint, light coral, deep coral. */
+html[data-reel]{--rg1:#0A6B55;--rg2:#098E70;--rg3:#3FA98D;--rg4:#7EC7B2;--rg5:#B9E3D3;--rg6:#F5A384;--rg7:#E8835F;--rg8:#C54825;--rg9:#C54825;--rg10:#A83A1B;--rg11:#8E2F14;--rg12:#6B2310;--rg13:#191713;--rq1:#098E70;--rq2:#0A6B55;--rq3:#DBF3E9;--rq4:#A9DCC9;--rq5:#F5A384;--rq6:#C54825;--rq7:#C54825;--rq8:#8E2F14;}
+
+/* Course-progress ring: one pair per completion band, low (deep coral), mid
+   (light to mid coral) and high (green), so the two tones of the arc stay
+   apart at phone size. The arc length still carries the percentage. */
+html[data-reel]{--sr1:#C54825;--sr2:#8E2F14;--sr3:#F5A384;--sr4:#C54825;--sr5:#098E70;--sr6:#0A6B55}
+
+/* Sidebar active row: the treatment the live theme uses, in coral. Desktop is a
+   soft tint with coral type, not a block; phone is a coral gradient block with
+   ink type, the way the gold one behaved. */
+@media (min-width:900px){
+  html[data-reel] [data-theme] .siden button.on{background:linear-gradient(90deg,rgba(215,89,56,.22),rgba(215,89,56,.04));color:#C54825;font-weight:700;box-shadow:inset 4px 0 0 #C54825}
+}
+@media (max-width:899px){
+  html[data-reel] [data-theme] .siden button.on{background:linear-gradient(180deg,#F5A384,#C54825);color:#191713;font-weight:700;box-shadow:none}
+}
+
+/* --- login page: two background options in the Coral palette --- */
+/* a: restrained. Cream wash on the reel ground, coral kept for the button and links. */
+html[data-reel] .lx[data-lxbg="a"]{background:radial-gradient(circle at 15% 8%,#F4EEE7 0,transparent 60%),radial-gradient(circle at 88% 92%,#E7E3DB 0,transparent 55%),#FDFDF9}
+/* b: more coral, lightened. The same ground with coral light bleeding in from two
+   corners, gentle enough that the crest and the form carry the page. */
+html[data-reel] .lx[data-lxbg="b"]{background:radial-gradient(circle at 10% 6%,rgba(245,163,132,.42) 0,transparent 58%),radial-gradient(circle at 92% 96%,rgba(215,89,56,.26) 0,transparent 66%),#FDFDF9}
+/* the form keeps its own cream panel so it stays readable over either wash */
+html[data-reel] .lx .lx-in{background:#FFFFFF;border-color:#E7E3DB;color:#191713}
+html[data-reel] .lx .lx-in::placeholder{color:#8B857D}
+
+/* --- rings that sit on a coral surface, not on the page ground --- */
+/* The hero ring drew a coral arc on the coral card, so it vanished, and lost and
+   remaining then read the same. Three tones that stay apart on the coral panel:
+   white for what is earned (the headline, kept the strongest), a deep coral shade
+   for what is lost, a light wash for what is still to come. The legend dots
+   under the ring carry the same three tones. */
+html[data-reel] .stat.hero .hr-got{stroke:#FFFFFF}
+html[data-reel] .stat.hero .hr-lost{stroke:#6B2410}
+html[data-reel] .stat.hero .hr-track{stroke:rgba(255,255,255,.30)}
+html[data-reel] .stat.hero .hr-pct{fill:#FFFFFF}
+html[data-reel] .stat.hero .hr-sub{fill:#FFFFFF}
+/* any donut or segmented ring that lands inside the hero card */
+html[data-reel] .stat.hero .segring path{fill:rgba(255,255,255,.22)}
+html[data-reel] .stat.hero .segring g.sweep path:first-child{fill:#FFFFFF}
+html[data-reel] .stat.hero .segring g.sweep path:last-child{fill:#F5A384}
+html[data-reel] .stat.hero .segring text{fill:#FFFFFF}
+
+/* Stage 0 contrast: accent-as-text tokens (all pairs below clear 4.5:1) */
+html[data-reel]{--accent-text:#B03D1E;--ok-text:#0A6B55}
+html[data-reel] .stat small,html[data-reel] .stat em,html[data-reel] .stats .range i,html[data-reel] .kpi small,html[data-reel] .ovtabs button,html[data-reel] .wi-out span,html[data-reel] .wi-out b.bad,html[data-reel] .sbrand .sname,html[data-reel] .resempty,html[data-reel] .qact,html[data-reel] .itm .itm-sec,html[data-reel] .itm .itm-row b,html[data-reel] .keyfig td:nth-child(odd),html[data-reel] .muted.small,html[data-reel] .stools small{color:var(--accent-text)}
+html[data-reel] .ok,html[data-reel] .wi-out b.ok,html[data-reel] [data-theme="5"] .stat small,html[data-reel] [data-theme="5"] .stat.teal small,html[data-reel] .lx-ok{color:var(--ok-text)}
+/* dark surfaces keep the brand coral: it already clears 4.5:1 there */
+html[data-reel] [data-theme] .stat.hero small{color:#FFFFFF}
+html[data-reel] [data-theme="6"] .stat small{color:#C54825}
+html[data-reel] .stat.teal small,html[data-reel] .stat.teal b span,html[data-reel] .stat.teal em{color:var(--ok-text)}
+html[data-reel] .stat.teal{color:var(--ok-text)}
+html[data-reel] .stat.teal small{color:var(--ok-text)!important}
+html[data-reel] .mailgo.mbdel.off{background:#F4EEE7!important;color:#6E6862!important;border-color:#D9D3C9!important;cursor:not-allowed}
+html[data-reel] .mailgo.mbdel.off:hover{background:#F4EEE7!important}
+@media (max-width:600px){html[data-reel] .allt .sticky{max-width:172px}html[data-reel] .allt .namebtn{max-width:134px}}
+
+/* On mobile and tablet the active tab's sliding pill is coral, so its label is
+   white (4.85:1 on #C54825). Desktop keeps the dark label on the white pill. */
+@media (max-width:899px){
+  html[data-reel] .ovtabs.has-ind button.on{color:#FFFFFF}
+}
+
+/* Contrast pass on three pairs that predate stage 0: colours only. */
+html[data-reel] .scourses small,html[data-reel] .stools small{color:#6E6862}
+html[data-reel] .stools small{opacity:1}
+html[data-reel] [data-theme="5"] .siden .sbrand .sname{color:#F5A384}
+html[data-reel] .link{color:#0A6B55}
+
+/* Class average card: the Courses-link green, white text (chosen by the user) */
+html[data-reel] .stat.teal,html[data-reel] .stats .stat.teal,html[data-reel] .hero2col .stat.teal{background:#4EB494}
+html[data-reel] .stat.teal small,html[data-reel] .stat.teal b,html[data-reel] .stat.teal b span,html[data-reel] .stat.teal em{color:#0E2F2B!important}
+
+/* Histogram curves: green over the coral bars. Coral only; Glass (which sets data-glass too) keeps its own colours. */
+html[data-reel]:not([data-glass]){--cv-curve:#4EB494}
+html[data-reel]{--cv-4eb494:#4EB494;--cv-c54825:#C54825;--cv-e8c2b4:#F5A384;--cv-youstripe:#F5A384}

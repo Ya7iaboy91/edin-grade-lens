@@ -1,0 +1,119 @@
+/* Motion and feel (branch apple-motion). Only timing, transform and depth -
+   no colour changes. Everything here degrades to a short cross-fade when the
+   visitor asks for reduced motion. */
+
+/* 1. Press feedback on pointer-down, not on release: the target reacts the
+   instant it is touched, and comes back on a spring. Down is 90ms with almost
+   no ease so the finger sees it land; up is a 380ms curve that overshoots 1.0
+   by about 2% before it settles, which is what reads as a spring. The green
+   Add / Remove Courses button (.cabtn) is in the list too. */
+.card,.siden button,.ovtabs button,.tabs button,.chip,.small,.primary,.mailbtn,.mailgo,.filebtn,.hicon,.uchip,.gear,.namebtn,.link,.plainlink,.cabtn{
+  transition:transform 380ms cubic-bezier(.34,1.56,.64,1),background-color 170ms ease,border-color 170ms ease,box-shadow 170ms ease,color 170ms ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.card:active,.siden button:active,.ovtabs button:active,.tabs button:active,.chip:active,.small:active,.primary:active,.mailbtn:active,.mailgo:active,.filebtn:active,.hicon:active,.uchip:active,.gear:active,.cabtn:active{
+  transform:scale(.95);
+  transition:transform 90ms cubic-bezier(.2,.6,.35,1),background-color 90ms ease,border-color 90ms ease,box-shadow 90ms ease,color 90ms ease;
+}
+/* text links get a press that does not move the line box */
+.namebtn:active,.link:active,.plainlink:active{opacity:.62;transition:opacity 110ms ease}
+
+/* 2. Tabs: one shared indicator that slides between tabs instead of a jump.
+   At desktop the indicator is the folder tab itself - rounded top corners, a
+   2px edge on top and both sides, and a fill that matches the panel it opens
+   onto, so its own bottom edge breaks the rule under the row. Shape lives here,
+   once, for every theme; only the three colour variables change per theme. */
+.ovtabs{position:relative}
+.ovtabs .tabind{
+  position:absolute;left:0;top:0;border-radius:999px;pointer-events:none;z-index:0;
+  background:var(--tabon,#4b5a22);
+}
+@media (min-width:900px){
+  .ovtabs .tabind{
+    box-sizing:border-box;
+    border-radius:12px 12px 0 0;
+    background:var(--tabfill,#fffdf5);
+    border:2px solid var(--tabline,#c9a53c);
+    border-bottom:2px solid var(--tabfill,#fffdf5);
+  }
+}
+.ovtabs.has-ind button{position:relative;z-index:1}
+.ovtabs.has-ind button.on{background:transparent!important;border-color:transparent!important;color:var(--tabink,#0c3a22);text-decoration-color:var(--tabline,#c9a53c)}
+
+/* 3. Popovers arrive from the control that opened them, not from their centre. */
+.menu,.spill .gs{transform-origin:top right}
+.menu{animation:popin 150ms cubic-bezier(.22,.68,.32,1) both}
+.spill .gs{animation:popin 150ms cubic-bezier(.22,.68,.32,1) both}
+@keyframes popin{from{opacity:0;transform:scale(.94) translateY(-4px)}to{opacity:1;transform:none}}
+
+/* 4. Typography: tracking follows size. Large type tightens, body stays at 0. */
+h1{letter-spacing:-.02em;line-height:1.12}
+h2{letter-spacing:-.012em}
+.stat>b,.kpi b{letter-spacing:-.01em}
+.herobody h4{letter-spacing:-.015em;line-height:1.18}
+
+/* 6. Swipe back: the page follows the finger from the left edge of the content
+   area, then either springs home or slides off and goes back one screen.
+   The strip is the edge zone only - it sits in the gutter the sidebar leaves. */
+/* The strip starts inside the system's own edge zone: on Android the screen
+   edge belongs to the back gesture, so the app's zone sits just past it and a
+   swipe from the very edge still goes to the system. */
+.swedge{position:fixed;left:24px;top:0;bottom:0;width:22px;z-index:35;touch-action:none;background:transparent}
+@media (min-width:900px){.swedge{left:260px;width:26px}}
+main.swiping,.cbody.swiping{box-shadow:-26px 0 52px #0000002b;border-radius:0 16px 16px 0}
+.swipeclip{overflow-x:clip}
+html.swiping{user-select:none;-webkit-user-select:none;cursor:grabbing;overflow-x:clip}
+html.swiping *{-webkit-touch-callout:none}
+
+/* 5. Reduced motion: keep the feedback, drop the travel. */
+@media (prefers-reduced-motion:reduce){
+  .card:active,.siden button:active,.ovtabs button:active,.tabs button:active,.chip:active,.small:active,.primary:active,.mailbtn:active,.mailgo:active,.filebtn:active,.hicon:active,.uchip:active,.gear:active,.cabtn:active{transform:none;opacity:.85}
+  .menu,.spill .gs{animation:fadein 140ms ease both}
+  .ovtabs .tabind{transition:none}
+  @keyframes fadein{from{opacity:0}to{opacity:1}}
+}
+
+/* 7. Numbers: a total that changes rolls its digits, one after another, 100ms
+   apart (see digits.ts). Each digit is a clipped column of 0-9; the column
+   slides to the digit it wants. Tabular figures keep the width still. */
+.roll{display:inline-flex;align-items:baseline;font-variant-numeric:tabular-nums}
+.roll .ghost{position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none}
+.roll .digits{display:inline-flex;align-items:baseline}
+.roll .dg{display:inline-block;width:1ch;height:1em;overflow:hidden;vertical-align:-.19em;
+  /* the glyph box overflows its 1em cell by a hair, so the window crops that hair
+     away (otherwise the digit above shows as a sliver) and softens the edge */
+  clip-path:inset(.075em 0 .075em 0);
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 11%,#000 89%,transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0,#000 11%,#000 89%,transparent 100%)}
+.roll .dc{display:block;will-change:transform}
+.roll .dd{display:block;height:1em;line-height:1em;text-align:center}
+.roll .affix,.roll .sign{white-space:pre}
+
+/* 8. Pull to refresh: the finger travels its whole distance, the list moves 35%
+   of it, and the ring turns with the pull until it is armed. */
+.pullhost{position:relative}
+.pullhost .grid{will-change:transform}
+.ptr{position:absolute;left:50%;top:-46px;width:34px;height:34px;display:grid;place-items:center;opacity:0;pointer-events:none;z-index:2}
+.ptr .ptring{width:22px;height:22px;border-radius:50%;border:2.4px solid #d9c9b6;border-top-color:#e0642b;display:block}
+.ptr.armed .ptring{border-top-color:#14603a}
+.ptr.spin{opacity:1!important;transform:translate3d(-50%,26px,0)!important}
+.ptr.spin .ptring{animation:ptrspin 720ms linear infinite}
+@keyframes ptrspin{to{transform:rotate(360deg)}}
+
+/* 9. Success: the circle draws first, then the tick, 470ms in total. */
+.smark{display:inline-flex;align-items:center;justify-content:center;vertical-align:-3px;margin-right:6px;color:#14603a}
+.smark svg{display:block;overflow:visible}
+.smark .smc{stroke-dasharray:60;stroke-dashoffset:60;animation:smdraw 250ms cubic-bezier(.32,.72,.3,1) forwards}
+.smark .smt{stroke-dasharray:14;stroke-dashoffset:14;animation:smdraw 220ms cubic-bezier(.32,.72,.3,1) 250ms forwards}
+@keyframes smdraw{to{stroke-dashoffset:0}}
+
+/* 10. Drag to reorder: the row you hold lifts and grows 5%, and the rows it
+   passes move out of its way in 200ms instead of jumping. */
+.carow{transition:transform 200ms cubic-bezier(.2,.7,.3,1),box-shadow 200ms ease,background-color 200ms ease;background:var(--card,#fffdf9);border-radius:12px}
+.carow.lifting{transform:scale(1.05);box-shadow:0 16px 32px rgba(70,45,20,.30),0 2px 6px rgba(70,45,20,.14);position:relative;z-index:3;background:var(--card,#fffdf9);transition:transform 150ms cubic-bezier(.2,.7,.3,1),box-shadow 150ms ease}
+
+@media (prefers-reduced-motion:reduce){
+  .smark .smc,.smark .smt{animation-duration:1ms;animation-delay:0ms}
+  .ptr.spin .ptring{animation-duration:2s}
+  .carow,.carow.lifting{transition:none}
+}
