@@ -6,6 +6,7 @@ import { attachSwipeBack, type SwipeBack } from './swipe'
 import { useTabSwipe } from './tabswipe'
 import { flushSync } from 'react-dom'
 import { reduced } from './motion'
+import { mountGenerator, type GenStatus } from './genhost'
 import { WhatIf, HowItWorks, GradeDonut } from './whatif'
 import { FacultyBody, SiteVisits, Overview as FacultyOverview, AssessmentLines, Legend, Table, Kpi, Hist, MIN, type FacultyData, type Series } from './faculty'
 import { teacherOverallData, type TeacherOverall } from './overall'
@@ -479,8 +480,45 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
 
 // emails from pasted text or a CSV: any separator; an optional name goes on the same line as ONE email
 export default function App() { return <AppInner /> }
+// The generator is a screen in this app, not a page inside a frame. Its markup, styles and
+// code come from the same generator page, mounted into a shadow root inside the content
+// column (see ./genhost), and its buttons live in the rail this app draws.
+const genState: GenStatus = { dots: [], saved: '', msg: '', msgKind: '' }
+let genHandle: { click: (id: string) => void } | null = null
+const genWatchers = new Set<() => void>()
+function setGenState(s: GenStatus) { Object.assign(genState, s); genWatchers.forEach(f => f()) }
+function useGenState(): GenStatus {
+  const [, bump] = useState(0)
+  useEffect(() => { const f = () => bump(n => n + 1); genWatchers.add(f); return () => { genWatchers.delete(f) } }, [])
+  return genState
+}
 function GeneratorScreen() {
-  return <div className="genfull"><iframe className="genframe" src="/generator/?embed=1" title="Course Outline Generator" /></div>
+  return <main className="wide genmain"><GenHost /></main>
+}
+function GenHost() {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let live = true
+    mountGenerator(el, setGenState)
+      .then(h => { if (!live) { h.destroy(); return } genHandle = h })
+      .catch((e: Error) => { if (live) setErr(e.message || String(e)) })
+    return () => { live = false; genHandle = null }
+  }, [])
+  return <div className="genhost" ref={ref}>{err ? <p className="err" role="status">The generator could not load ({err}). <a href="generator/index.html">Open it on its own page</a>.</p> : null}</div>
+}
+function GenRail() {
+  const s = useGenState()
+  const hit = (id: string) => { genHandle?.click(id) }
+  return <>
+    <div className="genact"><button className="genprimary" onClick={() => hit('genBtn')}>Generate PDF</button>{s.msg ? <div className={'genmsg ' + s.msgKind}>{s.msg}</div> : null}</div>
+    <div className="scourses stsec"><small>Progress</small><div className="gendots">{s.dots.map((d, i) => <i key={i} className={d} />)}</div><div className="gensave">{s.saved}</div></div>
+    <div className="scourses stsec"><small>New form</small><button onClick={() => hit('resetBtn')}>Start Over</button></div>
+    <div className="scourses stsec"><small>Data</small><button onClick={() => hit('exportBtn')}>Export data (JSON)</button><button onClick={() => hit('importBtn')}>Import data (JSON)</button><button onClick={() => hit('autofillBtn')}>Auto-fill</button></div>
+    <div className="scourses stsec"><button onClick={() => { location.hash = '/courses' }}>Back to dashboard</button></div>
+  </>
 }
 function SideBrand() {
   return <div className="sbrand slogo"><img className="fulllogo" src={edinLogo} alt="EDIN, Education and Innovation Campus" onError={e => { e.currentTarget.style.display = 'none' }} /><span className="sname">Teacher Dashboard</span></div>
@@ -672,6 +710,7 @@ function frameCfg(sc: Screen): { theme: string; home?: boolean; current?: number
     case 'picker': return { theme: '6', home: true }
     case 'planner': return { theme: '6', home: true }
     case 'load': return { theme: '6', tool: 'load' }
+    case 'generator': return { theme: '6', tool: 'generator' }
     case 'overview': return { theme: themeOf(sc.id), current: sc.id }
     default: return null
   }
@@ -704,7 +743,10 @@ function Frame({ sc, onHome, routeKey, onSwipeBack, children }: { sc: Screen; on
   }, [routeKey])
   const edge = <div className="swedge" ref={setEdge} aria-hidden="true" style={{ pointerEvents: swipeable ? 'auto' : 'none' }} />
   if (!cfg) return <>{children}{edge}</>
-  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} ref={box}><Top onHome={onHome} /><aside className="siden"><SideBrand />{!cfg.home && <HomeBtn onClick={onHome} />}<SideCourses current={cfg.current} /><SideTools active={cfg.tool} /></aside>{children}</div>{edge}</FrameCtx.Provider>
+  // The rail is drawn here, once, for every framed screen: the same aside element stays in
+  // place when you move between the dashboard and the generator, and only what is inside it
+  // changes. The logo never leaves the page, so there is nothing to flash.
+  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} ref={box}><Top onHome={onHome} /><aside className="siden"><SideBrand />{cfg.tool === 'generator' ? <GenRail /> : <>{!cfg.home && <HomeBtn onClick={onHome} />}<SideCourses current={cfg.current} /><SideTools active={cfg.tool} /></>}</aside>{children}</div>{edge}</FrameCtx.Provider>
 }
 
 function Shell({ onHome, onBack, narrow, home, tool, children }: { onHome: () => void; onBack?: () => void; narrow?: boolean; home?: boolean; tool?: string; children: React.ReactNode }) {
