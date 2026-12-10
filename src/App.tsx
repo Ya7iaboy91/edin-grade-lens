@@ -174,7 +174,7 @@ function CourseUpload() {
     <h2>Add your course files</h2>
     <p className="muted">Drop the CSV grade files exported from Brightspace (D2L), or choose them. One file is one course. Everything is read in this browser: nothing is sent anywhere and nothing has to be installed.</p>
     <p className="muted" style={{ fontSize: 12 }}>{api.storageMode() === 'saved' ? 'The courses you add are kept in this browser on this device, so they are still here when you come back.' : 'This browser will not let the page keep files, so the courses you add last until you reload the page.'}</p>
-    <div role="button" tabIndex={0} aria-label="Choose CSV files" onClick={pick}
+    <div role="button" tabIndex={0} aria-label="Choose CSV files" className="dropz" onClick={pick}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick() } }}
       onDragOver={e => { e.preventDefault(); setOver(true) }}
       onDragLeave={() => setOver(false)}

@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>(function(){var d=document.documentElement;function ap(){var m='';try{m=localStorage.getItem('dmode')||''}catch(e){}d.classList.toggle('dk',m.indexOf('dark')===0)}ap();addEventListener('storage',function(e){if(e.key==='dmode'||e.key===null)ap()});})();</script>
+
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');</script>
 <title>UPEI Style Course Outline Generator</title>
 <style>
-:root{--brand:#3f5a1d;--accent:#c9a53c;--ink:#2b2a1a;--mut:#7a7355;--serif:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--sh-sm:0 1px 2px rgba(28,28,30,.06),0 2px 8px rgba(28,28,30,.06);--sh-md:0 2px 4px rgba(28,28,30,.08),0 8px 24px rgba(28,28,30,.10);--trans:120ms ease;}
+:root{--brand:#0E156B;--accent:#8F0D40;--ink:#1A1428;--mut:#5F5A72;--serif:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--sh-sm:0 1px 2px rgba(28,28,30,.06),0 2px 8px rgba(28,28,30,.06);--sh-md:0 2px 4px rgba(28,28,30,.08),0 8px 24px rgba(28,28,30,.10);--trans:120ms ease;}
 *{box-sizing:border-box}
-body{margin:0;font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);background:radial-gradient(circle at 15% 5%,#f6ecce 0,transparent 55%),radial-gradient(circle at 90% 95%,#cdbd7c 0,transparent 55%),#e6d9a8;background-attachment:fixed;}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);background:radial-gradient(circle at 15% 5%,#FFFFFF 0,transparent 55%),radial-gradient(circle at 90% 95%,#F4F5FA 0,transparent 55%),#FFFFFF;background-attachment:fixed;}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sidebar h1,.card .cardtitle,.card h3,.pols .polcard h3{font-family:var(--serif);letter-spacing:.01em}
 @keyframes fadeSlide{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.card{animation:none}}
 .layout{display:flex;min-height:100vh}
-.sidebar{width:250px;flex:0 0 250px;background:linear-gradient(185deg,#0c3a22,#134a2c);border-right:1px solid #c9a53c;color:#fff;padding:20px 18px;}
+.sidebar{width:250px;flex:0 0 250px;background:linear-gradient(185deg,#0E156B,#232463);border-right:1px solid #8F0D40;color:#fff;padding:20px 18px;}
 .sidebar h1{font-size:20px;margin:0 0 4px;color:#fff;line-height:1.2}
-.sidebar .cap{font-size:12px;color:#e0d28a;margin-bottom:22px}
-.sidebar .hd{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#c9a53c;margin:20px 0 8px}
-.sidebar button.btn{display:block;width:100%;padding:10px 12px;margin:6px 0;border:none;border-radius:8px;font-size:14px;cursor:pointer;background:#ffffff12;color:#ece6c4;text-align:left;transition:background var(--trans),transform 60ms ease}
+.sidebar .cap{font-size:12px;color:#D5D7E6;margin-bottom:22px}
+.sidebar .hd{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8F0D40;margin:20px 0 8px}
+.sidebar button.btn{display:block;width:100%;padding:10px 12px;margin:6px 0;border:none;border-radius:8px;font-size:14px;cursor:pointer;background:#ffffff12;color:#E6E7F2;text-align:left;transition:background var(--trans),transform 60ms ease}
 .sidebar button.btn:hover{background:#ffffff24}
 .sidebar button.btn:active{transform:translateY(1px)}
 .sidebar button.btn#dashExit{background:#c22f2f;border:1px solid #a02727;color:#fff;font-weight:600}
@@ -29,56 +29,56 @@ body{margin:0;font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif
 .sidebar .brand .cap{margin-bottom:0}
 .sidebar .sticky{position:sticky;top:12px}
 .sidebar .progress{display:flex;gap:7px;margin:6px 0 2px}
-.sidebar .pdot{width:10px;height:10px;border-radius:50%;background:#5a5a64}
+.sidebar .pdot{width:10px;height:10px;border-radius:50%;background:#C7CBE6}
 .sidebar .pdot.ok{background:#35c26e}
 .sidebar .pdot.err{background:#ff5a5a}
-.sidebar .save{font-size:11px;color:#e0d28a;margin-top:8px;min-height:15px}
-.sidebar button.btn.primary{background:linear-gradient(180deg,#e0bd55,#c9a53c);color:#0c3a22;text-align:center;font-weight:600}
-.sidebar button.btn.primary:hover{background:linear-gradient(180deg,#ecc96a,#d4b049)}
+.sidebar .save{font-size:11px;color:#D5D7E6;margin-top:8px;min-height:15px}
+.sidebar button.btn.primary{background:linear-gradient(180deg,#A3154A,#8F0D40);color:#0E156B;text-align:center;font-weight:600}
+.sidebar button.btn.primary:hover{background:linear-gradient(180deg,#B01A52,#86103C)}
 .sidebar .msg{font-size:12px;margin-top:14px;white-space:pre-wrap;line-height:1.45}
 .sidebar .msg.ok{color:#7ef29a}
 .sidebar .msg.err{color:#ff9090}
 .sidebar button.btn.exp{background:transparent;border:1px dashed #8f8f9b;color:#e8e8ee}
 .sidebar button.btn.exp:hover{background:#ffffff24}
-.sidebar .expbadge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:#e0bd55;color:#0c3a22;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:1px}
-.sidebar .note{font-size:11px;color:#e0d28a;margin-top:24px;line-height:1.5}
+.sidebar .expbadge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:#A3154A;color:#0E156B;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:1px}
+.sidebar .note{font-size:11px;color:#D5D7E6;margin-top:24px;line-height:1.5}
 .main{flex:1;padding:0 32px 60px;min-width:0}
-.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid #ddd;margin-bottom:20px;position:sticky;top:0;background:#efe4bd;z-index:5}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid #D9DBE6;margin-bottom:20px;position:sticky;top:0;background:#FFFFFF;z-index:5}
 .tabs .tb{padding:12px 16px;background:none;border:none;font-size:15px;font-weight:600;cursor:pointer;color:var(--mut);border-bottom:3px solid transparent;transition:color var(--trans),border-color var(--trans)}
 .tabs .tb:hover{color:var(--ink)}
 .tabs .tb.active{color:var(--brand);border-bottom-color:var(--accent)}
-.tabs .tb .badge{display:inline-block;min-width:18px;height:18px;line-height:18px;padding:0 5px;margin-left:7px;border-radius:9px;background:var(--accent);color:#0c3a22;font-size:11px;font-weight:700;vertical-align:1px}
-.card{background:#fffdf5;border:1px solid #dcc983;border-radius:10px;padding:22px 24px;max-width:1560px;box-shadow:var(--sh-sm);animation:fadeSlide .16s ease}
+.tabs .tb .badge{display:inline-block;min-width:18px;height:18px;line-height:18px;padding:0 5px;margin-left:7px;border-radius:9px;background:var(--accent);color:#0E156B;font-size:11px;font-weight:700;vertical-align:1px}
+.card{background:#FFFFFF;border:1px solid #D9DBE6;border-radius:10px;padding:22px 24px;max-width:1560px;box-shadow:var(--sh-sm);animation:fadeSlide .16s ease}
 .card .cardtitle{font-size:17px;font-weight:700;color:var(--ink);margin:0 0 14px}
 .card .caption{font-size:13px;color:var(--mut);margin:0 0 12px}
 .row{display:flex;gap:16px;margin:0 0 14px;flex-wrap:wrap}
 .field{flex:1 1 260px;min-width:260px}
-.field label{display:block;font-size:12.5px;font-weight:600;color:#333;margin:0 0 5px}
-.field input[type=text],.field input[type=number]{width:100%;height:38px;padding:8px 10px;border:1px solid #c9ccd2;border-radius:8px;font-size:14px}
+.field label{display:block;font-size:12.5px;font-weight:600;color:#1A1428;margin:0 0 5px}
+.field input[type=text],.field input[type=number]{width:100%;height:38px;padding:8px 10px;border:1px solid #D9DBE6;border-radius:8px;font-size:14px}
 select[data-bind]{height:38px}
-.field textarea{width:100%;padding:8px 10px;border:1px solid #c9ccd2;border-radius:6px;font-size:14px;resize:vertical}
+.field textarea{width:100%;padding:8px 10px;border:1px solid #D9DBE6;border-radius:6px;font-size:14px;resize:vertical}
 .field input:focus,.field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(201,165,60,.25)}
-.field input::placeholder,.field textarea::placeholder{font-size:12.5px;color:#8b8b95}
+.field input::placeholder,.field textarea::placeholder{font-size:12.5px;color:#5F5A72}
 .req::after{content:' *';color:var(--brand)}
 .toggle{display:flex;align-items:center;gap:10px;margin:6px 0 16px;cursor:pointer;font-size:14px}
 .toggle input{width:18px;height:18px;accent-color:var(--accent)}
-.rule{border:none;border-top:1px solid #e3e4e8;margin:20px 0}
-.rowblock{border:1px solid #e3e4e8;border-radius:10px;padding:16px;margin:0 0 14px;background:#fff;box-shadow:var(--sh-sm)}
-.rowblock .lbl{font-weight:700;font-size:14px;margin-bottom:10px;color:#333}
-.minibtn{display:inline-block;padding:6px 12px;border:1px solid #c9ccd2;background:#fff;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;margin-top:8px;transition:background var(--trans),border-color var(--trans),transform 60ms ease}
-.minibtn:hover{background:#eef0f3;border-color:#a9adb6}
+.rule{border:none;border-top:1px solid #D9DBE6;margin:20px 0}
+.rowblock{border:1px solid #D9DBE6;border-radius:10px;padding:16px;margin:0 0 14px;background:#fff;box-shadow:var(--sh-sm)}
+.rowblock .lbl{font-weight:700;font-size:14px;margin-bottom:10px;color:#1A1428}
+.minibtn{display:inline-block;padding:6px 12px;border:1px solid #D9DBE6;background:#fff;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;margin-top:8px;transition:background var(--trans),border-color var(--trans),transform 60ms ease}
+.minibtn:hover{background:#eef0f3;border-color:#C3C7D9}
 .minibtn:active{transform:translateY(1px)}
 .minibtn:disabled{opacity:.5;cursor:not-allowed}
 .delbtn{display:inline-block;padding:6px 12px;border:1px solid #e0c2c2;background:transparent;color:#a33;border-radius:8px;cursor:pointer;font-size:13px;transition:background var(--trans),transform 60ms ease}
 .delbtn:hover{background:#fbeaea}
 .delbtn:active{transform:translateY(1px)}
-.delbtn:disabled{color:#bbb;border-color:#e3e4e8;cursor:not-allowed;opacity:.5}
-.preview img{width:72px;height:auto;border:1px solid #ddd;border-radius:4px;display:block;margin-bottom:6px}
+.delbtn:disabled{color:#bbb;border-color:#D9DBE6;cursor:not-allowed;opacity:.5}
+.preview img{width:72px;height:auto;border:1px solid #D9DBE6;border-radius:4px;display:block;margin-bottom:6px}
 .coverbox{display:flex;align-items:flex-start;gap:14px}
 .coverbox .uploads{display:flex;flex-direction:column;gap:6px}
 .checkrow{display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0}
 .checkrow input{width:16px;height:16px;accent-color:var(--accent)}
-.gridhead{display:flex;font-size:14px;font-weight:700;color:#333;margin:14px 0 8px;gap:8px}
+.gridhead{display:flex;font-size:14px;font-weight:700;color:#1A1428;margin:14px 0 8px;gap:8px}
 /* Course Info tab only: normal-weight labels, slightly larger inputs, colored action buttons */
 .card-courseinfo .row{flex-wrap:nowrap}
 .card-courseinfo .field{flex:0 0 calc(50% - 8px);min-width:0}
@@ -86,24 +86,24 @@ select[data-bind]{height:38px}
 .card-courseinfo .field label{font-weight:400}
 .card-courseinfo .field input[type=text],.card-courseinfo .field input[type=number]{width:50%;height:44px;font-size:15px}
 /* Auto-expanding textareas: long text wraps instead of cutting off horizontally */
-.card-courseinfo .field textarea{width:50%;min-height:44px;font-size:15px;line-height:1.45;padding:10px;border:1px solid #c9ccd2;border-radius:8px;resize:none;overflow:hidden;field-sizing:content}
+.card-courseinfo .field textarea{width:50%;min-height:44px;font-size:15px;line-height:1.45;padding:10px;border:1px solid #D9DBE6;border-radius:8px;resize:none;overflow:hidden;field-sizing:content}
 .card-courseinfo .field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,16,46,.12)}
 @media(max-width:700px){.card-courseinfo .row{flex-wrap:wrap}}
 .card-courseinfo select[data-bind]{height:44px;font-size:15px}
 .card-courseinfo .gridhead{font-weight:400}
 .card-courseinfo .gridhead span{font-weight:400}
-.btn-add-lecture{border-color:#1a7f37 !important;color:#1a7f37 !important}
-.btn-add-lecture:hover{background:#e6f4ea !important;border-color:#1a7f37 !important}
+.btn-add-lecture{border-color:#0E156B !important;color:#0E156B !important}
+.btn-add-lecture:hover{background:#E9EBF6 !important;border-color:#0E156B !important}
 .btn-rm-lecture{border-color:#d1242f !important;color:#d1242f !important;background:transparent}
 .btn-rm-lecture:hover{background:#fdeaea !important}
-.btn-add-group{border-color:#0969da !important;color:#0969da !important}
-.btn-add-group:hover{background:#e8f0fe !important;border-color:#0969da !important}
+.btn-add-group{border-color:#0E156B !important;color:#0E156B !important}
+.btn-add-group:hover{background:#E9EBF6 !important;border-color:#0E156B !important}
 /* Instructor tab: same fill-box treatment as Course Info (50% width, auto-growing) */
 .card-instructor .row{flex-wrap:nowrap}
 .card-instructor .field{flex:0 0 calc(50% - 8px);min-width:0}
 .card-instructor .field:only-child{flex:1 1 100%}
 .card-instructor .field input[type=text],.card-instructor .field input[type=number]{width:50%;height:44px;font-size:15px}
-.card-instructor .field textarea{width:50%;min-height:44px;font-size:15px;line-height:1.45;padding:10px;border:1px solid #c9ccd2;border-radius:8px;resize:none;overflow:hidden;field-sizing:content}
+.card-instructor .field textarea{width:50%;min-height:44px;font-size:15px;line-height:1.45;padding:10px;border:1px solid #D9DBE6;border-radius:8px;resize:none;overflow:hidden;field-sizing:content}
 .card-instructor .field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,16,46,.12)}
 @media(max-width:700px){.card-instructor .row{flex-wrap:wrap}}
 /* Textbooks tab: large cover holder on the left, four info fields on the right */
@@ -111,18 +111,18 @@ select[data-bind]{height:38px}
 .card-textbooks .field{flex:0 0 calc(50% - 8px);min-width:0}
 .card-textbooks .field:only-child{flex:1 1 100%}
 .card-textbooks .field input[type=text],.card-textbooks .field input[type=number]{width:50%;height:44px;font-size:15px}
-.card-textbooks .field textarea{width:50%;min-height:44px;font-size:15px;line-height:1.45;padding:10px;border:1px solid #c9ccd2;border-radius:8px;resize:none;overflow:hidden;field-sizing:content}
+.card-textbooks .field textarea{width:50%;min-height:44px;font-size:15px;line-height:1.45;padding:10px;border:1px solid #D9DBE6;border-radius:8px;resize:none;overflow:hidden;field-sizing:content}
 .card-textbooks .field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,16,46,.12)}
 .card-textbooks .tb-layout{display:flex;gap:20px;align-items:flex-start;margin-top:12px}
 .card-textbooks .tb-cover{flex:0 0 190px;display:flex;flex-direction:column;align-items:center;gap:8px}
 .card-textbooks .tb-fields{flex:1;min-width:0;display:grid;grid-template-columns:1fr;gap:0}
 .card-textbooks .tb-fields .field{flex:1 1 auto;min-width:0}
-.card-textbooks .tb-fields .field textarea{width:50%;min-height:31px;font-size:15px;line-height:1.45;padding:10px;border:1px solid #c9ccd2;border-radius:8px;resize:none;overflow:hidden;field-sizing:content}
+.card-textbooks .tb-fields .field textarea{width:50%;min-height:31px;font-size:15px;line-height:1.45;padding:10px;border:1px solid #D9DBE6;border-radius:8px;resize:none;overflow:hidden;field-sizing:content}
 .card-textbooks .tb-fields .field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,16,46,.12)}
 .coverpick{display:inline-block;cursor:pointer}
 .coverpick input{display:none}
-.coverpick img{display:block;width:180px;height:auto;max-height:250px;object-fit:contain;border:1px solid #ddd;border-radius:6px}
-.coverph{display:flex;align-items:center;justify-content:center;width:180px;height:240px;border:2px dashed #a9adb6;border-radius:8px;font-size:72px;font-weight:700;color:#8b8b95;background:#efe4bd;cursor:pointer;transition:border-color var(--trans),color var(--trans),background var(--trans)}
+.coverpick img{display:block;width:180px;height:auto;max-height:250px;object-fit:contain;border:1px solid #D9DBE6;border-radius:6px}
+.coverph{display:flex;align-items:center;justify-content:center;width:180px;height:240px;border:2px dashed #C3C7D9;border-radius:8px;font-size:72px;font-weight:700;color:#5F5A72;background:#FFFFFF;cursor:pointer;transition:border-color var(--trans),color var(--trans),background var(--trans)}
 .coverpick:hover .coverph{border-color:var(--accent);color:var(--accent);background:#fef2f4}
 /* Two boxes in one card: Primary Textbook, then Other Learning Materials */
 .card-textbooks .tb-section{margin:0}
@@ -130,19 +130,19 @@ select[data-bind]{height:38px}
 .card-textbooks .tb-wide .field textarea{width:100%}
 @media(max-width:700px){.card-textbooks .row{flex-wrap:wrap}.card-textbooks .tb-layout{flex-direction:column}.card-textbooks .tb-cover{flex:none}.card-textbooks .tb-fields{grid-template-columns:1fr;width:100%}}
 /* Grading tab: cells are already fractional columns, so boxes fill the cell and grow vertically */
-.card-grading textarea[data-autogrow]{display:block;width:100%;box-sizing:border-box;min-height:38px;font-size:14px;line-height:1.45;padding:8px 10px;border:1px solid #c9ccd2;border-radius:6px;resize:none;overflow:hidden;field-sizing:content}
+.card-grading textarea[data-autogrow]{display:block;width:100%;box-sizing:border-box;min-height:38px;font-size:14px;line-height:1.45;padding:8px 10px;border:1px solid #D9DBE6;border-radius:6px;resize:none;overflow:hidden;field-sizing:content}
 .card-grading textarea[data-autogrow]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,16,46,.12)}
-.card-grading input[type=number][data-bind]{display:block;width:100%;box-sizing:border-box;height:38px;font-size:14px;padding:8px 10px;border:1px solid #c9ccd2;border-radius:6px}
+.card-grading input[type=number][data-bind]{display:block;width:100%;box-sizing:border-box;height:38px;font-size:14px;padding:8px 10px;border:1px solid #D9DBE6;border-radius:6px}
 .card-grading input[type=number][data-bind]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,16,46,.12)}
-.card-grading .weightsuffix{font-size:15px;font-weight:700;color:#333}
-.pols .polcard{border:1px solid #e3e4e8;border-radius:8px;padding:16px;margin-bottom:16px}
+.card-grading .weightsuffix{font-size:15px;font-weight:700;color:#1A1428}
+.pols .polcard{border:1px solid #D9DBE6;border-radius:8px;padding:16px;margin-bottom:16px}
 .pols .polcard h3{margin:0 0 4px;font-size:16px;font-weight:700}
 .polrow{display:flex;align-items:center;gap:10px;font-size:13.5px;margin:6px 0 10px}
 .polrow input{width:16px;height:16px;accent-color:var(--accent)}
 .foot{font-size:11.5px;color:var(--mut);margin-top:26px}
 @media(max-width:860px){.layout{flex-direction:column}.sidebar{width:100%;flex:none}}
 .embedonly{display:none!important}
-.embed .embedonly{display:block!important;margin-top:18px;border:1px dashed #c9a53c88}
+.embed .embedonly{display:block!important;margin-top:18px;border:1px dashed #8F0D4088}
 /* Phone layout: single column, full-width boxes, compact header, scrollable tabs */
 @media(max-width:700px){
 html,body{overflow-x:hidden}
@@ -168,21 +168,21 @@ html,body{overflow-x:hidden}
 .rowblock{padding:12px}
 textarea,input[type=text],input[type=number]{max-width:100%}
 .card-grading .gridhead{display:none}
-.card-grading .row{border:1px solid #e3e4e8;border-radius:10px;padding:12px;background:#fafbfc;margin-bottom:12px !important}
+.card-grading .row{border:1px solid #D9DBE6;border-radius:10px;padding:12px;background:#F4F5FA;margin-bottom:12px !important}
 .card-grading .row>span{flex:1 1 100% !important;min-width:100% !important}
-.card-grading .row>span::before{display:block;font-size:12.5px;font-weight:600;color:#333;margin:0 0 4px}
+.card-grading .row>span::before{display:block;font-size:12.5px;font-weight:600;color:#1A1428;margin:0 0 4px}
 .card-grading .row>span:nth-child(1)::before{content:'Assessment Method'}
 .card-grading .row>span:nth-child(2)::before{content:'Weight'}
 .card-grading .row>span:nth-child(3)::before{content:'Due Date'}
 .card-grading .row>span:nth-child(2){flex-wrap:wrap}
 .card-grading .row>span:nth-child(2)::before{flex:0 0 100%}
 .card-courseinfo .gridhead{display:none}
-.clsrow{display:grid !important;grid-template-columns:1fr 1fr auto;gap:8px 10px !important;align-items:end !important;border:1px solid #e3e4e8;border-radius:10px;padding:12px;background:#fafbfc;margin-bottom:12px !important}
+.clsrow{display:grid !important;grid-template-columns:1fr 1fr auto;gap:8px 10px !important;align-items:end !important;border:1px solid #D9DBE6;border-radius:10px;padding:12px;background:#F4F5FA;margin-bottom:12px !important}
 .clsrow>div{min-width:0 !important;width:100%}
 .clsrow>div:nth-child(1){grid-column:1/-1;font-weight:700 !important}
 .clsrow>div:nth-child(2){grid-column:1/-1}
 .clsrow>div:nth-child(5){width:auto}
-.clsrow>div:nth-child(2)::before,.clsrow>div:nth-child(3)::before,.clsrow>div:nth-child(4)::before{display:block;font-size:12.5px;color:#333;margin:0 0 4px}
+.clsrow>div:nth-child(2)::before,.clsrow>div:nth-child(3)::before,.clsrow>div:nth-child(4)::before{display:block;font-size:12.5px;color:#1A1428;margin:0 0 4px}
 .clsrow>div:nth-child(2)::before{content:'Day *'}
 .clsrow>div:nth-child(3)::before{content:'Slot *'}
 .clsrow>div:nth-child(4)::before{content:'Classroom *'}
@@ -191,48 +191,56 @@ textarea,input[type=text],input[type=number]{max-width:100%}
 }
 
 
-/* Dark mode (follows the dashboard switch via localStorage 'dmode'): true black, gold accents. Light mode is untouched. */
-html.dk{color-scheme:dark;background:#000;--brand:#f0cd6e;--ink:#f4f0e2;--mut:#9a9684}
-html.dk body{background:radial-gradient(circle at 12% 0,#0c0b07 0,transparent 60%),radial-gradient(circle at 90% 100%,rgba(230,185,60,.07) 0,transparent 55%),#000;background-attachment:fixed;color:#f4f0e2}
-html.dk .sidebar{background:linear-gradient(185deg,#000,#0b0a07);border-right-color:rgba(230,185,60,.45)}
-html.dk .sidebar .brand .logo{background:#fff}
-html.dk .tabs{background:#050504;border-bottom-color:rgba(230,185,60,.35)}
-html.dk .tabs .tb{color:#a8a38c}html.dk .tabs .tb:hover{color:#f4f0e2}html.dk .tabs .tb.active{color:#f0cd6e;border-bottom-color:#e6b93c}
-html.dk .card{background:#0a0a09;border-color:rgba(230,185,60,.32);box-shadow:0 8px 26px rgba(0,0,0,.5)}
-html.dk .card .cardtitle,html.dk .card h3,html.dk .pols .polcard h3,html.dk .card-textbooks .tb-sectiontitle{color:#f4f0e2}
-html.dk .card .caption,html.dk .foot{color:#9a9684}
-html.dk .field label,html.dk .gridhead,html.dk .gridhead span,html.dk .rowblock .lbl,html.dk .card-grading .weightsuffix,html.dk .toggle,html.dk .checkrow,html.dk .polrow{color:#e9e4cf}
-html.dk .card-grading .row>span::before,html.dk .clsrow>div::before{color:#e9e4cf!important}
-html.dk input,html.dk select,html.dk textarea{background:#14130e;color:#f4f0e2;border-color:rgba(230,185,60,.3)!important}
-html.dk input::placeholder,html.dk textarea::placeholder{color:#7d7a68!important}
-html.dk input:focus,html.dk textarea:focus,html.dk select:focus{outline:none;border-color:#e6b93c!important;box-shadow:0 0 0 2px rgba(230,185,60,.28)!important}
-html.dk input:disabled,html.dk select:disabled,html.dk textarea:disabled{opacity:.55}
-html.dk option{background:#14130e;color:#f4f0e2}
-html.dk .rule{border-top-color:rgba(255,255,255,.1)}
-html.dk .rowblock,html.dk .pols .polcard,html.dk .card-grading .row,html.dk .clsrow{background:#0f0e0a;border-color:rgba(230,185,60,.22);box-shadow:none}
-html.dk .minibtn{background:#14130e;color:#f4f0e2;border-color:rgba(230,185,60,.35)}html.dk .minibtn:hover{background:#1e1c13;border-color:#e6b93c}
-html.dk .delbtn{border-color:rgba(255,120,120,.4);color:#ff9a9a}html.dk .delbtn:hover{background:rgba(255,100,100,.12)}
-html.dk .delbtn:disabled{color:#6b6858;border-color:rgba(255,255,255,.1)}
-html.dk .btn-add-lecture{border-color:#4cc473!important;color:#6fe08f!important}html.dk .btn-add-lecture:hover{background:rgba(76,196,115,.14)!important}
-html.dk .btn-rm-lecture{border-color:#ff7b7b!important;color:#ff9a9a!important}html.dk .btn-rm-lecture:hover{background:rgba(255,100,100,.14)!important}
-html.dk .btn-add-group{border-color:#7fb4ff!important;color:#9cc7ff!important}html.dk .btn-add-group:hover{background:rgba(127,180,255,.14)!important}
-html.dk .preview img,html.dk .coverpick img{border-color:rgba(230,185,60,.3)}
-html.dk .coverph{background:#14130e;border-color:rgba(230,185,60,.4);color:#9a9684}html.dk .coverpick:hover .coverph{background:#1e1c13;color:#e6b93c;border-color:#e6b93c}
-html.dk .sidebar .pdot{background:#4a4838}
-html.dk .embed .embedonly,html.dk.embed .embedonly{border-color:rgba(230,185,60,.5)}
-/* inline styles written by the page's scripts */
-html.dk [style*="color:#333"],html.dk [style*="color: #333"]{color:#e9e4cf!important}
-html.dk [style*="solid #c9ccd2"],html.dk [style*="solid #e3e4e8"]{border-color:rgba(230,185,60,.3)!important}
-html.dk [style*="background:#fff"],html.dk [style*="background: #fff"],html.dk [style*="background:#fafbfc"]{background:#0f0e0a!important}
-html.dk a{color:#f0cd6e}
-html.dk ::selection{background:rgba(230,185,60,.35)}
+
+/* EDIN: burgundy and navy on white, no gold. Type and buttons match the rest of the lens. */
+body{background:radial-gradient(circle at 15% 5%,#FFFFFF 0,transparent 55%),radial-gradient(circle at 90% 95%,#F4F5FA 0,transparent 55%),#fff;background-attachment:fixed;color:#1A1428}
+.card{border-radius:14px;box-shadow:0 2px 8px #8f0d4014}
+.card .cardtitle,.card h3,.pols .polcard h3,.card-textbooks .tb-sectiontitle{color:#0E156B}
+.tabs .tb.active{color:#0E156B;border-bottom-color:#8F0D40}
+.tabs .tb .badge{background:#8F0D40;color:#fff}
+.field input:focus,.field textarea:focus{outline:none;border-color:#8F0D40;box-shadow:0 0 0 2px rgba(143,13,64,.18)}
+.sidebar{border-right:1px solid #D9DBE6}
+/* Lively buttons: same treatment the lens and the dashboard use - gradient of the same hue, top highlight,
+   coloured shadow, hover lift with a slow sheen, pressed inset. */
+button.btn.primary,.minibtn,.btn-add-lecture,.btn-add-group{position:relative;overflow:hidden;transition:transform .14s ease,box-shadow .18s ease,filter .18s ease,background .18s ease,border-color .18s ease}
+button.btn.primary{background:linear-gradient(180deg,#A3154A,#7A0B36);border:1px solid #7A0B36;color:#fff;box-shadow:inset 0 1px #ffffff3d,0 2px 5px rgba(143,13,64,.36),0 1px 2px #0000001a}
+button.btn.primary:after,.minibtn:after,.btn-add-lecture:after,.btn-add-group:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;border-radius:inherit;background:linear-gradient(105deg,transparent 34%,rgba(255,255,255,.3) 48%,transparent 62%);transform:translate(-130%);transition:transform .6s ease}
+button.btn.primary:hover{background:linear-gradient(180deg,#A3154A,#7A0B36);filter:brightness(1.06);transform:translateY(-1px);box-shadow:inset 0 1px #ffffff4d,0 7px 16px rgba(143,13,64,.36),0 2px 4px #0000001f}
+button.btn.primary:hover:after,.minibtn:hover:after,.btn-add-lecture:hover:after,.btn-add-group:hover:after{transform:translate(130%)}
+button.btn.primary:active{transform:translateY(1px);filter:brightness(.95);box-shadow:inset 0 2px 6px #00000038,0 1px 2px #0000001a}
+button.btn.primary:focus-visible,.minibtn:focus-visible{outline:2px solid #7A0B36;outline-offset:2px}
+.minibtn,.btn-add-lecture,.btn-add-group{box-shadow:inset 0 1px #ffffffcc,0 1px 2px rgba(26,20,40,.08);border-color:#D9DBE6}
+.minibtn:hover{transform:translateY(-1px);box-shadow:inset 0 1px #ffffffcc,0 4px 10px rgba(26,20,40,.12)}
+.minibtn:active,.btn-add-lecture:active,.btn-add-group:active{transform:translateY(1px);box-shadow:inset 0 2px 5px rgba(26,20,40,.16)}
+.btn-add-lecture{border-color:#0E156B!important;color:#0E156B!important}
+.btn-add-lecture:hover{background:#E9EBF6!important;border-color:#0E156B!important}
+.btn-add-group{border-color:#0E156B!important;color:#0E156B!important}
+.btn-add-group:hover{background:#E9EBF6!important;border-color:#0E156B!important}
+@media (prefers-reduced-motion:reduce){button.btn.primary,.minibtn,.btn-add-lecture,.btn-add-group{transition:none}button.btn.primary:hover,.minibtn:hover{transform:none}button.btn.primary:hover:after,.minibtn:hover:after{transform:translate(-130%)}}
+
+/* EDIN sidebar: the same light rail the lens uses, navy type, burgundy only on the primary action. */
+.sidebar{background:#F4F5FA;border-right:1px solid #D9DBE6;color:#1A1428}
+.sidebar h1{color:#0E156B}
+.sidebar .cap,.sidebar .save,.sidebar .note{color:#5F5A72}
+.sidebar .hd{color:#5F5A72}
+.sidebar button.btn{background:#fff;border:1px solid #D9DBE6;color:#1A1428;box-shadow:inset 0 1px #ffffffcc,0 1px 2px rgba(26,20,40,.06)}
+.sidebar button.btn:hover{background:#F8E9F0;border-color:#E9C9D6;color:#0E156B}
+.sidebar button.btn.exp{background:transparent;border:1px dashed #C3C7D9;color:#5F5A72}
+.sidebar button.btn.exp:hover{background:#fff}
+.sidebar button.btn#dashExit{background:#fff;border:1px solid #D9DBE6;color:#8F0D40;font-weight:600}
+.sidebar button.btn#dashExit:hover{background:#F8E9F0;border-color:#E9C9D6;color:#7A0B36}
+.sidebar .expbadge{background:#8F0D40;color:#fff}
+.sidebar .msg.ok{color:#0E156B}
+.sidebar .msg.err{color:#B42318}
+.sidebar .pdot{background:#D9DBE6}
+.tabs .tb.active{color:#0E156B;border-bottom-color:#8F0D40}
 </style>
 </head>
 <body>
 <div class="layout">
   <aside class="sidebar">
     <div class="brand">
-      <img class="logo" id="sideLogo" alt="UPEI Cairo campus logo">
+      <img class="logo" id="sideLogo" alt="EDIN, Education and Innovation Campus">
       <div>
         <h1>Course Outline Generator</h1>
         <div class="cap">Fill the tabs, then generate a PDF.</div>
@@ -626,19 +634,19 @@ const RENDERERS = {
       <div class="row clsrow" style="align-items:center; gap:12px; margin-bottom:10px">
         <div class="${row.tut && S.has_tutlab ? 'req' : ''}" style="flex:1; min-width:80px; font-weight:400; font-size:14px">${esc(row.tut ? 'Tutorial/Lab' : row.name)}</div>
         <div style="flex:2; min-width:140px">
-          <select data-bind="cg:${row.id}:day" style="width:100%; padding:8px 10px; border:1px solid #c9ccd2; border-radius:6px; font-size:14px">
+          <select data-bind="cg:${row.id}:day" style="width:100%; padding:8px 10px; border:1px solid #D9DBE6; border-radius:6px; font-size:14px">
             <option value="">-- Choose Day --</option>
             ${defaultDays.map(d => `<option value="${d}" ${row.day===d?'selected':''}>${d}</option>`).join('')}
           </select>
         </div>
         <div style="flex:1.5; min-width:100px">
-          <select data-bind="cg:${row.id}:slot" style="width:100%; padding:8px 10px; border:1px solid #c9ccd2; border-radius:6px; font-size:14px">
+          <select data-bind="cg:${row.id}:slot" style="width:100%; padding:8px 10px; border:1px solid #D9DBE6; border-radius:6px; font-size:14px">
             <option value="">-- Slot --</option>
             ${defaultSlots.map(s => `<option value="${s}" ${row.slot===s?'selected':''}>Slot ${s}</option>`).join('')}
           </select>
         </div>
         <div style="flex:2; min-width:140px">
-          <input type="text" data-bind="cg:${row.id}:classroom" value="${esc(row.classroom)}" placeholder="B105" style="width:100%; padding:8px 10px; border:1px solid #c9ccd2; border-radius:6px; font-size:14px">
+          <input type="text" data-bind="cg:${row.id}:classroom" value="${esc(row.classroom)}" placeholder="B105" style="width:100%; padding:8px 10px; border:1px solid #D9DBE6; border-radius:6px; font-size:14px">
         </div>
         <div style="flex:0 0 auto">
           <button class="delbtn btn-rm-lecture" data-action="rm_cg:${row.id}" style="padding: 4px 10px" ${S.classes_grid.length===1?'disabled':''}>&times;</button>
@@ -689,7 +697,7 @@ const RENDERERS = {
     </div>
     <div class="card card-courseinfo" style="margin-top:16px">
       <div style="margin-bottom:12px">
-        <label style="display:block; font-size:16px; font-weight:700; color:#333; margin-bottom:6px" class="req">Classes Time / Location</label>
+        <label style="display:block; font-size:16px; font-weight:700; color:#1A1428; margin-bottom:6px" class="req">Classes Time / Location</label>
         <div class="caption" style="margin-bottom:12px"></div>
         <label class="toggle"><input type="checkbox" data-bind="has_tutlab" ${S.has_tutlab?'checked':''}> This course has tutorial / lab sessions</label>
         ${sections}
@@ -703,7 +711,7 @@ const RENDERERS = {
   instructor() {
     return `<div class="card card-instructor">
       <label class="toggle"><input type="checkbox" data-bind="has_ta" ${S.has_ta?'checked':''}> This course has a Teaching Assistant (TA)</label>
-      <h3 style="margin:6px 0 10px;font-size:16px;font-weight:700;color:#333">Instructor</h3>
+      <h3 style="margin:6px 0 10px;font-size:16px;font-weight:700;color:#1A1428">Instructor</h3>
       <div class="row">
         <div class="field"><label class="req">Name</label><textarea data-bind="instructor.name" rows="1" data-autogrow>${esc(S.instructor.name)}</textarea></div>
         <div class="field"><label class="req">E-mail</label><textarea data-bind="instructor.email" rows="1" data-autogrow>${esc(S.instructor.email)}</textarea></div>
@@ -713,7 +721,7 @@ const RENDERERS = {
         <div class="field"><label>Office Hours</label><textarea data-bind="instructor.office_hours" placeholder="e.g. Monday, 2nd slot" rows="1" data-autogrow>${esc(S.instructor.office_hours)}</textarea></div>
       </div>
       ${S.has_ta ? `<hr class="rule">
-      <h3 style="margin:0 0 10px;font-size:16px;font-weight:700;color:#333">Teaching Assistant</h3>
+      <h3 style="margin:0 0 10px;font-size:16px;font-weight:700;color:#1A1428">Teaching Assistant</h3>
       <div class="row">
         <div class="field"><label class="req">Name</label><textarea data-bind="ta.name" rows="1" data-autogrow>${esc(S.ta.name)}</textarea></div>
         <div class="field"><label class="req">E-mail</label><textarea data-bind="ta.email" rows="1" data-autogrow>${esc(S.ta.email)}</textarea></div>
@@ -736,7 +744,7 @@ const RENDERERS = {
     const rows = S.los.map((lo, i) => `<div class="rowblock">
       <div class="lbl${i === 0 ? ' req' : ''}">LO ${i + 1}</div>
       <div class="field" style="margin-bottom:8px">
-        <textarea data-bind="lo:${lo.id}:text" placeholder="e.g. Apply single-variable and multivariable calculus techniques to find extrema" rows="2" style="width:100%; padding:8px 10px; border:1px solid #c9ccd2; border-radius:6px; font-size:14px; resize:vertical">${esc(lo.text)}</textarea>
+        <textarea data-bind="lo:${lo.id}:text" placeholder="e.g. Apply single-variable and multivariable calculus techniques to find extrema" rows="2" style="width:100%; padding:8px 10px; border:1px solid #D9DBE6; border-radius:6px; font-size:14px; resize:vertical">${esc(lo.text)}</textarea>
       </div>
       <div style="text-align:right">
         <button class="delbtn" data-action="rm_lo:${lo.id}" ${(i === 0 || S.los.length === 1) ? 'disabled' : ''}>Remove</button>
@@ -747,7 +755,7 @@ const RENDERERS = {
       <span style="flex:1; font-weight:700; font-size:14px">Objective</span>
       ${S.lo_columns.map(col => `
         <span style="flex:1.2; display:flex; align-items:center; gap:4px; min-width:80px">
-          <input type="text" data-bind="loc:${col.key}" value="${esc(col.label)}" style="width:100%; font-size:12px; font-weight:600; padding:4px 6px; border:1px solid #c9ccd2; border-radius:4px" placeholder="Column title">
+          <input type="text" data-bind="loc:${col.key}" value="${esc(col.label)}" style="width:100%; font-size:12px; font-weight:600; padding:4px 6px; border:1px solid #D9DBE6; border-radius:4px" placeholder="Column title">
           <button class="delbtn" data-action="rm_loc:${col.key}" style="padding:2px 6px; font-size:11px" ${S.lo_columns.length===1?'disabled':''}>&times;</button>
         </span>
       `).join('')}
@@ -858,7 +866,7 @@ const RENDERERS = {
       ${totalHtml}
       <hr class="rule">
       <div class="polrow">
-        <label class="toggle" style="font-weight:600; font-size:14px; color:#333; cursor:pointer">
+        <label class="toggle" style="font-weight:600; font-size:14px; color:#1A1428; cursor:pointer">
           <input type="checkbox" data-bind="bonus_5_marks" ${S.bonus_5_marks ? 'checked' : ''}> Add bonus 5% marks to the grading scheme
         </label>
       </div>
@@ -1594,7 +1602,7 @@ function weightTotal() {
 }
 function weightTotalHtml() {
   const { total, ok } = weightTotal();
-  return `<div id="weightTotal" style="font-size:14px;font-weight:700;margin:8px 0 0;color:${ok ? '#1a7f37' : '#d1242f'}">Total: ${total === null ? 'n/a' : total + '%'}${ok ? '' : ' (must equal 100%)'}</div>`;
+  return `<div id="weightTotal" style="font-size:14px;font-weight:700;margin:8px 0 0;color:${ok ? '#0E156B' : '#d1242f'}">Total: ${total === null ? 'n/a' : total + '%'}${ok ? '' : ' (must equal 100%)'}</div>`;
 }
 // In-place refresh of the total line (no re-render, so typing never loses focus).
 // No-op unless the Grading tab is currently shown.
@@ -1602,7 +1610,7 @@ function refreshWeightTotal() {
   const el = document.getElementById('weightTotal');
   if (!el) return;
   const { total, ok } = weightTotal();
-  el.style.color = ok ? '#1a7f37' : '#d1242f';
+  el.style.color = ok ? '#0E156B' : '#d1242f';
   el.textContent = `Total: ${total === null ? 'n/a' : total + '%'}${ok ? '' : ' (must equal 100%)'}`;
 }
 function missingFields() {
@@ -2094,7 +2102,7 @@ pdfMake.fonts = {
 };
 loadLS().then(() => {
   const logo = document.getElementById('sideLogo');
-  if (logo) logo.src = '/crest_cairo.jpg';
+  if (logo) logo.src = '/edin-logo.svg';
   render();
 });
 </script>
