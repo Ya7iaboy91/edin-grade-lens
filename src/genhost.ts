@@ -1,78 +1,74 @@
-// The course outline generator, mounted into this page instead of an iframe.
+// The course outline generator as a screen inside this app.
 //
-// The page the lens already ships at /generator/index.html stays the one source of the
-// generator's markup, styles and logic. It is fetched once, then its style block and its
-// layout go into a shadow root on the host element: that is what the iframe was giving us,
-// the generator's CSS cannot reach the dashboard and the dashboard's CSS cannot reach the
-// generator. Its three script blocks then run once against that shadow root, with every
-// document lookup pointed at the shadow root, so the generator only ever sees its own tree
-// and its delegated clicks and keys never fire for the dashboard.
+// Its markup, styles and code are built into the app bundle by generator/embed.mjs, so the
+// content column paints in the same frame as the rail: nothing is fetched and nothing is
+// empty while it loads. The generator's styles and markup live in a shadow root on the host
+// element, which is what an iframe was giving us: its CSS cannot reach the dashboard and the
+// dashboard's CSS cannot reach it. Its code looks up its own tree, never the document.
 //
 // The rail is not in here. The app shell draws the rail once and the generator's buttons in
 // it call the generator through the handle this returns, so the rail is never rebuilt when
 // you move between the dashboard and the generator.
+//
+// The PDF library is the one thing kept out of the bundle: it is 3 MB and only Generate PDF
+// needs it, so it is fetched the first time that button is pressed.
 
-export type GenStatus = { dots: string[]; saved: string; msg: string; msgKind: string }
+import genCss from './gen/page.css?inline'
+import genHtml from './gen/page.html?raw'
+import { mountGen } from './gen/page.js'
+
+export type GenStatus = {
+  dots: string[]
+  saved: string
+  msg: string
+  msgKind: string
+  pdf: 'idle' | 'loading' | 'ready'
+}
 export type GenHandle = { click: (id: string) => void; destroy: () => void }
 
-let page: Promise<Document> | null = null
+let emit: ((s: GenStatus) => void) | null = null
+let status: GenStatus = { dots: [], saved: '', msg: '', msgKind: '', pdf: 'idle' }
+const push = (patch: Partial<GenStatus>) => { status = { ...status, ...patch }; emit?.(status) }
 
-function pageDoc(): Promise<Document> {
-  if (!page) {
-    const base = location.origin + location.pathname.replace(/[^/]*$/, '')
-    page = fetch(new URL('generator/index.html', base).href)
-      .then(r => { if (!r.ok) throw new Error('the generator page returned ' + r.status); return r.text() })
-      .then(t => new DOMParser().parseFromString(t, 'text/html'))
-      .catch((e: Error) => { page = null; throw e })
+let pdfLibs: Promise<void> | null = null
+
+function ensurePdfLibs(): Promise<void> {
+  const w = window as unknown as { pdfMake?: unknown }
+  if (w.pdfMake) { push({ pdf: 'ready' }); return Promise.resolve() }
+  if (!pdfLibs) {
+    push({ pdf: 'loading' })
+    pdfLibs = new Promise<void>((resolve, reject) => {
+      const base = location.origin + location.pathname.replace(/[^/]*$/, '')
+      const s = document.createElement('script')
+      s.src = new URL('generator/pdf-libs.js', base).href
+      s.onload = () => { push({ pdf: 'ready' }); resolve() }
+      s.onerror = () => { pdfLibs = null; push({ pdf: 'idle' }); reject(new Error('the PDF library could not be loaded')) }
+      document.head.append(s)
+    })
   }
-  return page
+  return pdfLibs
 }
 
-// Every lookup the generator makes is inside its own tree, never the dashboard's.
-const SCOPED: [RegExp, string][] = [
-  [/document\.getElementById\(/g, 'ROOT.getElementById('],
-  [/document\.addEventListener\(/g, 'ROOT.addEventListener('],
-  [/document\.querySelectorAll\(/g, 'ROOT.querySelectorAll('],
-  [/document\.querySelector\(/g, 'ROOT.querySelector('],
-]
-
-// The page's own body rules become :host rules, and the generator's rail stays in the tree
-// but hidden: the app shell's rail is the one people see, and the hidden one keeps the
-// generator's buttons and status elements addressable by the ids its own code uses.
-const EMBED_CSS = `
-:host{display:block;min-height:100vh}
-.sidebar{display:none!important}
-.layout{min-height:100vh}
-`
-
-export async function mountGenerator(host: HTMLElement, onStatus: (s: GenStatus) => void): Promise<GenHandle> {
-  const doc = await pageDoc()
+export function mountGenerator(host: HTMLElement, onStatus: (s: GenStatus) => void): GenHandle {
+  emit = onStatus
   const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' })
   shadow.replaceChildren()
 
-  const css = (doc.querySelector('style')?.textContent ?? '')
-    .replace(/html\s*,\s*body\s*\{/g, ':host{')
-    .replace(/(^|\})\s*body\s*\{/g, '$1:host{')
-    .replace(/(^|\})\s*:root\s*\{/g, '$1:host{')
   const style = document.createElement('style')
-  style.textContent = css + EMBED_CSS
+  style.textContent = genCss
   shadow.append(style)
 
-  const layout = doc.body.querySelector('.layout')
-  if (!layout) throw new Error('the generator page has no layout')
-  shadow.append(document.importNode(layout, true))
+  const box = document.createElement('div')
+  box.innerHTML = genHtml
+  shadow.append(...Array.from(box.childNodes))
 
-  const code = Array.from(doc.body.querySelectorAll('script')).map(s => s.textContent ?? '').join('\n;\n')
-  if (!code.trim()) throw new Error('the generator page has no script')
-  const scoped = SCOPED.reduce((t, [re, to]) => t.replace(re, to), code)
-  // one function body, so the pdf library and the page logic share a scope
-  new Function('ROOT', scoped)(shadow)
+  const gen = mountGen(shadow, ensurePdfLibs)
 
   let queued = false
   const read = () => {
     queued = false
     const msg = shadow.getElementById('msg')
-    onStatus({
+    push({
       dots: Array.from(shadow.querySelectorAll('#progress .pdot')).map(d => d.className.replace(/\bpdot\b/g, '').trim()),
       saved: shadow.getElementById('saveState')?.textContent ?? '',
       msg: msg?.textContent ?? '',
@@ -84,7 +80,7 @@ export async function mountGenerator(host: HTMLElement, onStatus: (s: GenStatus)
   read()
 
   return {
-    click: (id: string) => (shadow.getElementById(id) as HTMLElement | null)?.click(),
-    destroy: () => { mo.disconnect(); shadow.replaceChildren() },
+    click: (id: string) => gen.click(id),
+    destroy: () => { mo.disconnect(); emit = null; shadow.replaceChildren() },
   }
 }

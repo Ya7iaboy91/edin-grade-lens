@@ -1,0 +1,99 @@
+// Bundles the generator's own page into the lens app, so the generator is a screen inside the
+// app instead of a page fetched and mounted at runtime.
+//
+//   src/gen/page.css             the generator's stylesheet, scoped to the shadow root
+//   src/gen/page.html            the generator's markup
+//   src/gen/page.js              the generator's code, as a mount function
+//   public/generator/pdf-libs.js the PDF library, fetched only when Generate PDF is pressed
+//
+// generator/src/app.html stays the one source: this only moves it into the app's build.
+import { readFileSync, writeFileSync, mkdirSync } from 'fs'
+import { fileURLToPath } from 'url'
+import { dirname, join } from 'path'
+
+const root = dirname(fileURLToPath(import.meta.url))
+const app = join(root, '..')
+const src = readFileSync(join(root, 'src', 'app.html'), 'utf8')
+
+// the page's image slots, filled the same way build.mjs fills them for the standalone page
+const logoB64 = readFileSync(join(root, 'assets', 'logo.jpg')).toString('base64')
+const coverB64 = readFileSync(join(root, 'assets', 'cover_small.jpg')).toString('base64')
+const fillImages = t => t.replace('__LOGO_B64__', () => logoB64).replace('__COVER_B64__', () => coverB64)
+
+// --- stylesheet: the page's body rules become the shadow host's rules ---
+const styleBlock = src.match(/<style>([\s\S]*?)<\/style>/)
+if (!styleBlock) throw new Error('app.html has no <style> block')
+const css = fillImages(styleBlock[1])
+  .replace(/html\s*,\s*body\s*\{/g, ':host{')
+  .replace(/(^|\})\s*body\s*\{/g, '$1:host{')
+  .replace(/(^|\})\s*:root\s*\{/g, '$1:host{')
+
+const EMBED_CSS = `
+/* --- how the generator sits inside the app --- */
+:host{display:block;min-height:100vh}
+/* the app shell draws the rail, so the generator's own one stays in the tree but out of sight */
+.sidebar{display:none!important}
+`
+
+// --- markup: the page body, minus its script blocks ---
+const bodyStart = src.indexOf('<body>')
+const firstScript = src.indexOf('<script>', bodyStart)
+if (bodyStart < 0 || firstScript < 0) throw new Error('app.html has no body or no scripts')
+const html = fillImages(src.slice(bodyStart + '<body>'.length, firstScript))
+  // the rail's logo is set by script; give it a real (transparent) image so it can never
+  // show a broken-image marker, even if the script never runs
+  .replace('id="sideLogo"', 'id="sideLogo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"')
+
+// --- scripts: [0] the embed check, [1] pdfmake, [2] the fonts, [3] the page logic, [4] analytics ---
+const scripts = Array.from(src.matchAll(/<script>([\s\S]*?)<\/script>/g)).map(m => m[1])
+if (scripts.length < 4) throw new Error('app.html is missing a script block')
+const logicJs = scripts[3]
+// the libraries themselves, not the placeholders build.mjs fills into the standalone page
+const pdfMakeJs = readFileSync(join(root, 'lib', 'pdfmake.min.js'), 'utf8')
+const vfsJs = readFileSync(join(root, 'lib', 'vfs_fonts.js'), 'utf8')
+
+let logic = fillImages(logicJs)
+  // everything the generator looks up is inside its own tree, never the app's
+  .replace(/document\.getElementById\(/g, 'ROOT.getElementById(')
+  .replace(/document\.addEventListener\(/g, 'ROOT.addEventListener(')
+  .replace(/document\.querySelectorAll\(/g, 'ROOT.querySelectorAll(')
+  .replace(/document\.querySelector\(/g, 'ROOT.querySelector(')
+  // the PDF library arrives on demand, so the page has to wait for it at that one point
+  .replace('function generate() {', 'async function generate() {')
+  .replace('pdfMake.createPdf(docDef).download(', '(await __lib()).createPdf(docDef).download(')
+  // its font table is set up at load; keep it here and hand it to the library when it arrives
+  .replace('pdfMake.fonts = {', '__fonts = {')
+  // draw the form as soon as the markup is in place, then again once the saved state is read:
+  // the content column is never empty, not even for one frame
+  .replace(/loadLS\(\)\.then\(\(\) => \{\s*const logo = (?:document|ROOT)\.getElementById\('sideLogo'\);\s*if \(logo\) logo\.src = '\/edin-logo\.svg';\s*render\(\);\s*\}\);/,
+    'render();\nloadLS().then(() => { render(); });')
+
+for (const marker of ['async function generate()', '(await __lib()).createPdf', '__fonts = {', 'render();\nloadLS().then'])
+  if (!logic.includes(marker)) throw new Error('the generator source changed shape: ' + marker)
+for (const leftover of ['__LOGO_B64__', '__COVER_B64__', '__PDFMAKE_JS__', '__VFS_JS__'])
+  if (logic.includes(leftover)) throw new Error('a placeholder was left in the generator code: ' + leftover)
+
+const SHIM = `let __fonts = {};
+const __lib = async () => {
+  if (!globalThis.pdfMake) await __ensurePdf();
+  globalThis.pdfMake.fonts = __fonts;
+  return globalThis.pdfMake;
+};`
+
+mkdirSync(join(app, 'src', 'gen'), { recursive: true })
+writeFileSync(join(app, 'src', 'gen', 'page.css'), css + EMBED_CSS)
+writeFileSync(join(app, 'src', 'gen', 'page.html'), html)
+writeFileSync(join(app, 'src', 'gen', 'page.js'),
+  '// Generated by generator/embed.mjs from generator/src/app.html. Do not edit by hand.\n' +
+  '// The generator mounts inside a shadow root: ROOT is that shadow root, and every lookup\n' +
+  '// the generator makes is pointed at it, so its code only ever sees its own tree.\n' +
+  `export function mountGen(ROOT, __ensurePdf) {\n${SHIM}\n${logic}\n` +
+  '  return { click(id) { const el = ROOT.getElementById(id); if (el) el.click(); } };\n}\n')
+writeFileSync(join(app, 'src', 'gen', 'page.d.ts'),
+  'export function mountGen(ROOT: ShadowRoot, ensurePdf: () => Promise<void>): { click: (id: string) => void }\n')
+
+// --- the PDF library, on its own, for the browser to fetch only when it is needed ---
+mkdirSync(join(app, 'public', 'generator'), { recursive: true })
+writeFileSync(join(app, 'public', 'generator', 'pdf-libs.js'), `${pdfMakeJs}\n;\n${vfsJs}\n;\n`)
+
+console.log('generator embedded: page.css, page.html, page.js; pdf-libs.js', pdfMakeJs.length + vfsJs.length)

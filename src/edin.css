@@ -427,3 +427,8 @@ html[data-edin] [data-theme] .siden button.genprimary:hover{background:linear-gr
 .siden .gendots i.ok{background:#1A7F37}
 .siden .gendots i.err{background:#B4241C}
 .siden .gensave{font-size:11px;color:#5f5a72;padding:2px 14px 4px;min-height:15px}
+
+/* On the generator screen the app's top-right icons sat on top of the generator's tab strip.
+   The generator brings its own way around (its rail), so the icons stand down there, above
+   900px only: below that the top bar is the only navigation the app has. */
+@media (min-width:900px){html[data-edin] .themed[data-screen="generator"]>.top{display:none}}

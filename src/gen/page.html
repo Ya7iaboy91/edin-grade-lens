@@ -1,0 +1,42 @@
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="logo" id="sideLogo" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="EDIN, Education and Innovation Campus">
+      <div>
+        <h1>Course Outline Generator</h1>
+        <div class="cap">Fill the tabs, then generate a PDF.</div>
+        <div class="hd">  </div>
+      </div>
+    </div>
+
+    <div class="sticky">
+      <button class="btn primary" id="genBtn">Generate PDF</button>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <div class="hd">Progress</div>
+    <div class="progress" id="progress"></div>
+    <div class="save" id="saveState"></div>
+
+    <div class="hd">New Form</div>
+    <button class="btn" id="resetBtn">Start Over</button>
+
+    <div class="note">Works offline entirely in your browser. Data auto-saves
+    locally while you type. The PDF mirrors the UPEI course-outline layout.</div>
+
+    <div class="hd">Data</div>
+    <button class="btn" id="exportBtn">Export data (JSON)</button>
+    <button class="btn" id="importBtn">Import data (JSON)</button>
+    <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+    <button class="btn exp" id="autofillBtn" title="Experimental: fills every tab with sample data (no PDF is made until you press Generate PDF)">Auto-fill <span class="expbadge">Experimental</span></button>
+    <button class="btn embedonly" id="dashExit">Back to dashboard</button>
+  </aside>
+
+  <main class="main">
+    <nav class="tabs" id="tabs"></nav>
+    <div id="content"></div>
+    <div class="foot">Note: plain text only — characters like <code>% &amp; # _ $</code> are safe (they feed directly into the PDF, no LaTeX layer).</div>
+  </main>
+</div>
+

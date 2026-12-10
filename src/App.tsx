@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { decodeCsvBytes } from './csv'
 import { contentIn, slideIndicator } from './spring'
@@ -483,7 +483,7 @@ export default function App() { return <AppInner /> }
 // The generator is a screen in this app, not a page inside a frame. Its markup, styles and
 // code come from the same generator page, mounted into a shadow root inside the content
 // column (see ./genhost), and its buttons live in the rail this app draws.
-const genState: GenStatus = { dots: [], saved: '', msg: '', msgKind: '' }
+const genState: GenStatus = { dots: [], saved: '', msg: '', msgKind: '', pdf: 'idle' }
 let genHandle: { click: (id: string) => void } | null = null
 const genWatchers = new Set<() => void>()
 function setGenState(s: GenStatus) { Object.assign(genState, s); genWatchers.forEach(f => f()) }
@@ -498,22 +498,26 @@ function GeneratorScreen() {
 function GenHost() {
   const ref = useRef<HTMLDivElement | null>(null)
   const [err, setErr] = useState('')
-  useEffect(() => {
+  // Mounted in a layout effect, so the generator's markup is in the page before the browser
+  // paints: the rail and the content column arrive in the same frame, never one without the other.
+  useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    let live = true
-    mountGenerator(el, setGenState)
-      .then(h => { if (!live) { h.destroy(); return } genHandle = h })
-      .catch((e: Error) => { if (live) setErr(e.message || String(e)) })
-    return () => { live = false; genHandle = null }
+    try {
+      const h = mountGenerator(el, setGenState)
+      genHandle = h
+      return () => { genHandle = null; h.destroy() }
+    } catch (e) {
+      setErr((e as Error).message || String(e))
+    }
   }, [])
-  return <div className="genhost" ref={ref}>{err ? <p className="err" role="status">The generator could not load ({err}). <a href="generator/index.html">Open it on its own page</a>.</p> : null}</div>
+  return <><div className="genhost" ref={ref} />{err ? <p className="err" role="status">The generator could not load ({err}). <a href="generator/index.html">Open it on its own page</a>.</p> : null}</>
 }
 function GenRail() {
   const s = useGenState()
   const hit = (id: string) => { genHandle?.click(id) }
   return <>
-    <div className="genact"><button className="genprimary" onClick={() => hit('genBtn')}>Generate PDF</button>{s.msg ? <div className={'genmsg ' + s.msgKind}>{s.msg}</div> : null}</div>
+    <div className="genact"><button className="genprimary" onClick={() => hit('genBtn')}>Generate PDF</button>{s.pdf === 'loading' ? <div className="genmsg">Loading the PDF library...</div> : null}{s.msg ? <div className={'genmsg ' + s.msgKind}>{s.msg}</div> : null}</div>
     <div className="scourses stsec"><small>Progress</small><div className="gendots">{s.dots.map((d, i) => <i key={i} className={d} />)}</div><div className="gensave">{s.saved}</div></div>
     <div className="scourses stsec"><small>New form</small><button onClick={() => hit('resetBtn')}>Start Over</button></div>
     <div className="scourses stsec"><small>Data</small><button onClick={() => hit('exportBtn')}>Export data (JSON)</button><button onClick={() => hit('importBtn')}>Import data (JSON)</button><button onClick={() => hit('autofillBtn')}>Auto-fill</button></div>
@@ -746,7 +750,7 @@ function Frame({ sc, onHome, routeKey, onSwipeBack, children }: { sc: Screen; on
   // The rail is drawn here, once, for every framed screen: the same aside element stays in
   // place when you move between the dashboard and the generator, and only what is inside it
   // changes. The logo never leaves the page, so there is nothing to flash.
-  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} ref={box}><Top onHome={onHome} /><aside className="siden"><SideBrand />{cfg.tool === 'generator' ? <GenRail /> : <>{!cfg.home && <HomeBtn onClick={onHome} />}<SideCourses current={cfg.current} /><SideTools active={cfg.tool} /></>}</aside>{children}</div>{edge}</FrameCtx.Provider>
+  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} /><aside className="siden"><SideBrand />{cfg.tool === 'generator' ? <GenRail /> : <>{!cfg.home && <HomeBtn onClick={onHome} />}<SideCourses current={cfg.current} /><SideTools active={cfg.tool} /></>}</aside>{children}</div>{edge}</FrameCtx.Provider>
 }
 
 function Shell({ onHome, onBack, narrow, home, tool, children }: { onHome: () => void; onBack?: () => void; narrow?: boolean; home?: boolean; tool?: string; children: React.ReactNode }) {

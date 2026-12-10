@@ -1,0 +1,293 @@
+:host{--brand:#0E156B;--accent:#8F0D40;--ink:#1A1428;--mut:#5F5A72;--serif:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--sh-sm:0 1px 2px rgba(28,28,30,.06),0 2px 8px rgba(28,28,30,.06);--sh-md:0 2px 4px rgba(28,28,30,.08),0 8px 24px rgba(28,28,30,.10);--trans:120ms ease;}
+*{box-sizing:border-box}:host{margin:0;font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);background:radial-gradient(circle at 15% 5%,#FFFFFF 0,transparent 55%),radial-gradient(circle at 90% 95%,#F4F5FA 0,transparent 55%),#FFFFFF;background-attachment:fixed;}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sidebar h1,.card .cardtitle,.card h3,.pols .polcard h3{font-family:var(--serif);letter-spacing:.01em}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.card{animation:none}}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:250px;flex:0 0 250px;background:linear-gradient(185deg,#0E156B,#232463);border-right:1px solid #8F0D40;color:#fff;padding:20px 18px;}
+.sidebar h1{font-size:20px;margin:0 0 4px;color:#fff;line-height:1.2}
+.sidebar .cap{font-size:12px;color:#D5D7E6;margin-bottom:22px}
+.sidebar .hd{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8F0D40;margin:20px 0 8px}
+.sidebar button.btn{display:block;width:100%;padding:10px 12px;margin:6px 0;border:none;border-radius:8px;font-size:14px;cursor:pointer;background:#ffffff12;color:#E6E7F2;text-align:left;transition:background var(--trans),transform 60ms ease}
+.sidebar button.btn:hover{background:#ffffff24}
+.sidebar button.btn:active{transform:translateY(1px)}
+.sidebar button.btn#dashExit{background:#c22f2f;border:1px solid #a02727;color:#fff;font-weight:600}
+.sidebar button.btn#dashExit:hover{background:#a82727;border-color:#8c1f1f}
+.sidebar .brand{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;margin-bottom:4px}
+.sidebar .brand .logo{width:150px;height:auto;max-width:100%;object-fit:contain;background:#fff;border-radius:10px;padding:6px;flex:0 0 auto}
+.sidebar .brand .cap{margin-bottom:0}
+.sidebar .sticky{position:sticky;top:12px}
+.sidebar .progress{display:flex;gap:7px;margin:6px 0 2px}
+.sidebar .pdot{width:10px;height:10px;border-radius:50%;background:#C7CBE6}
+.sidebar .pdot.ok{background:#35c26e}
+.sidebar .pdot.err{background:#ff5a5a}
+.sidebar .save{font-size:11px;color:#D5D7E6;margin-top:8px;min-height:15px}
+.sidebar button.btn.primary{background:linear-gradient(180deg,#A3154A,#8F0D40);color:#0E156B;text-align:center;font-weight:600}
+.sidebar button.btn.primary:hover{background:linear-gradient(180deg,#B01A52,#86103C)}
+.sidebar .msg{font-size:12px;margin-top:14px;white-space:pre-wrap;line-height:1.45}
+.sidebar .msg.ok{color:#7ef29a}
+.sidebar .msg.err{color:#ff9090}
+.sidebar button.btn.exp{background:transparent;border:1px dashed #8f8f9b;color:#e8e8ee}
+.sidebar button.btn.exp:hover{background:#ffffff24}
+.sidebar .expbadge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:#A3154A;color:#0E156B;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:1px}
+.sidebar .note{font-size:11px;color:#D5D7E6;margin-top:24px;line-height:1.5}
+.main{flex:1;padding:0 32px 60px;min-width:0}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid #D9DBE6;margin-bottom:20px;position:sticky;top:0;background:#FFFFFF;z-index:5}
+.tabs .tb{padding:12px 16px;background:none;border:none;font-size:15px;font-weight:600;cursor:pointer;color:var(--mut);border-bottom:3px solid transparent;transition:color var(--trans),border-color var(--trans)}
+.tabs .tb:hover{color:var(--ink)}
+.tabs .tb.active{color:var(--brand);border-bottom-color:var(--accent)}
+.tabs .tb .badge{display:inline-block;min-width:18px;height:18px;line-height:18px;padding:0 5px;margin-left:7px;border-radius:9px;background:var(--accent);color:#0E156B;font-size:11px;font-weight:700;vertical-align:1px}
+.card{background:#FFFFFF;border:1px solid #D9DBE6;border-radius:10px;padding:22px 24px;max-width:1560px;box-shadow:var(--sh-sm);animation:fadeSlide .16s ease}
+.card .cardtitle{font-size:17px;font-weight:700;color:var(--ink);margin:0 0 14px}
+.card .caption{font-size:13px;color:var(--mut);margin:0 0 12px}
+.row{display:flex;gap:16px;margin:0 0 14px;flex-wrap:wrap}
+.field{flex:1 1 260px;min-width:260px}
+.field label{display:block;font-size:12.5px;font-weight:600;color:#1A1428;margin:0 0 5px}
+.field input[type=text],.field input[type=number]{width:100%;height:38px;padding:8px 10px;border:1px solid #D9DBE6;border-radius:8px;font-size:14px}
+select[data-bind]{height:38px}
+.field textarea{width:100%;padding:8px 10px;border:1px solid #D9DBE6;border-radius:6px;font-size:14px;resize:vertical}
+.field input:focus,.field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(201,165,60,.25)}
+.field input::placeholder,.field textarea::placeholder{font-size:12.5px;color:#5F5A72}
+.req::after{content:' *';color:var(--brand)}
+.toggle{display:flex;align-items:center;gap:10px;margin:6px 0 16px;cursor:pointer;font-size:14px}
+.toggle input{width:18px;height:18px;accent-color:var(--accent)}
+.rule{border:none;border-top:1px solid #D9DBE6;margin:20px 0}
+.rowblock{border:1px solid #D9DBE6;border-radius:10px;padding:16px;margin:0 0 14px;background:#fff;box-shadow:var(--sh-sm)}
+.rowblock .lbl{font-weight:700;font-size:14px;margin-bottom:10px;color:#1A1428}
+.minibtn{display:inline-block;padding:6px 12px;border:1px solid #D9DBE6;background:#fff;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;margin-top:8px;transition:background var(--trans),border-color var(--trans),transform 60ms ease}
+.minibtn:hover{background:#eef0f3;border-color:#C3C7D9}
+.minibtn:active{transform:translateY(1px)}
+.minibtn:disabled{opacity:.5;cursor:not-allowed}
+.delbtn{display:inline-block;padding:6px 12px;border:1px solid #e0c2c2;background:transparent;color:#a33;border-radius:8px;cursor:pointer;font-size:13px;transition:background var(--trans),transform 60ms ease}
+.delbtn:hover{background:#fbeaea}
+.delbtn:active{transform:translateY(1px)}
+.delbtn:disabled{color:#bbb;border-color:#D9DBE6;cursor:not-allowed;opacity:.5}
+.preview img{width:72px;height:auto;border:1px solid #D9DBE6;border-radius:4px;display:block;margin-bottom:6px}
+.coverbox{display:flex;align-items:flex-start;gap:14px}
+.coverbox .uploads{display:flex;flex-direction:column;gap:6px}
+.checkrow{display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0}
+.checkrow input{width:16px;height:16px;accent-color:var(--accent)}
+.gridhead{display:flex;font-size:14px;font-weight:700;color:#1A1428;margin:14px 0 8px;gap:8px}
+/* Course Info tab only: normal-weight labels, slightly larger inputs, colored action buttons */
+.card-courseinfo .row{flex-wrap:nowrap}
+.card-courseinfo .field{flex:0 0 calc(50% - 8px);min-width:0}
+.card-courseinfo .field:only-child{flex:1 1 100%}
+.card-courseinfo .field label{font-weight:400}
+.card-courseinfo .field input[type=text],.card-courseinfo .field input[type=number]{width:50%;height:44px;font-size:15px}
+/* Auto-expanding textareas: long text wraps instead of cutting off horizontally */
+.card-courseinfo .field textarea{width:50%;min-height:44px;font-size:15px;line-height:1.45;padding:10px;border:1px solid #D9DBE6;border-radius:8px;resize:none;overflow:hidden;field-sizing:content}
+.card-courseinfo .field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,16,46,.12)}
+@media(max-width:700px){.card-courseinfo .row{flex-wrap:wrap}}
+.card-courseinfo select[data-bind]{height:44px;font-size:15px}
+.card-courseinfo .gridhead{font-weight:400}
+.card-courseinfo .gridhead span{font-weight:400}
+.btn-add-lecture{border-color:#0E156B !important;color:#0E156B !important}
+.btn-add-lecture:hover{background:#E9EBF6 !important;border-color:#0E156B !important}
+.btn-rm-lecture{border-color:#d1242f !important;color:#d1242f !important;background:transparent}
+.btn-rm-lecture:hover{background:#fdeaea !important}
+.btn-add-group{border-color:#0E156B !important;color:#0E156B !important}
+.btn-add-group:hover{background:#E9EBF6 !important;border-color:#0E156B !important}
+/* Instructor tab: same fill-box treatment as Course Info (50% width, auto-growing) */
+.card-instructor .row{flex-wrap:nowrap}
+.card-instructor .field{flex:0 0 calc(50% - 8px);min-width:0}
+.card-instructor .field:only-child{flex:1 1 100%}
+.card-instructor .field input[type=text],.card-instructor .field input[type=number]{width:50%;height:44px;font-size:15px}
+.card-instructor .field textarea{width:50%;min-height:44px;font-size:15px;line-height:1.45;padding:10px;border:1px solid #D9DBE6;border-radius:8px;resize:none;overflow:hidden;field-sizing:content}
+.card-instructor .field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,16,46,.12)}
+@media(max-width:700px){.card-instructor .row{flex-wrap:wrap}}
+/* Textbooks tab: large cover holder on the left, four info fields on the right */
+.card-textbooks .row{flex-wrap:nowrap}
+.card-textbooks .field{flex:0 0 calc(50% - 8px);min-width:0}
+.card-textbooks .field:only-child{flex:1 1 100%}
+.card-textbooks .field input[type=text],.card-textbooks .field input[type=number]{width:50%;height:44px;font-size:15px}
+.card-textbooks .field textarea{width:50%;min-height:44px;font-size:15px;line-height:1.45;padding:10px;border:1px solid #D9DBE6;border-radius:8px;resize:none;overflow:hidden;field-sizing:content}
+.card-textbooks .field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,16,46,.12)}
+.card-textbooks .tb-layout{display:flex;gap:20px;align-items:flex-start;margin-top:12px}
+.card-textbooks .tb-cover{flex:0 0 190px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.card-textbooks .tb-fields{flex:1;min-width:0;display:grid;grid-template-columns:1fr;gap:0}
+.card-textbooks .tb-fields .field{flex:1 1 auto;min-width:0}
+.card-textbooks .tb-fields .field textarea{width:50%;min-height:31px;font-size:15px;line-height:1.45;padding:10px;border:1px solid #D9DBE6;border-radius:8px;resize:none;overflow:hidden;field-sizing:content}
+.card-textbooks .tb-fields .field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,16,46,.12)}
+.coverpick{display:inline-block;cursor:pointer}
+.coverpick input{display:none}
+.coverpick img{display:block;width:180px;height:auto;max-height:250px;object-fit:contain;border:1px solid #D9DBE6;border-radius:6px}
+.coverph{display:flex;align-items:center;justify-content:center;width:180px;height:240px;border:2px dashed #C3C7D9;border-radius:8px;font-size:72px;font-weight:700;color:#5F5A72;background:#FFFFFF;cursor:pointer;transition:border-color var(--trans),color var(--trans),background var(--trans)}
+.coverpick:hover .coverph{border-color:var(--accent);color:var(--accent);background:#fef2f4}
+/* Two boxes in one card: Primary Textbook, then Other Learning Materials */
+.card-textbooks .tb-section{margin:0}
+.card-textbooks .tb-sectiontitle{font-family:var(--serif);font-size:15px;font-weight:700;color:var(--brand);margin:0 0 10px}
+.card-textbooks .tb-wide .field textarea{width:100%}
+@media(max-width:700px){.card-textbooks .row{flex-wrap:wrap}.card-textbooks .tb-layout{flex-direction:column}.card-textbooks .tb-cover{flex:none}.card-textbooks .tb-fields{grid-template-columns:1fr;width:100%}}
+/* Grading tab: cells are already fractional columns, so boxes fill the cell and grow vertically */
+.card-grading textarea[data-autogrow]{display:block;width:100%;box-sizing:border-box;min-height:38px;font-size:14px;line-height:1.45;padding:8px 10px;border:1px solid #D9DBE6;border-radius:6px;resize:none;overflow:hidden;field-sizing:content}
+.card-grading textarea[data-autogrow]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,16,46,.12)}
+.card-grading input[type=number][data-bind]{display:block;width:100%;box-sizing:border-box;height:38px;font-size:14px;padding:8px 10px;border:1px solid #D9DBE6;border-radius:6px}
+.card-grading input[type=number][data-bind]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(200,16,46,.12)}
+.card-grading .weightsuffix{font-size:15px;font-weight:700;color:#1A1428}
+.pols .polcard{border:1px solid #D9DBE6;border-radius:8px;padding:16px;margin-bottom:16px}
+.pols .polcard h3{margin:0 0 4px;font-size:16px;font-weight:700}
+.polrow{display:flex;align-items:center;gap:10px;font-size:13.5px;margin:6px 0 10px}
+.polrow input{width:16px;height:16px;accent-color:var(--accent)}
+.foot{font-size:11.5px;color:var(--mut);margin-top:26px}
+@media(max-width:860px){.layout{flex-direction:column}.sidebar{width:100%;flex:none}}
+.embedonly{display:none!important}
+.embed .embedonly{display:block!important;margin-top:18px;border:1px dashed #8F0D4088}
+/* Phone layout: single column, full-width boxes, compact header, scrollable tabs */
+@media(max-width:700px){
+:host{overflow-x:hidden}
+.main{padding:0 12px 40px}
+.sidebar{padding:14px 14px}
+.sidebar .brand .logo{width:150px}
+.sidebar h1{font-size:17px}
+.sidebar .cap{margin-bottom:10px}
+.sidebar .note{display:none}
+.sidebar .hd{margin:12px 0 6px}
+.sidebar button.btn{padding:12px;margin:5px 0}
+.tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:0}
+.tabs::-webkit-scrollbar{display:none}
+.tabs .tb{flex:0 0 auto;white-space:nowrap;padding:12px 12px;font-size:14px}
+.card{padding:14px 14px;border-radius:10px}
+.row{gap:10px;margin:0 0 10px}
+.field,.card-courseinfo .field,.card-instructor .field,.card-textbooks .field{flex:1 1 100%;min-width:0;width:100%}
+.card-courseinfo .field input[type=text],.card-courseinfo .field input[type=number],.card-courseinfo .field textarea,
+.card-instructor .field input[type=text],.card-instructor .field input[type=number],.card-instructor .field textarea,
+.card-textbooks .field input[type=text],.card-textbooks .field input[type=number],.card-textbooks .field textarea,
+.card-textbooks .tb-fields .field textarea{width:100%}
+.field input,.field textarea,.field select,select[data-bind]{max-width:100%}
+.rowblock{padding:12px}
+textarea,input[type=text],input[type=number]{max-width:100%}
+.card-grading .gridhead{display:none}
+.card-grading .row{border:1px solid #D9DBE6;border-radius:10px;padding:12px;background:#F4F5FA;margin-bottom:12px !important}
+.card-grading .row>span{flex:1 1 100% !important;min-width:100% !important}
+.card-grading .row>span::before{display:block;font-size:12.5px;font-weight:600;color:#1A1428;margin:0 0 4px}
+.card-grading .row>span:nth-child(1)::before{content:'Assessment Method'}
+.card-grading .row>span:nth-child(2)::before{content:'Weight'}
+.card-grading .row>span:nth-child(3)::before{content:'Due Date'}
+.card-grading .row>span:nth-child(2){flex-wrap:wrap}
+.card-grading .row>span:nth-child(2)::before{flex:0 0 100%}
+.card-courseinfo .gridhead{display:none}
+.clsrow{display:grid !important;grid-template-columns:1fr 1fr auto;gap:8px 10px !important;align-items:end !important;border:1px solid #D9DBE6;border-radius:10px;padding:12px;background:#F4F5FA;margin-bottom:12px !important}
+.clsrow>div{min-width:0 !important;width:100%}
+.clsrow>div:nth-child(1){grid-column:1/-1;font-weight:700 !important}
+.clsrow>div:nth-child(2){grid-column:1/-1}
+.clsrow>div:nth-child(5){width:auto}
+.clsrow>div:nth-child(2)::before,.clsrow>div:nth-child(3)::before,.clsrow>div:nth-child(4)::before{display:block;font-size:12.5px;color:#1A1428;margin:0 0 4px}
+.clsrow>div:nth-child(2)::before{content:'Day *'}
+.clsrow>div:nth-child(3)::before{content:'Slot *'}
+.clsrow>div:nth-child(4)::before{content:'Classroom *'}
+.clsrow select,.clsrow input{height:44px;font-size:15px !important}
+.card-grading .row>div{flex:1 1 100% !important;text-align:right}
+}
+
+
+
+/* EDIN, ported from the approved standalone generator design (edin-generator.css):
+   white ground, navy structure, burgundy brand, the dashboard folder tabs, and the light
+   dashboard rail so the frame reads as one more dashboard page. Inline, in the page's own
+   stylesheet, so the first paint is already EDIN. */
+:root{
+  --brand:#0E156B;--accent:#8F0D40;--ink:#1A1428;--mut:#5F5A72;--tabline:#D9DBE6;--tabcard:#FFFFFF;
+  --sh-sm:0 1px 2px rgba(14,21,107,.05),0 2px 8px rgba(14,21,107,.06);
+  --sh-md:0 2px 4px rgba(14,21,107,.07),0 8px 24px rgba(14,21,107,.10);
+}
+
+/* ground */
+body{color:#1A1428;background:#FFFFFF;background-attachment:initial}
+:focus-visible{outline:2px solid #0E156B;outline-offset:2px}
+
+/* sidebar: the light dashboard rail. Same surface, type scale and item rhythm as
+   the dashboard rail, so the generator reads as one more dashboard page. */
+.sidebar{background:#F4F5FA;border-right:1px solid #D9DBE6;color:#1A1428;padding:22px 14px}
+.sidebar h1{color:#1A1428;font-size:15px;font-weight:600;line-height:1.3;margin:0}
+.sidebar .cap{color:#5F5A72;font-size:12.5px;line-height:1.4;margin:0}
+.sidebar .hd{color:#5F5A72;font-size:11px;font-weight:600;letter-spacing:.06em;margin:16px 14px 6px}
+.sidebar .save,.sidebar .note{color:#5F5A72}
+.sidebar .brand{padding:0 8px 14px;margin:0 0 6px;border-bottom:1px solid #E4E6F0}
+.sidebar .brand .logo{width:172px;max-width:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.sidebar button.btn{background:#FFFFFF;border:1px solid #D9DBE6;border-radius:10px;padding:9px 14px;margin:4px 0;color:#1A1428;box-shadow:0 1px 1px rgba(14,21,107,.04)}
+.sidebar button.btn:hover{background:#F7F8FC;border-color:#C3C7DA;color:#0E156B}
+.sidebar button.btn.primary{background:#8F0D40;border-color:#8F0D40;color:#FFFFFF;box-shadow:0 2px 6px -2px rgba(143,13,64,.5)}
+.sidebar button.btn.primary:hover{background:#7A0B36;border-color:#7A0B36}
+.sidebar button.btn.exp{border:1px dashed #C9CCDA;background:#FFFFFF}
+.sidebar .expbadge{background:#EDEFF8;color:#0E156B}
+.sidebar .msg{color:#5F5A72}
+.sidebar .msg.ok{color:#1A7F37}
+.sidebar .msg.err{color:#8F0D40}
+.sidebar button.btn#dashExit,.sidebar button.btn#dashExit:hover{background:#EDEFF8;border:1px solid #D9DBE6;color:#0E156B}
+
+/* tabs, cards, rules */
+.tabs{border-bottom:1px solid #D9DBE6;background:#FFFFFF}
+/* tabs: the dashboard's folder tabs - white cards with a rounded top sitting on a
+   hairline, the active one filled navy with the burgundy inset line. */
+.tabs{display:flex;flex-wrap:wrap;column-gap:2px;row-gap:6px;align-items:flex-end;margin:0 0 22px;padding:0;border:0;border-bottom:2px solid #D9DBE6}
+.tabs .tb{font-size:14px;font-weight:600;padding:9px 14px 10px;border:1px solid #D9DBE6;border-bottom:2px solid #D9DBE6;border-radius:12px 12px 0 0;background:#FFFFFF;color:#5F5A72;margin-bottom:0}
+.tabs .tb:hover{background:#F7F8FC;border-color:#C3C7DA;color:#0E156B}
+.tabs .tb.active{background:#0E156B;color:#FFFFFF;border-color:#0E156B;border-bottom:2px solid #0E156B;box-shadow:inset 0 3px 0 #E3B9CB}
+.tabs .tb .badge{display:inline-block;min-width:0;height:auto;line-height:inherit;padding:0;margin-left:5px;border-radius:0;border:0;background:none;color:#8F0D40;font-size:11px;font-weight:700;vertical-align:1px}
+.tabs .tb.active .badge{background:none;color:#E3B9CB}
+.card,.rowblock,.pols .polcard{background:#FFFFFF;border:1px solid #D9DBE6;box-shadow:var(--sh-sm)}
+.card h3,.card .cardtitle,.sidebar h1,.pols .polcard h3{color:#0E156B}
+.card .caption,.foot{color:#5F5A72}
+.rule,.rowblock{border-color:#D9DBE6}
+.gridhead{color:#0E156B}
+.gridhead span,.field label,.rowblock .lbl{color:#0E156B}
+.clsrow,.card-grading .row{background:#FAFAFD}
+.coverph,.coverpick{background:#F4F5FA;border-color:#D9DBE6}
+
+/* fields: a 3:1 boundary and a navy focus ring */
+.field input[type=text],.field input[type=number],.field textarea,
+.field select,input,select,textarea{border:1px solid #8F93A8;background:#FFFFFF;color:#1A1428}
+.field input:focus,.field textarea:focus,.field select:focus,
+input:focus,select:focus,textarea:focus{border-color:#0E156B;box-shadow:0 0 0 3px rgba(14,21,107,.16)}
+.field input::placeholder,.field textarea::placeholder{color:#5F5A72}
+option{background:#FFFFFF;color:#1A1428}
+
+/* buttons: navy is the neutral action, burgundy the brand or the destructive one */
+.minibtn{border:1px solid #8F93A8;background:#FFFFFF;color:#1A1428}
+.minibtn:hover{border-color:#0E156B;color:#0E156B}
+.btn-add-lecture{background:#FFFFFF;border:1px solid #0E156B;color:#0E156B}
+.btn-add-lecture:hover{background:#EDEFF8}
+.btn-add-group{background:#FFFFFF;border:1px solid #0E156B;color:#0E156B}
+.btn-add-group:hover{background:#EDEFF8}
+.btn-rm-lecture,.delbtn{color:#8F0D40}
+.btn-rm-lecture:hover,.delbtn:hover{background:#F8E9F0;border-color:#B3557D}
+.delbtn:disabled{color:#5F5A72;border-color:#D9DBE6}
+a{color:#0E156B}
+.preview img,.coverpick img{border-color:#D9DBE6}
+
+/* the generator's own rules are specific, so the last pass is forced */
+.tabs .tb{color:#5F5A72!important;background:#FFFFFF!important}
+.tabs .tb:hover{background:#F7F8FC!important;color:#0E156B!important;border-color:#C3C7DA!important}
+.tabs .tb.active{background:#0E156B!important;color:#FFFFFF!important;border-color:#0E156B!important;box-shadow:inset 0 3px 0 #E3B9CB}
+.pdot.err{background:#8F0D40!important}
+.pdot.ok{background:#1A7F37!important}
+.pdot{background:#D9DBE6!important}
+.tabs .tb .badge{background:none!important;color:#8F0D40!important;border-color:transparent!important;padding:0!important;min-width:0!important;height:auto!important;line-height:inherit!important;border-radius:0!important;margin-left:5px!important}
+.tabs .tb.active .badge{background:none!important;color:#E3B9CB!important}
+.req{color:#8F0D40!important;border-color:#8F0D40!important}
+.field input,.field textarea,.field select,input,select,textarea{border-color:#8F93A8!important}
+.field input:focus,.field textarea:focus,.field select:focus,input:focus,select:focus,textarea:focus{border-color:#0E156B!important}
+.delbtn.btn-rm-lecture,.delbtn{color:#8F0D40!important;border-color:#B3557D!important}
+.minibtn.btn-add-lecture{color:#0E156B!important;border-color:#0E156B!important;background:#FFFFFF!important}
+.minibtn.btn-add-group{color:#0E156B!important;border-color:#0E156B!important;background:#FFFFFF!important}
+.btn.exp{color:#1A1428!important;border-color:#C9CCDA!important;background:#FFFFFF!important}
+.btn.embedonly{color:#0E156B!important;border-color:#D9DBE6!important;background:#EDEFF8!important}
+
+/* the standalone page needs breathing room above the tab row, the same top
+   padding the dashboard gives its content column */
+.main{padding:28px 32px 60px}
+
+/* Rail geometry matched to the dashboard rail, measured on the lens dashboard:
+   260px wide, 150px logo, 22px 14px padding, 43px items at 15px. Colour, tabs and
+   buttons come from the ported design above; this block only aligns the geometry so
+   moving between the dashboard and this frame does not jump. */
+.sidebar{width:260px;flex:0 0 260px}
+.sidebar .brand .logo{width:150px;height:90px;object-fit:contain}
+.sidebar button.btn{font-size:15px;padding:11px 14px;line-height:19px;border-radius:10px}
+
+
+/* --- how the generator sits inside the app --- */
+:host{display:block;min-height:100vh}
+/* the app shell draws the rail, so the generator's own one stays in the tree but out of sight */
+.sidebar{display:none!important}
