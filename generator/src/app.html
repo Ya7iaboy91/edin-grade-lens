@@ -1333,7 +1333,7 @@ const AUTOFILL_SAMPLE = {
       "title": "Introduction to Data Science: Essential Concepts",
       "author": "Peters Morgan",
       "publisher": "CreateSpace Independent Publishing Platform",
-      "isbn": "9781722799571"
+      "isbn": "https://libraryupei.ca/search-library-catalogue"
     }
   ],
   "materials": [
@@ -1343,7 +1343,7 @@ const AUTOFILL_SAMPLE = {
       "title": "An Introduction to Data Science",
       "author": "Jeffrey M. Stanton",
       "publisher": "Syracuse University Libraries",
-      "isbn": "9780615969241"
+      "isbn": "https://surface.syr.edu/istpub/165/"
     },
     {
       "id": "r1036",
@@ -1351,7 +1351,7 @@ const AUTOFILL_SAMPLE = {
       "title": "Student's Course Manual: Introduction to Data Science",
       "author": "Yahia Tohamy",
       "publisher": "Partially in (2025)",
-      "isbn": "None"
+      "isbn": "https://calendar.upei.ca/current/chapter/school-of-mathematical-computational-sciences/"
     }
   ],
   "weeks": [
@@ -2122,7 +2122,7 @@ function buildDoc(data) {
 }
 
 // ============================================================= generate / save / load
-function generate() {
+async function generate() {
   const warn = missingWarnText();
   if (warn) {
     setMsg(warn, 'err');
@@ -2131,12 +2131,31 @@ function generate() {
   const data = collect();
   const code = (data.course_code || 'draft').replace(/[/\\]/g, '-');
   const docDef = buildDoc(data);
+  // Build the file first and only then say it worked: the library rejects a document it
+  // cannot compile, and that has to reach the person instead of a cheerful message.
+  setMsg('Building the PDF...', '');
   try {
     if (window.COGAnalytics) COGAnalytics.track('generate_pdf');
-    pdfMake.createPdf(docDef).download(`Course Outline - ${code}.pdf`);
-    setMsg('Compiled successfully in your browser.', 'ok');
+    const printer = pdfMake.createPdf(docDef);
+    const buffer = await new Promise((resolve, reject) => {
+      try {
+        const pending = printer.getBuffer(resolve);
+        if (pending && typeof pending.then === 'function') pending.then(resolve, reject);
+      } catch (e) { reject(e); }
+    });
+    if (!buffer || !buffer.byteLength) throw new Error('the PDF came back empty');
+    const blob = new Blob([buffer], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Course Outline - ${code}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ } }, 10000);
+    setMsg('Compiled successfully in your browser. ' + Math.round(buffer.byteLength / 1024) + ' KB, saved to your downloads.', 'ok');
   } catch (e) {
-    setMsg('Error generating PDF: ' + e.message, 'err');
+    setMsg('The PDF could not be built: ' + ((e && e.message) ? e.message : String(e)), 'err');
   }
 }
 

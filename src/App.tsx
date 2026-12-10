@@ -21,7 +21,7 @@ let whoCache: 'instructor' | 'ta' | 'student' | null = 'instructor'
 let coursesCache: CourseRow[] | null = null
 const statsCache = new Map<number, any>(); const ptsCache = new Map<number, string>(); let overallCache: TeacherOverall | null = null
 const whoAmI = (): Promise<'instructor' | 'ta' | 'student' | null> => Promise.resolve('instructor')
-type Screen = { s: 'generator' } | { s: 'planner'; course?: number } | { s: 'load' } | { s: 'picker'; role: Role } | { s: 'course'; role: Role; id: number; viewAs?: TeacherRow; fromProfile?: string; tab?: number; fromTab?: 'perf' | 'all' | 'res' } | { s: 'overview'; id: number; tab?: 'perf' | 'all' | 'res' }
+type Screen = { s: 'generator' } | { s: 'appraisal' } | { s: 'planner'; course?: number } | { s: 'load' } | { s: 'picker'; role: Role } | { s: 'course'; role: Role; id: number; viewAs?: TeacherRow; fromProfile?: string; tab?: number; fromTab?: 'perf' | 'all' | 'res' } | { s: 'overview'; id: number; tab?: 'perf' | 'all' | 'res' }
 
 // A stable key per screen so the content transition can tell one route from the next.
 const routeKey = (sc: Screen) => {
@@ -42,6 +42,7 @@ const toHash = (s: Screen): string => {
     case 'generator': return '#/generator'
     case 'planner': return '#/planner' + (s.course ? '/' + s.course : '')
     case 'load': return '#/load'
+    case 'appraisal': return '#/appraisal'
     case 'overview': return '#/overview/' + s.id + (s.tab ? '/tab/' + s.tab : '')
     case 'course': {
       const t = s.tab ? '/tab/' + s.tab : ''
@@ -61,6 +62,7 @@ const parseHash = (h: string): Screen => {
   const tabOf = (a: string[]) => { const i = a.indexOf('tab'); return i >= 0 ? (num(a[i + 1]) ?? 0) : 0 }
   if (k === 'generator') return { s: 'generator' }
   if (k === 'load') return { s: 'load' }
+  if (k === 'appraisal') return { s: 'appraisal' }
   if (k === 'planner') return { s: 'planner', course: num(p[1]) ?? undefined }
   const vi = p.indexOf('view'); const ph = (sid: string): TeacherRow => ({ student_id: sid, name: '', email: '', group: null, points: 0, percent_so_far: null, rank: 0, bucket: 'no scores' })
   if (k === 'overview' && num(p[1]) && vi === 2 && p[3]) return { s: 'course', role: 'teacher', id: num(p[1])!, viewAs: ph(p[3]), tab: tabOf(p) || undefined }
@@ -145,6 +147,7 @@ function AppInner() {
   if (sc.s === 'generator') return <GeneratorScreen />
   if (sc.s === 'planner') return <PlannerScreen course={sc.course} onHome={home} />
   if (sc.s === 'load') return <Shell onHome={home} tool="load"><h2>Load Analysis</h2><section className="panel resempty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg><h3>Load Analysis</h3><p className="muted">Coming soon. This is where Load Analysis will live.</p></section></Shell>
+  if (sc.s === 'appraisal') return <Shell onHome={home} tool="appraisal"><h2>Appraisal Builder</h2><section className="panel resempty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg><h3>Appraisal Builder</h3><p>Your appraisal KPIs, built across the academic year.</p></section></Shell>
   if (sc.s === 'picker') return <Picker onHome={home} onPick={id => setSc({ s: 'overview', id })} />
   if (sc.s === 'overview') return <TeacherOverview id={sc.id} tab={sc.tab} onTab={t => setSc({ s: 'overview', id: sc.id, tab: t })} onHome={home} onBack={() => setSc({ s: 'picker', role: 'teacher' })} onView={st => setSc({ s: 'course', role: 'teacher', id: sc.id, viewAs: st, fromTab: sc.tab })} />
   return <CourseScreen sc={sc} onTab={i => setSc({ ...sc, tab: i })} onHome={home} onBack={() => setSc({ s: 'overview', id: sc.id, tab: sc.fromTab })} />
@@ -520,12 +523,12 @@ function GenRail() {
     <div className="genact"><button className="genprimary" onClick={() => hit('genBtn')}>Generate PDF</button>{s.pdf === 'loading' ? <div className="genmsg">Loading the PDF library...</div> : null}{s.msg ? <div className={'genmsg ' + s.msgKind}>{s.msg}</div> : null}</div>
     <div className="scourses stsec"><small>Progress</small><div className="gendots">{s.dots.map((d, i) => <i key={i} className={d} />)}</div><div className="gensave">{s.saved}</div></div>
     <div className="scourses stsec"><small>New form</small><button onClick={() => hit('resetBtn')}>Start Over</button></div>
-    <div className="scourses stsec"><small>Data</small><button onClick={() => hit('exportBtn')}>Export data (JSON)</button><button onClick={() => hit('importBtn')}>Import data (JSON)</button><button onClick={() => hit('autofillBtn')}>Auto-fill</button></div>
-    <div className="scourses stsec"><button onClick={() => { location.hash = '/courses' }}>Back to dashboard</button></div>
+    <div className="scourses stsec"><small>Data</small><button onClick={() => hit('exportBtn')}>Export data (JSON)</button><button onClick={() => hit('importBtn')}>Import data (JSON)</button><button className="genalt" title="Experimental: fills every tab with sample data (no PDF is made until you press Generate PDF)" onClick={() => hit('autofillBtn')}>Auto-fill <span className="expbadge">Experimental</span></button></div>
+    <div className="scourses stsec"><button className="genback" onClick={() => { location.hash = '/courses' }}>Back to dashboard</button></div>
   </>
 }
-function SideBrand() {
-  return <div className="sbrand slogo"><img className="fulllogo" src={edinLogo} alt="EDIN, Education and Innovation Campus" onError={e => { e.currentTarget.style.display = 'none' }} /><span className="sname">Teacher Dashboard</span></div>
+function SideBrand({ gen }: { gen?: boolean }) {
+  return <div className={'sbrand slogo' + (gen ? ' genbrand' : '')}><img className="fulllogo" src={edinLogo} alt="EDIN, Education and Innovation Campus" onError={e => { e.currentTarget.style.display = 'none' }} /><span className="sname">{gen ? 'Course Outline Generator' : 'Teacher Dashboard'}</span>{gen ? <span className="scap">Fill the tabs, then generate a PDF.</span> : null}</div>
 }
 // ---------- editing on screen: the local writer ----------
 // Everything here saves into the files in data/courses/ through the dev server. A built copy has
@@ -714,6 +717,7 @@ function frameCfg(sc: Screen): { theme: string; home?: boolean; current?: number
     case 'picker': return { theme: '6', home: true }
     case 'planner': return { theme: '6', home: true }
     case 'load': return { theme: '6', tool: 'load' }
+    case 'appraisal': return { theme: '6', tool: 'appraisal' }
     case 'generator': return { theme: '6', tool: 'generator' }
     case 'overview': return { theme: themeOf(sc.id), current: sc.id }
     default: return null
@@ -750,7 +754,7 @@ function Frame({ sc, onHome, routeKey, onSwipeBack, children }: { sc: Screen; on
   // The rail is drawn here, once, for every framed screen: the same aside element stays in
   // place when you move between the dashboard and the generator, and only what is inside it
   // changes. The logo never leaves the page, so there is nothing to flash.
-  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} /><aside className="siden"><SideBrand />{cfg.tool === 'generator' ? <GenRail /> : <>{!cfg.home && <HomeBtn onClick={onHome} />}<SideCourses current={cfg.current} /><SideTools active={cfg.tool} /></>}</aside>{children}</div>{edge}</FrameCtx.Provider>
+  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} /><aside className="siden"><SideBrand gen={cfg.tool === 'generator'} />{cfg.tool === 'generator' ? <GenRail /> : <>{!cfg.home && <HomeBtn onClick={onHome} />}<SideCourses current={cfg.current} /><SideTools active={cfg.tool} /></>}</aside>{children}</div>{edge}</FrameCtx.Provider>
 }
 
 function Shell({ onHome, onBack, narrow, home, tool, children }: { onHome: () => void; onBack?: () => void; narrow?: boolean; home?: boolean; tool?: string; children: React.ReactNode }) {
@@ -767,7 +771,7 @@ function SideTools({ active }: { active?: string }) {
   const [w, setW] = useState<string>(whoCache ?? '')
   useEffect(() => { whoAmI().then(r => setW(String(r))).catch(() => setW('')) }, [])
   if (w !== 'instructor' && w !== 'ta') return null
-  return <div className="scourses stsec"><small>Tools</small><button className={active === 'generator' ? 'on' : ''} onClick={() => { location.hash = '/generator' }}>Course Outline Generator</button><button className={active === 'load' ? 'on' : ''} onClick={() => { location.hash = '/load' }}>Load Analysis</button></div>
+  return <div className="scourses stsec"><small>Tools</small><button className={active === 'generator' ? 'on' : ''} onClick={() => { location.hash = '/generator' }}>Course Outline Generator</button><button className={active === 'load' ? 'on' : ''} onClick={() => { location.hash = '/load' }}>Load Analysis</button><button className={active === 'appraisal' ? 'on' : ''} onClick={() => { location.hash = '/appraisal' }}>Appraisal Builder</button></div>
 }
 function SideCourses({ current }: { current?: number }) {
   const [cs, setCs] = useState<CourseRow[]>(coursesCache ?? [])

@@ -58,9 +58,8 @@ let logic = fillImages(logicJs)
   .replace(/document\.addEventListener\(/g, 'ROOT.addEventListener(')
   .replace(/document\.querySelectorAll\(/g, 'ROOT.querySelectorAll(')
   .replace(/document\.querySelector\(/g, 'ROOT.querySelector(')
-  // the PDF library arrives on demand, so the page has to wait for it at that one point
-  .replace('function generate() {', 'async function generate() {')
-  .replace('pdfMake.createPdf(docDef).download(', '(await __lib()).createPdf(docDef).download(')
+  // the PDF library arrives on demand, so the page waits for it at the one place it needs it
+  .replace(/pdfMake\.createPdf\(/g, '(await __lib()).createPdf(')
   // its font table is set up at load; keep it here and hand it to the library when it arrives
   .replace('pdfMake.fonts = {', '__fonts = {')
   // draw the form as soon as the markup is in place, then again once the saved state is read:
@@ -68,7 +67,7 @@ let logic = fillImages(logicJs)
   .replace(/loadLS\(\)\.then\(\(\) => \{\s*const logo = (?:document|ROOT)\.getElementById\('sideLogo'\);\s*if \(logo\) logo\.src = '\/edin-logo\.svg';\s*render\(\);\s*\}\);/,
     'render();\nloadLS().then(() => { render(); });')
 
-for (const marker of ['async function generate()', '(await __lib()).createPdf', '__fonts = {', 'render();\nloadLS().then'])
+for (const marker of ['async function generate()', '(await __lib()).createPdf(', '__fonts = {', 'render();\nloadLS().then'])
   if (!logic.includes(marker)) throw new Error('the generator source changed shape: ' + marker)
 for (const leftover of ['__LOGO_B64__', '__COVER_B64__', '__PDFMAKE_JS__', '__VFS_JS__'])
   if (logic.includes(leftover)) throw new Error('a placeholder was left in the generator code: ' + leftover)
