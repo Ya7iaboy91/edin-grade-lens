@@ -362,6 +362,23 @@ const qpts = (b: string, o: { q1: number; median: number; q3: number }, gm: numb
 const order = ['above Q3', 'Q2 to Q3', 'Q1 to Q2', 'below Q1', 'no scores'] as const
 // Summary thresholds: pass = 60% or more of the graded work so far; "low" = under 25% of the graded work so far.
 const PASS_PCT = 50, LOW_PCT = 25
+const BellIcon = () => <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M12 2.75a5.25 5.25 0 0 0-5.25 5.25v3.3l-1.5 2.7a1 1 0 0 0 .87 1.5h11.76a1 1 0 0 0 .87-1.5l-1.5-2.7V8A5.25 5.25 0 0 0 12 2.75Zm0 18.5a2.75 2.75 0 0 0 2.63-1.95H9.37A2.75 2.75 0 0 0 12 21.25Z" fill="currentColor" /></svg>
+// The alert email: written, addressed and ready in the teacher's own mail app. Nothing is sent from the page.
+function lowGradeMailto(o: { email: string; name: string | null; percent: number; points: number; gradedMax: number; courseName: string; courseCode: string; term?: string; instructor?: string; threshold?: number }) {
+  const first = (o.name || '').trim().split(/\s+/)[0] || 'student'
+  const course = o.courseCode && o.courseName ? `${o.courseName} (${o.courseCode}${o.term ? ', ' + o.term : ''})` : o.courseName || o.courseCode
+  const pts = o.gradedMax > 0 ? ` (${Number(o.points.toFixed(2))} of ${Number(o.gradedMax.toFixed(2))} points graded so far)` : ''
+  const lines = [
+    `Dear ${first},`, '',
+    `I am writing about your standing in ${course}.`, '',
+    `Your grade so far is ${o.percent.toFixed(1)}%${pts}, which is ${o.threshold === 25 ? 'well below' : 'below'} the 50% pass line.`, '',
+    'There is still time to turn this around. Please come to my office hours or reply to this email this week so we can go through what is costing you marks and agree on a plan for the rest of the term.', '',
+    'Best regards,'
+  ]
+  if (o.instructor) lines.push(o.instructor)
+  const subject = `${o.courseCode ? o.courseCode + ': ' : ''}your current grade in ${o.courseName}`
+  return `mailto:${encodeURIComponent(o.email).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\r\n'))}`
+}
 // One row of tabs with a single indicator that slides between them instead of jumping.
 const COURSE_TABS = [[undefined, 'Overview'], ['perf', 'Analytics'], ['all', 'Grades'], ['res', 'Resources']] as const
 function SlideTabs({ tab, onTab }: { tab?: 'perf' | 'all' | 'res'; onTab: (t?: 'perf' | 'all' | 'res') => void }) {
@@ -395,8 +412,12 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
     }
   })
   const [o, setO] = useState<Overview | null>(null)
-  const [cname, setCname] = useState<string | undefined>()
-  useEffect(() => { api.teacherCourses().then(l => setCname(l.find(c => c.id === id)?.name)) }, [id])
+  const [course, setCourse] = useState<CourseRow | undefined>()
+  useEffect(() => { api.teacherCourses().then(l => setCourse(l.find(c => c.id === id))) }, [id])
+  // The Below 25% and Below 50% tiles open the same list at that line. Closed by default, and closed again
+  // when the teacher moves to another course, so the Overview looks the same as before until it is asked for.
+  const [lowTier, setLowTier] = useState<25 | 50 | null>(null)
+  useEffect(() => { setLowTier(null) }, [id])
   const [codes, setCodes] = useState<Record<string, string>>({}); const [items, setItems] = useState<Assessment[] | null>(null); const [views, setViews] = useState<Record<string, CourseView> | null>(null)
   useEffect(() => { setItems(null); setViews(null); api.teacherOverview(id).then(ov => { if (!ov.students[0]) { setItems([]); setViews({}); return }; return Promise.all(ov.students.map(x => api.teacherViewAs(id, x.student_id).then(v => [x.student_id, v] as const))).then(vs => { const m = Object.fromEntries(vs); setViews(m); setItems(m[ov.students[0].student_id].assessments) }) }).catch(() => { setItems([]); setViews({}) }) }, [id])
   const reload = () => { api.teacherOverview(id).then(setO) }
@@ -410,6 +431,20 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
   const gp = (pct: number | null) => pct === null || items === null || gm <= 0 ? '' : ptsOf(pct, gm)
   const sp = (x: TeacherRow) => x.percent_so_far === null ? '' : x.percent_so_far > 0 ? `${n2(x.points)} of ${n2(x.points * 100 / x.percent_so_far)} pts` : `0 of ${n2(gm)} pts`
   const lo = o.students.find(x => x.percent_so_far === mn); const hi = o.students.find(x => x.percent_so_far === mx)
+  // under the chosen line, lowest first, so the student in real danger is the first name he reads
+  const under = (t: number) => o.students.filter(x => x.percent_so_far !== null && x.percent_so_far < t).sort((a, b) => (a.percent_so_far as number) - (b.percent_so_far as number))
+  const lowRows = lowTier === null ? [] : under(lowTier)
+  const instr = (views && o.students[0] && views[o.students[0].student_id]?.course.instructor) || ''
+  // the list opens inside the tile grid, right under the tile that opened it
+  const lowPanel = lowTier === null ? null : <section className="panel lowlist" id="lowlist" aria-label={'Students below ' + lowTier + '%'}>
+    <div className="lowhead"><h3>Students below {lowTier}% <span className="lowcount">{lowRows.length}</span></h3><div className="lowtools"><span className="lowtier" role="group" aria-label="Threshold"><button className={lowTier === LOW_PCT ? 'on' : ''} aria-pressed={lowTier === LOW_PCT} onClick={() => setLowTier(LOW_PCT)}>Below {LOW_PCT}%</button><button className={lowTier === 50 ? 'on' : ''} aria-pressed={lowTier === 50} onClick={() => setLowTier(50)}>Below 50%</button></span><button className="small ghost" onClick={() => setLowTier(null)}>Close</button></div></div>
+    <p className="muted lownote">Lowest first. Send Alert opens the message in your own mail app, written and addressed, ready for you to send. Nothing is sent from here.</p>
+    {lowRows.length === 0 ? <p className="muted">No student in this course is below {lowTier}%.</p> : <ul className="lowrows">{lowRows.map(s => <li key={s.student_id} className="lowrow">
+      <div className="lowname"><b>{s.name || s.email}</b><small>{s.email}</small></div>
+      <span className="lowpct">{pct1(s.percent_so_far)}</span>
+      <a className="alertbtn" href={lowGradeMailto({ email: s.email, name: s.name, percent: s.percent_so_far as number, points: s.points, gradedMax: gm, courseName: course?.name ?? '', courseCode: course?.code ?? '', term: course?.term, instructor: instr, threshold: lowTier })} title={'Write the alert email to ' + (s.name || s.email)}><BellIcon />Send Alert</a>
+    </li>)}</ul>}
+  </section>
   return <main className="wide" ref={mainRef}><button className="link" onClick={onBack}>← Courses</button><div className="tabrow"><SlideTabs tab={tab} onTab={onTab} /><CourseOptions id={id} /></div>
     {tab === undefined ? <div className="ovgrid"><div className="ovmain">
     <section className="summary"><h2>Course Summary</h2>
@@ -418,8 +453,10 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
       <div className="kpi"><small>Lowest</small><b>{f1(mn)}</b><em>{lo && gm > 0 ? n2(lo.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
       <div className="kpi"><small>Highest</small><b>{f1(mx)}</b><em>{hi && gm > 0 ? n2(hi.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
       <div className="kpi"><small>Pass rate</small><b>{pcts.length ? pct1(100 * passN / pcts.length) : '-'}</b><em>{passN} of {pcts.length} at {PASS_PCT}% or more</em></div>
-      <div className="kpi warn"><small>Below {LOW_PCT}%</small><b>{lowN}</b><em>{pcts.length ? pct1(100 * lowN / pcts.length) : pct1(0)} of {pcts.length} students</em></div>
-      <div className="kpi warn"><small>Below 50%</small><b>{halfN}</b><em>{pcts.length ? pct1(100 * halfN / pcts.length) : pct1(0)} of {pcts.length} students</em></div>
+      <button type="button" className={'kpi warn kpibtn' + (lowTier === LOW_PCT ? ' on' : '')} aria-expanded={lowTier === LOW_PCT} aria-controls="lowlist" title={under(LOW_PCT).length ? 'Show the ' + under(LOW_PCT).length + ' student' + (under(LOW_PCT).length === 1 ? '' : 's') + ' below ' + LOW_PCT + '%' : 'No student is below ' + LOW_PCT + '%'} onClick={() => setLowTier(t => t === LOW_PCT ? null : LOW_PCT)}><span className="kpihead"><small>Below {LOW_PCT}%</small><i className="kpi-chev" aria-hidden="true">{lowTier === LOW_PCT ? '\u25B4' : '\u25BE'}</i></span><b>{lowN}</b><em>{pcts.length ? pct1(100 * lowN / pcts.length) : pct1(0)} of {pcts.length} students</em></button>
+      {lowTier === LOW_PCT && lowPanel}
+      <button type="button" className={'kpi warn kpibtn' + (lowTier === 50 ? ' on' : '')} aria-expanded={lowTier === 50} aria-controls="lowlist" title={under(50).length ? 'Show the ' + under(50).length + ' student' + (under(50).length === 1 ? '' : 's') + ' below 50%' : 'No student is below 50%'} onClick={() => setLowTier(t => t === 50 ? null : 50)}><span className="kpihead"><small>Below 50%</small><i className="kpi-chev" aria-hidden="true">{lowTier === 50 ? '\u25B4' : '\u25BE'}</i></span><b>{halfN}</b><em>{pcts.length ? pct1(100 * halfN / pcts.length) : pct1(0)} of {pcts.length} students</em></button>
+      {lowTier === 50 && lowPanel}
       <CreditCard id={id} />
     </div></section>
     <div className="sumcharts sumdonuts">{done !== null && <section className="panel progress pcompact"><h3>Course progress</h3><div className="ringrow"><SegRing pct={done} label={done + ' percent of the course is graded'} tip={gItems.length + ' of ' + (items ?? []).length + ' items graded so far'} /><ul className="dlegend"><li><span><b>{pct1(done)}</b> of the course is done</span></li><li><span><b>{gItems.length} of {(items ?? []).length}</b> items graded</span></li></ul></div></section>}

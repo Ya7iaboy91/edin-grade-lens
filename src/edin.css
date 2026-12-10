@@ -398,3 +398,14 @@ html[data-edin] .stats.fourcards .trendspark .sparkdot{fill:#8f0d40!important}
 html[data-edin]{--cv-4eb494:#0E156B;--cv-c54825:#8F0D40;--cv-e8c2b4:#C9CFE4;--cv-youstripe:#DCE0EE}
 html[data-edin] [data-theme] .siden .sbrand img,html[data-edin] [data-theme] .siden .sbrand.slogo img{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:6px!important}
 html[data-edin] header.top .brand img.bcrest{border-radius:0}
+/* Lens: the low-grade panel and its Send Alert button in EDIN colours. */
+html[data-edin] .lowcount{background:#f8e9f0;color:#8F0D40}
+html[data-edin] .lowpct{color:#8F0D40}
+html[data-edin] .lowname small{color:#5f5a72}
+html[data-edin] .lowrow{border-top-color:#D9DBE6}
+html[data-edin] .alertbtn{border-color:#8F0D40;color:#8F0D40}
+html[data-edin] .alertbtn:hover{background:#f8e9f0}
+html[data-edin] .lowtier{border-color:#D9DBE6}
+html[data-edin] .lowtier button.on{background:#8F0D40;color:#fff}
+html[data-edin] .kpi.kpibtn.on{box-shadow:inset 0 0 0 2px #8F0D40}
+html[data-edin] .kpi.kpibtn:focus-visible{outline:2px solid #0E156B;outline-offset:2px}
