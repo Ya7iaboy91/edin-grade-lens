@@ -808,7 +808,7 @@ function HeroCard({ v, mp }: { v: CourseView; mp: number | null }) {
       <div className="heronum"><b>{pct1(pct)}</b></div>
     </div>
     <div className="herobody">
-      <h4>{line}</h4>
+      <h4 className="heroline">{mp === null ? line : <>You're <b className="ranknum">{v.rank}<span className="affix">{ordn(v.rank).slice(String(v.rank).length)}</span></b> of {v.class_size} in this course.</>}</h4>
       <div className="hero3"><span><label><i className="d got" />Achieved</label><b>{n2(got)}</b></span><span><label><i className="d lost" />Lost</label><b>{n2(lost)}</b></span><span><label><i className="d rem" />Remaining</label><b>{n2(rem)}</b></span></div>
       {v.grade?.letter && <b className="heroletter">{v.grade.letter}</b>}
     </div>

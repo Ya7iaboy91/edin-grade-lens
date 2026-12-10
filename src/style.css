@@ -353,17 +353,19 @@ html[data-mode="dark"] .themepick>small{color:#9a9684}
 .hero2col .stat{display:flex;flex-direction:column;justify-content:center}
 .stats.fourcards{grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0 0}
 .hero2 .herobody{grid-column:2;grid-row:2;display:flex;flex-direction:column;justify-content:center;gap:14px;min-width:0}
-.hero2 .stats.heroonly .stat .heronum b{display:block;font-size:60px;line-height:1;font-weight:800;letter-spacing:-.025em}
-.hero2 .stat.hero h4{font-size:19px;line-height:1.25;margin:0;font-weight:800}
-.hero2 .stat.hero .hero3{margin:0;padding-top:14px;border-top:1px solid rgba(255,255,255,.30);grid-template-columns:1fr;gap:7px}
-.hero2 .stat.hero .hero3{justify-items:start}
-.hero2 .stat.hero .hero3 span{flex-direction:row;align-items:baseline;justify-content:space-between;text-align:left;min-width:0;gap:12px}
-.hero2 .stat.hero .hero3 b{text-align:left;font-size:19px!important}
-.hero2 .stat.hero .hero3 span{font-size:10px}
-.hero2 .stat.hero .hero3 label{display:flex;align-items:center;gap:6px;white-space:nowrap;line-height:1.2}
+.hero2 .stats.heroonly .stat .heronum b{display:block;font-size:56px;line-height:1;font-weight:800;letter-spacing:-.03em;color:var(--hero-ink,#FFFFFF)}
+.hero2 .stat.hero h4{font-size:24px;line-height:1.2;margin:0;font-weight:800;color:var(--hero-ink,#FFFFFF)}
+.hero2 .stat.hero .heroline{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hero2 .stat.hero .heroline .ranknum{font-size:1.5em;line-height:0;font-weight:800;letter-spacing:-.02em}
+.hero2 .stat.hero .heroline .ranknum .affix{font-size:.6em;font-weight:800;letter-spacing:0}
+.hero2 .stat.hero .hero3{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 22px;margin:0;padding-top:12px;border-top:1px solid var(--hero-rule,rgba(0,0,0,.12))}
+.hero2 .stat.hero .hero3 span{display:flex;flex-direction:row;align-items:baseline;gap:8px;font-size:11px;min-width:0;color:var(--hero-ink,var(--ink))}
+.hero2 .stat.hero .hero3 label{display:flex;align-items:center;gap:6px;white-space:nowrap;line-height:1.2;color:var(--hero-label,var(--mute));font-weight:600}
 .hero2 .stat.hero .hero3 label .d{margin:0}
-.hero2 .heroring-wrap{grid-column:1;grid-row:2;position:relative;width:220px;height:220px;display:grid;place-items:center}
-.hero2 .heroring circle{stroke-width:8}
+.hero2 .stat.hero .hero3 b{text-align:left;font-size:18px!important;font-weight:800;color:var(--hero-ink,var(--ink))!important}
+.hero2 .stat.hero .hr-track{stroke:rgba(255,255,255,.3)}
+.hero2 .heroring-wrap{grid-column:1;grid-row:2;position:relative;width:176px;height:176px;display:grid;place-items:center}
+.hero2 .heroring circle{stroke-width:9;fill:none}
 .hero2 .heroring{position:absolute;inset:0;width:100%;height:100%}
 .hero2 .heronum{position:relative;text-align:center;line-height:1}
 @media (max-width:700px){
@@ -378,7 +380,8 @@ html[data-mode="dark"] .themepick>small{color:#9a9684}
 .hero2 .stat.hero .hero3 label .d{margin:0}
 }
 
-.hero2 .stat.hero .heroletter{font-size:var(--letter-size,56px);font-weight:800;line-height:.95;color:#FFFFFF;text-align:right;letter-spacing:-.02em;margin:2px 0 0}
+.hero2 .stat.hero .herobody{align-self:stretch}
+.hero2 .stat.hero .heroletter{justify-self:end;align-self:end;font-size:42px;line-height:1;font-weight:800;letter-spacing:0;text-align:center;padding:6px 16px;border-radius:10px;background:var(--hero-badge-bg,var(--or));color:var(--hero-badge-ink,#FFFFFF);margin:0;margin-top:auto}
 
 /* ---- editing on screen: credit hours, course options, roster, course files ---- */
 .tabrow{display:flex;align-items:center;gap:12px}
