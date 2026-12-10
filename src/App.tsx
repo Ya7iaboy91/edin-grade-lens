@@ -13,7 +13,7 @@ import { Donut, SegRing, SegQuart, ClassTrend, DistChart, Bar, ItemPolygon, Item
 import type { Assessment, CourseScores, ItemBins, ItemRank, CourseRow, CourseView, Overview, Role, TeacherRow } from './types'
 // The crest is imported so the build can inline it: the single-file copy then shows it with no file
 // next to it, and the dev server still serves it the same way.
-import crestUrl from './assets/crest_cairo.jpg'
+import edinLogo from './assets/edin-logo.svg'
 // One person uses this build: the teacher who owns the courses in data/courses/.
 // There is no sign-in, so the role is always the teacher's.
 let whoCache: 'instructor' | 'ta' | 'student' | null = 'instructor'
@@ -92,76 +92,12 @@ const HomeBtn = (_p: { onClick?: () => void }) => <button className="homebtn" on
 const ResourcesEmpty = () => <section className="panel resempty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" /><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" /></svg><h3>Resources</h3><p className="muted">Nothing here yet. Course resources will appear here soon.</p></section>
 const PersonIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 20c1.6-3.2 4.6-5 8-5s6.4 1.8 8 5" /></svg>
 const SearchIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="16.5" y1="16.5" x2="21" y2="21" /></svg>
-// Theme choices: the live default, ivory, dark mode, glass, and the coral palette
-// from the reel. The choice is stored in the same localStorage key the old
-// dark-mode switch used, and each theme is one html attribute: data-mode="dark",
-// data-ivory, data-glass, data-reel. Glass is Coral plus the glass layer, so
-// that choice sets both data-reel and data-glass; see
-// themesFor() and canUse(), which are the only places that decide that.
-type ThemeChoice = 'default' | 'ivory' | 'dark' | 'glass' | 'reel'
-type Who = 'instructor' | 'ta' | 'student' | null
-type ThemeMeta = { key: ThemeChoice; label: string; note: string; sw: string[] }
-const THEMES: ThemeMeta[] = [
-  { key: 'default', label: 'Default', note: 'Gold on cream', sw: ['#faf6f0', '#fffdf9', '#c9a53c'] },
-  { key: 'ivory', label: 'Ivory', note: 'Warm ivory, olive type', sw: ['#F2EDE3', '#E9E2D5', '#4E5A2A'] },
-  { key: 'dark', label: 'Dark Mode', note: 'Black with gold', sw: ['#08080A', '#161618', '#E6B93C'] },
-  { key: 'glass', label: 'Glass', note: 'Coral with frosted cards over a picture', sw: ['#F0E4D8', '#FFFFFF', '#C54825'] },
-  { key: 'reel', label: 'Coral', note: 'Coral on cream, from the reel', sw: ['#FDFDF9', '#FFFFFF', '#C54825'] },
-]
-// Every theme is available to every role now.
-const themesFor = () => THEMES
-// Coral is the default theme. A stored choice wins: 'ivory', 'dark' (and the old
-// 'dark-b'), 'glass', 'reel', and 'default' for the old gold theme once someone
-// picks it from the picker. No value at all, the old 'light' value, or anything
-// unrecognised falls back to Coral.
-function currentTheme(): ThemeChoice {
-  try {
-    const m = localStorage.getItem('dmode')
-    if (m === 'dark' || m === 'dark-b') return 'dark'
-    if (m === 'ivory') return 'ivory'
-    if (m === 'glass') return 'glass'
-    if (m === 'default') return 'default'
-    if (m === 'reel') return 'reel'
-  } catch { /* ignore */ }
-  return 'reel'
-}
-function applyTheme(t: ThemeChoice) {
-  const d = document.documentElement.dataset
-  delete d.mode; delete d.dk; delete d.ivory; delete d.glass; delete d.reel
-  if (t === 'dark') d.mode = 'dark'
-  if (t === 'ivory') d.ivory = '1'
-  if (t === 'glass') { d.reel = '1'; d.glass = '1' }
-  if (t === 'reel') d.reel = '1'
-  try { localStorage.setItem('dmode', t) } catch { /* ignore */ }
-}
-// The picker: one entry in the menu, this dialog on tap. It is a native <dialog>
-// so it opens in the top layer - no ancestor transform or blur can trap it - while
-// still inheriting the active theme's tokens from the page.
-function ThemePicker({ theme, onPick, onClose }: { theme: ThemeChoice; onPick: (t: ThemeChoice) => void; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement | null>(null)
-  useEffect(() => { const d = ref.current; if (!d) return; if (!d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '') } }, [])
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose])
-  return <dialog ref={ref} className="tpdialog" aria-label="Theme" onCancel={e => { e.preventDefault(); onClose() }} onClick={e => { if (e.target === ref.current) onClose() }}>
-    <div className="tpick">
-      <div className="tphead"><b>Theme</b><button className="tpx" aria-label="Close" onClick={onClose}>×</button></div>
-      <div className="tpgrid">{themesFor().map(t => <button key={t.key} className={'tpcard' + (theme === t.key ? ' on' : '')} aria-pressed={theme === t.key} onClick={() => onPick(t.key)}>
-        <span className="tpsw" aria-hidden="true">{t.sw.map((c, i) => <i key={i} style={{ background: c }} />)}</span>
-        <span className="tplab"><b>{t.label}</b><small>{t.note}</small></span>
-        <i className="tptick" aria-hidden="true">{theme === t.key ? '✓' : ''}</i>
-      </button>)}</div>
-    </div>
-  </dialog>
-}
 function Top({ onHome, extra }: { onHome: () => void; extra?: React.ReactNode }) {
   const [menu, setMenu] = useState(false)
-  const [theme, setTheme] = useState<ThemeChoice>(currentTheme())
-  const [picker, setPicker] = useState(false)
-  const pickTheme = (t: ThemeChoice) => { setTheme(t); applyTheme(t); setPicker(false); setMenu(false) }
   useClose(menu, () => setMenu(false), '.gearwrap')
-  return <header className="top"><button className="brand" onClick={onHome}><img className="bcrest" src={crestUrl} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons"><button className="coursefiles-btn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = '/survey' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
+  return <header className="top"><button className="brand" onClick={onHome}><img className="bcrest" src={edinLogo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons"><button className="coursefiles-btn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = '/survey' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
     <button role="menuitem" onClick={() => { setMenu(false); location.hash = '/planner' }}>GPA Planner</button>
-    <button role="menuitem" onClick={e => { e.stopPropagation(); setMenu(false); setPicker(true) }}>Change theme</button>
-    </div>}{picker && <ThemePicker theme={theme} onPick={pickTheme} onClose={() => setPicker(false)} />}</span></span></header>
+    </div>}</span></span></header>
 }
 
 function AppInner() {
@@ -243,7 +179,7 @@ function CourseUpload() {
       onDragOver={e => { e.preventDefault(); setOver(true) }}
       onDragLeave={() => setOver(false)}
       onDrop={e => { e.preventDefault(); setOver(false); void take(e.dataTransfer.files) }}
-      style={{ border: '2px dashed ' + (over ? 'var(--acc,#c9a227)' : 'rgba(120,110,80,.45)'), borderRadius: 14, padding: '26px 18px', textAlign: 'center', cursor: 'pointer', background: over ? 'rgba(201,162,39,.10)' : 'transparent' }}>
+      style={{ border: '2px dashed ' + (over ? 'var(--acc,#8F0D40)' : '#D9DBE6'), borderRadius: 14, padding: '26px 18px', textAlign: 'center', cursor: 'pointer', background: over ? 'rgba(143,13,64,.06)' : 'transparent' }}>
       <b>{busy ? 'Reading the files...' : 'Drop CSV files here, or click to choose'}</b>
       <div className="muted" style={{ marginTop: 6, fontSize: 12 }}>A Brightspace export, or a plain sheet with the student in the first column</div>
     </div>
@@ -510,7 +446,7 @@ function GeneratorScreen() {
   return <div className="genfull"><iframe className="genframe" src="/generator/?embed=1" title="Course Outline Generator" /></div>
 }
 function SideBrand() {
-  return <div className="sbrand slogo"><img className="fulllogo" src={crestUrl} alt="University of Prince Edward Island, Cairo Campus" onError={e => { e.currentTarget.style.display = 'none' }} /><span className="sname">Teacher Dashboard</span></div>
+  return <div className="sbrand slogo"><img className="fulllogo" src={edinLogo} alt="EDIN, Education and Innovation Campus" onError={e => { e.currentTarget.style.display = 'none' }} /><span className="sname">Teacher Dashboard</span></div>
 }
 // ---------- editing on screen: the local writer ----------
 // Everything here saves into the files in data/courses/ through the dev server. A built copy has

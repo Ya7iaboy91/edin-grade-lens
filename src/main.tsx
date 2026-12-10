@@ -4,20 +4,11 @@ import './fonts.css'
 import './style.css'
 import './motion.css'
 import './themes.css'
-import './dark.css'
-import './ivory.css'
-import './reel.css'
-import './picker.css'
-import './glassy.css'
+import './edin.css'
 import { initMotion } from './motion'
 initMotion()
-// theme choice: 'light' (default, the live look), 'ivory', or 'dark' ('dark-b' kept for old sessions)
-try {
-  const m = localStorage.getItem('dmode')
-  if (m === 'dark' || m === 'dark-b') { document.documentElement.dataset.mode = 'dark'; if (m === 'dark-b') document.documentElement.dataset.dk = 'b' }
-  else if (m === 'ivory') document.documentElement.dataset.ivory = '1'
-  else if (m === 'glass') { document.documentElement.dataset.reel = '1'; document.documentElement.dataset.glass = '1' }
-  else if (m === 'default') { /* the old gold theme, kept as an explicit choice */ }
-  else document.documentElement.dataset.reel = '1'
-} catch { /* ignore */ }
+// One theme only: EDIN. The old per-session theme switch (light/ivory/dark/glass/reel)
+// and its stored 'dmode' key are gone; a stale key is ignored and cleared.
+try { localStorage.removeItem('dmode') } catch { /* ignore */ }
+document.documentElement.dataset.edin = '1'
 createRoot(document.getElementById('root')!).render(<App />)

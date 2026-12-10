@@ -401,9 +401,9 @@ html[data-mode="dark"] .themepick>small{color:#9a9684}
 .rosteradd label{display:block;font-size:12px;font-weight:700;color:var(--mute)}
 .rosteradd input{display:block;margin-top:4px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px;background:var(--card);color:var(--ink);min-width:150px}
 .cfwrap{position:relative;display:inline-flex}
-.coursefiles-btn{height:36px;padding:0 12px;border:1px solid #075846;border-radius:10px;background:linear-gradient(180deg,#11806a,#075846);color:#fff;font:700 13px system-ui,-apple-system,Segoe UI,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px #0758462b}
-.coursefiles-btn:hover{filter:brightness(1.06)}
-.coursefiles-btn:active{filter:brightness(.96)}
+.coursefiles-btn{height:36px;padding:0 12px;border:1px solid #8F0D40;border-radius:10px;background:#8F0D40;color:#fff;font:700 13px system-ui,-apple-system,Segoe UI,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px #8f0d402e}
+.coursefiles-btn:hover{background:#7A0B37;filter:none}
+.coursefiles-btn:active{background:#6B0A30;filter:none}
 .cfpop{position:absolute;right:0;top:calc(100% + 10px);z-index:60;width:330px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.18);text-align:left;display:flex;flex-direction:column;gap:10px}
 .cfrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
 .cfrow b{min-width:64px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
