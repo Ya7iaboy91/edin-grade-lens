@@ -310,14 +310,45 @@ export function ClassTrend({ items }: { items: Assessment[] }) {
   const g = items.filter(a => a.graded_count > 0 && a.class_average_points !== null && a.max_points > 0)
   if (g.length === 0) return <p className="muted">No graded items yet.</p>
   const k = g.length, W = 400, L = 40, R = 18, T = 46, rot = k > 4, B = rot ? 92 : 56, H = 212 + (rot ? 30 : 0), pw = W - L - R, ph = H - T - B
-  const x = (i: number) => k === 1 ? L + pw / 2 : L + 20 + i * (pw - 40) / (k - 1), y = (p: number) => T + ph - Math.min(100, Math.max(0, p)) / 100 * ph
+  const HEAD = 28, FOOT = 10   // headroom so a value label always has room above its point
+  const x = (i: number) => k === 1 ? L + pw / 2 : L + 20 + i * (pw - 40) / (k - 1)
+  const y = (p: number) => T + HEAD + (ph - HEAD - FOOT) * (1 - Math.min(100, Math.max(0, p)) / 100)
   const v = g.map(a => (a.class_average_points as number) / a.max_points * 100)
+  // Place every value label clear of the line, the markers and the other labels:
+  // above the point first, then higher, then below, then beside it. Drop it if nothing fits.
+  type Rect = { x: number; y: number; w: number; h: number }
+  const hit = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  const grow = (r: Rect, d: number): Rect => ({ x: r.x - d, y: r.y - d, w: r.w + d * 2, h: r.h + d * 2 })
+  const segHit = (x1: number, y1: number, x2: number, y2: number, r: Rect) => {
+    for (let s = 0; s <= 24; s++) { const px = x1 + (x2 - x1) * s / 24, py = y1 + (y2 - y1) * s / 24; if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) return true }
+    return false
+  }
+  const marks: Rect[] = v.map((p, i) => ({ x: x(i) - 7, y: y(p) - 7, w: 14, h: 14 }))
+  const placed: Rect[] = []
+  const labels: { i: number; cx: number; cy: number }[] = []
+  v.forEach((p, i) => {
+    const w = tw(pct1(p)) * 1.08 + 8, cx = x(i), cy = y(p), side = w / 2 + 10
+    const cands: [number, number][] = [[0, -11], [0, -27], [0, 23], [0, 39], [-side, 4], [side, 4], [-side, -6], [side, -6]]
+    const lo = L - 6, hi = W - R + 6 - w
+    if (hi < lo) return
+    for (const [dx, dy] of cands) {
+      if (cy + dy - 11 < T - 6 || cy + dy + 2 > T + ph + 2) continue
+      const rx = Math.min(Math.max(cx + dx - w / 2, lo), hi)   // keep the label inside the plot, even at the edges
+      const r: Rect = { x: rx, y: cy + dy - 11, w, h: 13 }
+      if (placed.some(q => hit(r, q)) || marks.some(q => hit(r, q))) continue
+      let onLine = false
+      for (let j = 0; j < k - 1; j++) if (segHit(x(j), y(v[j]), x(j + 1), y(v[j + 1]), grow(r, 2))) { onLine = true; break }
+      if (onLine) continue
+      placed.push(r); labels.push({ i, cx: rx + w / 2, cy: cy + dy }); break
+    }
+  })
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Class average on each graded assessment">
       {[0, 25, 50, 75, 100].map(t => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--cv-e4d9b4)" /><text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize={12} fill="var(--cv-6b6240)">{t}</text></g>)}
       <text x={4} y={T - 32} fontSize={12} fontWeight={700} fill="var(--cv-4b5a22)">Class average (%)</text>
       <polyline points={v.map((p, i) => `${x(i)},${y(p)}`).join(' ')} fill="none" stroke="var(--cv-4b5a22)" strokeWidth={3} />
-      {v.map((p, i) => <g key={i}><circle cx={x(i)} cy={y(p)} r={5} fill="var(--cv-8b1e3f)" /><text x={x(i)} y={y(p) - 10} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-8b1e3f)" stroke="var(--cv-fffdf5)" strokeWidth={3} paintOrder="stroke">{pct1(p)}</text></g>)}
+      {v.map((p, i) => <circle key={i} cx={x(i)} cy={y(p)} r={5} fill="var(--cv-8b1e3f)" />)}
+      {labels.map(l => <text key={l.i} x={l.cx} y={l.cy} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-8b1e3f)" stroke="var(--cv-fffdf5)" strokeWidth={3} paintOrder="stroke">{pct1(v[l.i])}</text>)}
       {g.map((a, i) => <text key={a.id} x={x(i)} y={T + ph + 16} fontSize={12} fill="var(--cv-4b4630)" textAnchor={rot ? 'end' : 'middle'} transform={rot ? `rotate(-35 ${x(i)} ${T + ph + 16})` : undefined}>{a.name}</text>)}
     </svg>
   )
