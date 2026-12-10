@@ -216,11 +216,6 @@ button.primary{background:linear-gradient(180deg,#6f8a35,#4b6425);color:#fff}
 /* Header icons row: search, notifications, account chip, settings */
 .topicons{display:flex;align-items:center;gap:2px;margin-left:auto;width:max-content}
 .searchwrap,.uchipwrap,.topicons .gearwrap{flex:0 0 auto}
-.topadmin{display:flex;align-items:center;flex:0 0 auto}
-.cabtn{background:#098E70;border:1px solid #098E70;color:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;line-height:1.2}
-.cabtn:hover{background:#087A60;border-color:#087A60}
-.cabtn .ca-short{display:none}
-@media (max-width:760px){.cabtn{padding:6px 9px;font-size:12.5px}.cabtn .ca-full{display:none}.cabtn .ca-short{display:inline}}
 .topicons .gearwrap{margin-left:0}
 .searchwrap,.uchipwrap{position:relative;display:flex}
 .hicon{background:none;border:0;border-radius:10px;width:44px;height:44px;font-size:24px;line-height:1;cursor:pointer;color:var(--ink)}
@@ -309,7 +304,7 @@ html[data-mode="dark"] .themepick{border-top-color:rgba(230,185,60,.38)}
 html[data-mode="dark"] .themepick>small{color:#9a9684}
 
 /* chart and inline colours, as tokens, so a theme can retint them */
-:root{--cv-1f6f78:#1f6f78;--cv-1f7a3a:#1f7a3a;--cv-232463:#232463;--cv-2b2118:#2b2118;--cv-2b2f12:#2b2f12;--cv-33400f:#33400f;--cv-3f7d8c:#3f7d8c;--cv-4b4630:#4b4630;--cv-4b5a1f:#4b5a1f;--cv-4b5a22:#4b5a22;--cv-4d6a1f:#4d6a1f;--cv-5f7e2a:#5f7e2a;--cv-6b6240:#6b6240;--cv-6b6a44:#6b6a44;--cv-6b6b6b:#6b6b6b;--cv-6c8c35:#6c8c35;--cv-6e1530:#6e1530;--cv-6f6a50:#6f6a50;--cv-7d9a3a:#7d9a3a;--cv-8a6a10:#8a6a10;--cv-8a7a68:#8a7a68;--cv-8a8a8a:#8a8a8a;--cv-8b1e3f:#8b1e3f;--cv-9fbb6a:#9fbb6a;--cv-a02a12:#a02a12;--cv-a3b94c:#a3b94c;--cv-a8345a:#a8345a;--cv-b08d2a:#b08d2a;--cv-b4691f:#b4691f;--cv-b84a3a:#b84a3a;--cv-b9ad9c:#b9ad9c;--cv-c47410:#c47410;--cv-c9602f:#c9602f;--cv-cbc450:#cbc450;--cv-cdbf8a:#cdbf8a;--cv-cfc2b1:#cfc2b1;--cv-d3cba8:#d3cba8;--cv-d6401f:#d6401f;--cv-d9803a:#d9803a;--cv-d9cbb7:#d9cbb7;--cv-e0642b:#e0642b;--cv-e0bd55:#e0bd55;--cv-e39a52:#e39a52;--cv-e4d9b4:#e4d9b4;--cv-e6b93c:#e6b93c;--cv-e6d9c8:#e6d9c8;--cv-e6dfc4:#e6dfc4;--cv-e8a94a:#e8a94a;--cv-e8d48a:#e8d48a;--cv-e9e0b8:#e9e0b8;--cv-eadfce:#eadfce;--cv-efe6d8:#efe6d8;--cv-f08a52:#f08a52;--cv-f0e6d8:#f0e6d8;--cv-f39a1e:#f39a1e;--cv-fff:#fff;--cv-fffdf5:#fffdf5;--cv-fffdf9:#fffdf9;}
+:root{--cv-1f6f78:#1f6f78;--cv-1f7a3a:#1f7a3a;--cv-232463:#232463;--cv-2b2118:#2b2118;--cv-2b2f12:#2b2f12;--cv-33400f:#33400f;--cv-3f7d8c:#3f7d8c;--cv-4b4630:#4b4630;--cv-4b5a1f:#4b5a1f;--cv-4b5a22:#4b5a22;--cv-4d6a1f:#4d6a1f;--cv-5f7e2a:#5f7e2a;--cv-6b6240:#6b6240;--cv-6b6a44:#6b6a44;--cv-6b6b6b:#6b6b6b;--cv-6c8c35:#6c8c35;--cv-6e1530:#6e1530;--cv-6f6a50:#6f6a50;--cv-7d9a3a:#7d9a3a;--cv-8a6a10:#8a6a10;--cv-8a7a68:#8a7a68;--cv-8a8a8a:#8a8a8a;--cv-8b1e3f:#8b1e3f;--cv-curve:#8b1e3f;--cv-9fbb6a:#9fbb6a;--cv-a02a12:#a02a12;--cv-a3b94c:#a3b94c;--cv-a8345a:#a8345a;--cv-b08d2a:#b08d2a;--cv-b4691f:#b4691f;--cv-b84a3a:#b84a3a;--cv-b9ad9c:#b9ad9c;--cv-c47410:#c47410;--cv-c9602f:#c9602f;--cv-cbc450:#cbc450;--cv-cdbf8a:#cdbf8a;--cv-cfc2b1:#cfc2b1;--cv-d3cba8:#d3cba8;--cv-d6401f:#d6401f;--cv-d9803a:#d9803a;--cv-d9cbb7:#d9cbb7;--cv-e0642b:#e0642b;--cv-e0bd55:#e0bd55;--cv-e39a52:#e39a52;--cv-e4d9b4:#e4d9b4;--cv-e6b93c:#e6b93c;--cv-e6d9c8:#e6d9c8;--cv-e6dfc4:#e6dfc4;--cv-e8a94a:#e8a94a;--cv-e8d48a:#e8d48a;--cv-e9e0b8:#e9e0b8;--cv-eadfce:#eadfce;--cv-efe6d8:#efe6d8;--cv-f08a52:#f08a52;--cv-f0e6d8:#f0e6d8;--cv-f39a1e:#f39a1e;--cv-fff:#fff;--cv-fffdf5:#fffdf5;--cv-fffdf9:#fffdf9;}
 /* ring and donut segment ramps: letters (rg1-13, best to worst) and quartiles (rq1-8, outer/inner per slice) */
 :root{--rg1:#4d6a1f;--rg2:#5f7e2a;--rg3:#7d9a3a;--rg4:#a3b94c;--rg5:#cbc450;--rg6:#e0bd55;--rg7:#e8a94a;--rg8:#e39a52;--rg9:#d9803a;--rg10:#c9602f;--rg11:#b84a3a;--rg12:#a8345a;--rg13:#6e1530;--rq1:#7d9a3a;--rq2:#4d6a1f;--rq3:#e0bd55;--rq4:#b08d2a;--rq5:#e39a52;--rq6:#b4691f;--rq7:#a8345a;--rq8:#6e1530;}
 :root{--sr1:#d6401f;--sr2:#a02a12;--sr3:#f39a1e;--sr4:#c47410;--sr5:#9fbb6a;--sr6:#6c8c35}
@@ -385,7 +380,7 @@ html[data-mode="dark"] .themepick>small{color:#9a9684}
 
 .hero2 .stat.hero .heroletter{font-size:var(--letter-size,56px);font-weight:800;line-height:.95;color:#FFFFFF;text-align:right;letter-spacing:-.02em;margin:2px 0 0}
 
-/* Course options button and popover */
+/* ---- editing on screen: credit hours, course options, roster, course files ---- */
 .tabrow{display:flex;align-items:center;gap:12px}
 .tabrow .ovtabs{flex:0 1 auto;min-width:0}
 .coptwrap{position:relative;margin-left:auto;flex:0 0 auto}
@@ -397,58 +392,25 @@ html[data-mode="dark"] .themepick>small{color:#9a9684}
 .coptf{display:block;font-size:12px;font-weight:700;color:var(--mute);margin:8px 0 0}
 .coptf input{display:block;width:100%;margin-top:4px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px;background:var(--card);color:var(--ink)}
 .coptrow{display:flex;gap:8px;margin-top:8px}
+.rosterbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+/* The roster row keeps its buttons on one line; the add panel and the delete question wrap under it. */
+.allst .mailbar{flex-wrap:wrap}
+.allst .mailbar .rosteradd,.allst .mailbar .delask{flex:1 1 100%;width:100%;margin:0}
+.allst .mailbar .rosteradd{margin-top:2px}
+.rosteradd{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.rosteradd label{display:block;font-size:12px;font-weight:700;color:var(--mute)}
+.rosteradd input{display:block;margin-top:4px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px;background:var(--card);color:var(--ink);min-width:150px}
+.cfwrap{position:relative;display:inline-flex}
+.coursefiles-btn{height:36px;padding:0 12px;border:1px solid #075846;border-radius:10px;background:linear-gradient(180deg,#11806a,#075846);color:#fff;font:700 13px system-ui,-apple-system,Segoe UI,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px #0758462b}
+.coursefiles-btn:hover{filter:brightness(1.06)}
+.coursefiles-btn:active{filter:brightness(.96)}
+.cfpop{position:absolute;right:0;top:calc(100% + 10px);z-index:60;width:330px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.18);text-align:left;display:flex;flex-direction:column;gap:10px}
+.cfrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
+.cfrow b{min-width:64px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.cfrow input[type=file]{flex:1 1 180px;font-size:12px;max-width:200px}
+.cfrow select{flex:1 1 150px;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;background:var(--card);color:var(--ink)}
+.filefail{margin:0;padding-left:18px;font-size:13px;color:#a02a12}
+.planpick{display:flex;flex-wrap:wrap;gap:16px}
+.planpick label{display:block;font-size:12px;font-weight:700;color:var(--mute);flex:1 1 240px}
+.planpick select{display:block;width:100%;margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:15px;background:var(--card);color:var(--ink)}
 
-/* Below 50% tile opens the list of students under the pass line, each with a Send Alert button.
-   The tile was a plain div before; these rules only make it behave like a button, no layout change. */
-.kpi.kpibtn{position:relative;display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;appearance:none;-webkit-appearance:none}
-.kpi.kpibtn:hover{box-shadow:0 6px 18px rgba(70,60,20,.14)}
-.kpi.kpibtn:focus-visible{outline:2px solid var(--or,#d9622b);outline-offset:2px}
-.kpi.kpibtn .kpi-chev{position:absolute;top:7px;right:10px;font-style:normal;font-size:12px;line-height:1;opacity:.6}
-.kpi.kpibtn .kpihead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 2px}
-.kpi.kpibtn .kpihead small{display:inline-block;background:var(--card,#fff);border:1px solid var(--line,#d8c9a0);border-radius:999px;padding:2px 9px;font-weight:700;white-space:nowrap;max-width:calc(100% - 18px);overflow:hidden;text-overflow:ellipsis}
-.kpi.kpibtn .kpihead .kpi-chev{position:static;top:auto;right:auto;font-size:12px;opacity:.7}
-.lowlist{margin:12px 0 0}
-.lowhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.lowhead h3{margin:0}
-.lowcount{display:inline-block;min-width:22px;padding:1px 7px;border-radius:999px;background:rgba(139,30,63,.10);color:#8b1e3f;font-size:13px;font-weight:700;text-align:center}
-.lownote{margin:6px 0 2px;font-size:13px}
-.lowrows{list-style:none;margin:6px 0 0;padding:0}
-.lowrow{display:flex;align-items:center;gap:12px;padding:9px 2px;border-top:1px solid rgba(0,0,0,.08)}
-.lowrow:first-child{border-top:0}
-.lowname{flex:1 1 auto;min-width:0}
-.lowname b{display:block;font-size:15px;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
-.lowname small{display:block;font-size:12px;color:#6b6a44;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lowpct{font-weight:700;color:#8b1e3f;white-space:nowrap;font-size:15px}
-.alertbtn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--or,#d9622b);border-radius:9px;color:inherit;text-decoration:none;font-size:13px;font-weight:700;white-space:nowrap}
-.alertbtn:hover{background:rgba(217,98,43,.10)}
-.alertbtn svg{flex:none}
-@media (max-width:520px){.lowrow{flex-wrap:wrap}.lowname{flex:1 1 100%}.lowpct{margin-left:auto}}
-
-/* The threshold switch inside the low-grade panel: the two tiles open the same list at 25% or 50%. */
-.lowhead{flex-wrap:wrap}
-.lowtools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.lowtier{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-.lowtier button{border:0;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:700;padding:5px 11px;cursor:pointer}
-.lowtier button.on{background:rgba(217,98,43,.14);color:#8b1e3f}
-.lowtier button:focus-visible{outline:2px solid var(--or,#d9622b);outline-offset:-2px}
-.kpi .chedit{display:flex;flex-wrap:nowrap;align-items:center;min-width:0}
-.kpi .chedit input{width:44px;min-width:0;flex:1 1 36px;max-width:64px}
-.kpi .chedit .small{flex:none;padding:4px 8px;font-size:12px;line-height:1.15}
-/* Your standing: the three figures in one compact row, the letter beside them, a smaller ring */
-.hero2 .stat.hero .hero3{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 22px;padding-top:10px;margin:0}
-.hero2 .stat.hero .hero3 span{display:flex;align-items:baseline;justify-content:flex-start;gap:8px;font-size:11px;min-width:0}
-.hero2 .stat.hero .heroletter{margin-left:auto;font-size:34px;line-height:1;font-weight:800}
-.hero2 .heroring-wrap{width:176px;height:176px}
-@media (max-width:700px){.hero2 .heroring-wrap{width:132px;height:132px}.hero2 .stat.hero .hero3{gap:6px 14px}.hero2 .stat.hero .heroletter{font-size:28px;margin-left:0}}
-@media (max-width:700px){
-  .hero2 .stats.heroonly .stat.hero{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:8px}
-  .hero2 .stat.hero>small{grid-column:1;grid-row:1}
-  .hero2 .heroring-wrap{grid-column:1;grid-row:2;justify-self:center}
-  .hero2 .herobody{grid-column:1;grid-row:3;gap:10px}
-  .hero2 .stat.hero .hero3{gap:6px 16px}
-  .hero2 .stat.hero .hero3 span{white-space:nowrap}
-}
-
-/* Chart colours that used to be hardcoded in the SVG: the class tick, the trend spark and the
-   stripe on the "you" bar. Tokens, so every theme can map them instead of chasing hex values. */
-:root{--cv-4eb494:#4eb494;--cv-c54825:#c54825;--cv-e8c2b4:#e8c2b4;--cv-youstripe:#f08a52}

@@ -14,24 +14,13 @@ export type ItemRank = { assessment_id: number; rank: number; n: number; mean: n
 export type CourseScores = { rank: number; n: number; mean: number; scores: number[] }
 export type ItemBins = { assessment_id: number; n: number; bins: number[]; mean: number; median: number }
 export type Role = 'student' | 'teacher'
+// What the pages call. One person, no server: every method reads src/data/courses.json.
 export interface Api {
-  signIn(role: Role, email: string, password: string): Promise<void>
-  myCourses(): Promise<CourseRow[]>
-  myCourseSummary(id: number): Promise<CourseView>
   teacherCourses(): Promise<CourseRow[]>
   teacherOverview(id: number): Promise<Overview>
   teacherViewAs(id: number, student: string): Promise<CourseView>
   itemBins(id: number, student?: string): Promise<ItemBins[]>
   itemRank(id: number, student?: string): Promise<ItemRank[]>
   courseScores(id: number, student?: string): Promise<CourseScores | null>
-  teacherLoginActivity(id: number): Promise<LoginActivity>
   isFaculty(): Promise<boolean>
-  facultyData(): Promise<import('./faculty').FacultyData>
-  generatorReport(days: number): Promise<{ hour: string; metric: string; label: string; n: number }[]>
 }
-
-export type LoginStudent = { name: string; last_login: string | null; logins_7d: number; logins_30d: number; visits_30d: number }
-export type LoginDay = { day: string; n: number }
-export type LoginHour = { hour: number; n: number }
-export type LoginRecent = { name: string; kind: 'login' | 'visit'; at: string }
-export type LoginActivity = { students: LoginStudent[]; days: LoginDay[]; hours: LoginHour[]; recent: LoginRecent[] }

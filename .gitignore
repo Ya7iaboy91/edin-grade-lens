@@ -1,9 +1,7 @@
-# Real student data and secrets must never be committed
-*.csv
-*.xlsx
-data/private/
-.env
-.env.*
 node_modules/
 dist/
 public/generator/
+.env
+.env.*
+server.log
+dist-single/

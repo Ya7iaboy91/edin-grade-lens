@@ -123,24 +123,6 @@ export function contentIn(el: HTMLElement | null) {
   o.set(1)
 }
 
-/** A card opening into a page: it starts fast and decelerates (ease-out), 350ms. */
-export function expandIn(el: HTMLElement | null) {
-  if (!el) return
-  if (reduced()) { el.style.transform = ''; el.style.opacity = ''; return }
-  const T = 350
-  const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
-  const t0 = performance.now()
-  el.style.willChange = 'transform, opacity'
-  const step = (now: number) => {
-    const p = Math.min(1, (now - t0) / T), e = easeOut(p)
-    el.style.transform = `translate3d(0,${(12 * (1 - e)).toFixed(2)}px,0) scale(${(0.972 + 0.028 * e).toFixed(4)})`
-    el.style.opacity = String(0.4 + 0.6 * e)
-    if (p < 1) requestAnimationFrame(step)
-    else { el.style.transform = ''; el.style.opacity = ''; el.style.willChange = '' }
-  }
-  requestAnimationFrame(step)
-}
-
 /** Slide a shared indicator behind the active tab. Position and width both spring. */
 export function slideIndicator(box: HTMLElement | null, ind: HTMLElement | null, animate: boolean) {
   if (!box || !ind) return

@@ -99,11 +99,11 @@ export function ItemsChart({ items, stats }: { items: Assessment[]; stats: ItemB
   }
   return (
     <div>
-      <div className="tickswitch" role="group" aria-label="Tick shows">{(['median', 'mean'] as const).map(k => <button key={k} className={k === tick ? 'on' : ''} onClick={() => setTick(k)}>{k === 'median' ? 'Median' : 'Mean'}</button>)}<small>tick = class {tick}. Every bar is the full mark for that item and the fill is your score. Numbers beside each column (points): <b style={{ color: 'var(--cv-e0642b)' }}>you</b> / points left to full mark / <b style={{ color: 'var(--cv-4eb494)' }}>class {tick}</b></small></div>
+      <div className="tickswitch" role="group" aria-label="Tick shows">{(['median', 'mean'] as const).map(k => <button key={k} className={k === tick ? 'on' : ''} onClick={() => setTick(k)}>{k === 'median' ? 'Median' : 'Mean'}</button>)}<small>tick = class {tick}. Every bar is the full mark for that item and the orange fill is the score. Numbers beside each column (points): <b style={{ color: 'var(--cv-e0642b)' }}>you</b> / points left to full mark / <b style={{ color: '#4EB494' }}>class {tick}</b></small></div>
       <div className="itemschart">
         <svg width={36} height={H} className="yaxis" aria-hidden="true">{[0, 25, 50, 75, 100].map(v => <text key={v} x={30} y={yp(v) + 4} textAnchor="end" fill="var(--cv-8a7a68)" fontSize={12}>{v}</text>)}</svg>
         <div className="scroll" ref={box}><svg width={W} height={H} role="img" aria-label="Your points on each item, drawn to the largest item, with the class tick" onClick={() => setSel(null)}>
-          <defs><pattern id="stripe" width={8} height={8} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width={8} height={8} fill="var(--cv-e0642b)" /><rect width={3} height={8} fill="var(--cv-youstripe)" /></pattern></defs>
+          <defs><pattern id="stripe" width={8} height={8} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width={8} height={8} fill="var(--cv-e0642b)" /><rect width={3} height={8} fill="var(--cv-f08a52)" /></pattern></defs>
           {[0, 25, 50, 75, 100].map(v => <line key={v} x1={0} x2={W} y1={yp(v)} y2={yp(v)} stroke="var(--cv-e6d9c8)" strokeDasharray="3 4" />)}
           {items.map((a, i) => {
             const cx = 12 + i * colW + colW / 2, bw = 16, s = stats.find(z => z.assessment_id === a.id)
@@ -116,14 +116,14 @@ export function ItemsChart({ items, stats }: { items: Assessment[]; stats: ItemB
             return <g key={a.id}>
               <rect x={cx - bw / 2} y={T} width={bw} height={ph} rx={bw / 2} fill="var(--cv-f0e6d8)" />
               {mine !== null && mine > 0 && <rect x={cx - bw / 2} y={yp(pct!)} width={bw} height={T + ph - yp(pct!)} rx={Math.min(bw / 2, (T + ph - yp(pct!)) / 2)} fill="url(#stripe)" className="grow"><title>{`${a.name}: ${f(mine, 2)} / ${a.max_points}`}</title></rect>}
-              {tp !== null && <line x1={cx - bw / 2 - 5} x2={cx + bw / 2 + 5} y1={yp(tp / a.max_points * 100)} y2={yp(tp / a.max_points * 100)} stroke="var(--cv-4eb494)" strokeWidth={3} strokeLinecap="round"><title>{`Class ${tick} ${f(tp, 2)} / ${a.max_points}`}</title></line>}
+              {tp !== null && <line x1={cx - bw / 2 - 5} x2={cx + bw / 2 + 5} y1={yp(tp / a.max_points * 100)} y2={yp(tp / a.max_points * 100)} stroke="#4EB494" strokeWidth={3} strokeLinecap="round"><title>{`Class ${tick} ${f(tp, 2)} / ${a.max_points}`}</title></line>}
               <text x={cx} y={T - 24} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-8a7a68)">out of</text>
               <text x={cx} y={T - 12} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-8a7a68)">{f(a.max_points, 2)}</text>
               {mine !== null && (T + ph - yp(pct!) >= 26
                 ? <text x={cx + bw / 2 + 4} y={(yp(pct!) + T + ph) / 2 + 3} fontSize={12} fontWeight={700} fill="var(--cv-e0642b)">{f(mine, 2)}</text>
                 : <text x={cx} y={yp(pct!) - 5} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-e0642b)">{f(mine, 2)}</text>)}
               {mine !== null && mine < a.max_points && yp(0) - yp(pct!) >= 16 && <text x={cx + bw / 2 + 4} y={(yp(100) + yp(pct!)) / 2 + 3} fontSize={12} fill="var(--cv-8a7a68)">{f(a.max_points - mine, 2)}</text>}
-              {tp !== null && <text x={cx - bw / 2 - 7} y={yp(tp / a.max_points * 100) + 3} textAnchor="end" fontSize={12} fontWeight={700} fill="var(--cv-4eb494)">{f(tp, 2)}</text>}
+              {tp !== null && <text x={cx - bw / 2 - 7} y={yp(tp / a.max_points * 100) + 3} textAnchor="end" fontSize={12} fontWeight={700} fill="#4EB494">{f(tp, 2)}</text>}
               {ln.map((t, k) => <text key={k} x={cx} y={T + ph + 18 + k * 13} textAnchor="middle" fill="var(--cv-8a7a68)" fontSize={12}>{t}</text>)}
               {showPct && <text x={cx} y={T + ph + 18 + ln.length * 13} textAnchor="middle" fill={mine === null ? 'var(--cv-b9ad9c)' : 'var(--cv-2b2118)'} fontSize={12} fontWeight={700}>{pctText}</text>}
               <rect x={12 + i * colW} y={0} width={colW} height={H} fill={sel === i ? 'rgba(35,36,99,.05)' : 'transparent'} style={{ cursor: 'pointer' }} onMouseEnter={() => setSel(i)} onMouseLeave={() => setSel(null)} onClick={e => { e.stopPropagation(); setSel(i) }} />
@@ -189,10 +189,10 @@ export function TrendSpark({ values }: { values: number[] }) {
   const d = pts.map(([x, yy], i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + yy.toFixed(1)).join(' ')
   const [lx, ly] = pts[pts.length - 1]
   return <svg className={'trendspark' + (anim ? ' anim' : '')} viewBox={'0 0 ' + W + ' ' + H} aria-hidden="true" focusable="false">
-    {pts.map(([x, yy], i) => <rect key={i} className="sparkbar" x={(x - bw / 2).toFixed(1)} y={yy.toFixed(1)} width={bw.toFixed(1)} height={(base - yy).toFixed(1)} fill="var(--cv-e8c2b4)" />)}
-    {n > 1 && <path className="sparkline" pathLength={1} d={d} fill="none" stroke="var(--cv-c54825)" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" />}
-    <circle className="sparkring" cx={lx.toFixed(1)} cy={ly.toFixed(1)} r={8.6} fill="none" stroke="var(--cv-c54825)" strokeWidth={1.5} />
-    <circle className="sparkdot" cx={lx.toFixed(1)} cy={ly.toFixed(1)} r={4.5} fill="var(--cv-c54825)" />
+    {pts.map(([x, yy], i) => <rect key={i} className="sparkbar" x={(x - bw / 2).toFixed(1)} y={yy.toFixed(1)} width={bw.toFixed(1)} height={(base - yy).toFixed(1)} fill="#E8C2B4" />)}
+    {n > 1 && <path className="sparkline" pathLength={1} d={d} fill="none" stroke="#C54825" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" />}
+    <circle className="sparkring" cx={lx.toFixed(1)} cy={ly.toFixed(1)} r={8.6} fill="none" stroke="#C54825" strokeWidth={1.5} />
+    <circle className="sparkdot" cx={lx.toFixed(1)} cy={ly.toFixed(1)} r={4.5} fill="#C54825" />
   </svg>
 }
 
@@ -295,7 +295,7 @@ export function HistChart({ pct, mine, xLabel, title, tall }: { pct: number[]; m
       {yt.map(i => <g key={i}><line x1={L} x2={W - R} y1={y(i)} y2={y(i)} stroke="var(--cv-efe6d8)" /><text x={L - 6} y={y(i) + 4} textAnchor="end" fontSize={12} fill="var(--cv-8a7a68)">{i}</text></g>)}
       <text x={4} y={T - 14} fontSize={12} fontWeight={700} fill="var(--cv-8a7a68)">Students</text>
       {bins.map((c, i) => c === 0 ? null : <rect key={i} x={x(i * 10) + 1} y={y(c)} width={pw / 10 - 2} height={T + ph - y(c)} fill={i === myBin ? 'var(--cv-e0642b)' : 'var(--cv-232463)'} fillOpacity={i === myBin ? 0.9 : 0.75} />)}
-      {sd > 0 && <polyline points={curve.map(p => `${x(p.v)},${y(p.c)}`).join(' ')} fill="none" stroke="var(--cv-curve, var(--cv-1f6f78))" strokeWidth={2.5} />}
+      {sd > 0 && <polyline points={curve.map(p => `${x(p.v)},${y(p.c)}`).join(' ')} fill="none" stroke="var(--cv-1f6f78)" strokeWidth={2.5} />}
       {mine !== null && <g><line x1={x(mine)} x2={x(mine)} y1={T - 4} y2={T + ph} stroke="var(--cv-e0642b)" strokeWidth={2} strokeDasharray="4 3" /><text x={Math.min(Math.max(x(mine), L + 60), W - R - 60)} y={T - 10} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-e0642b)" stroke="var(--cv-fffdf9)" strokeWidth={4} paintOrder="stroke">You: {pct1(mine)}</text></g>}
       <line x1={L} x2={W - R} y1={T + ph} y2={T + ph} stroke="var(--cv-cfc2b1)" />
       {Array.from({ length: 11 }, (_, i) => i * 10).map(v => <text key={v} x={x(v)} y={T + ph + 15} textAnchor="middle" fontSize={12} fill="var(--cv-8a7a68)">{v}</text>)}
@@ -354,7 +354,7 @@ export function DistChart({ pct, title, xLabel, mean, median, curve }: { pct: nu
       {yt.map(i => <g key={i}><line x1={L} x2={W - R} y1={y(i)} y2={y(i)} stroke="var(--cv-e4d9b4)" /><text x={L - 6} y={y(i) + 4} textAnchor="end" fontSize={12} fill="var(--cv-6b6240)">{i}</text></g>)}
       <text x={4} y={T - 10} fontSize={12} fontWeight={700} fill="var(--cv-4b5a22)">Students</text>
       {bins.map((c, i) => c === 0 ? null : <g key={i}><rect x={x(i * 10) + 1} y={y(c)} width={pw / 10 - 2} height={T + ph - y(c)} fill="var(--cv-4b5a22)" fillOpacity={0.8} /><text x={x(i * 10) + pw / 20} y={y(c) - 4} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-2b2f12)">{c}</text></g>)}
-      {curve && sd > 0 && <polyline points={cv.map(p => `${x(p.v)},${y(p.c)}`).join(' ')} fill="none" stroke="var(--cv-curve, var(--cv-8b1e3f))" strokeWidth={2.5} />}
+      {curve && sd > 0 && <polyline points={cv.map(p => `${x(p.v)},${y(p.c)}`).join(' ')} fill="none" stroke="var(--cv-curve)" strokeWidth={2.5} />}
       {mean !== undefined && <line x1={x(mean)} x2={x(mean)} y1={T - 4} y2={T + ph} stroke="var(--cv-8b1e3f)" strokeWidth={2.5} strokeDasharray="5 3" />}
       {median !== undefined && <line x1={x(median)} x2={x(median)} y1={T - 4} y2={T + ph} stroke="var(--cv-1f7a3a)" strokeWidth={2.5} strokeDasharray="2 3" />}
       <line x1={L} x2={W - R} y1={T + ph} y2={T + ph} stroke="var(--cv-cdbf8a)" />

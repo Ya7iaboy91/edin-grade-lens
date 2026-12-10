@@ -1,34 +1,38 @@
 # EDIN grade lens
 
-The colleague-facing copy of the teacher dashboard, at https://edin-grade-lens.vercel.app.
-It is its own app: its own repository, its own Vercel project (`edin-grade-lens`,
-prj_fu9qwCsvkG5Nc1aSwbf97vv9YF5u). Nothing here deploys to the student-dashboard project and
-nothing there deploys here.
+The colleague-facing copy of the teacher dashboard: the standalone app, deployed at
+**https://edin-lens-preview.vercel.app** (Vercel project `edin-lens-preview`).
+It is its own app and its own project. The live address `edin-grade-lens.vercel.app` is only
+updated when Yahia says يلا.
 
-## The three rules this copy has to keep
+Source: `student-dashboard-standalone` at commit 5a35e09, which is the commit the old lens build
+came from, so the design is exactly the one he approved. Three changes on top of it:
 
-1. **No sign-in, ever.** There are no accounts, no landing screen and no login form. Any address
-   that would reach one (`#/`, `#/signin/*`, `#/signup/*`) lands on the course list.
-2. **No data of its own.** No real data and no demo or sample data. The app starts empty; a
-   colleague brings a grade file in through Add / Remove Courses, and everything they add stays
-   in their own browser (localStorage). `src/config.ts` hard-wires `SAMPLE_MODE = true`,
-   `vite.config.ts` always swaps `./supa` for the database-free `src/supa.sample.ts`, and there
-   is no database URL or key in this repo, so a build cannot reach the real project.
-3. **The survey and the generator always work.** `/survey` and `/survey/responses` are static
-   pages in `public/survey/` (rewrites in `vercel.json`), and the Course Outline Generator is
-   built into `public/generator/index.html` by `generator/build.mjs` on every build.
-
-The rest of the design and the analysis is the same app as the dashboard: same screens, same
-charts, same themes (EDIN included).
+1. **No data.** `data/courses/` is empty and `src/data/courses.json` carries empty arrays. The app
+   opens on its own "Add Your Course Files" empty state; a colleague drops CSV grade files, which
+   are read in their own browser. Nothing is baked in, real or invented.
+2. **No login.** The standalone app has no accounts, no keys and no network. There is no sign-in
+   route and no password field anywhere.
+3. **Survey and generator.** A Survey button in the header (beside Add / Remove Courses) opens the
+   colleague feedback form at `/survey`; `public/survey/` holds the form and the responses page and
+   `vercel.json` carries their rewrites. The Course Outline Generator is built into
+   `public/generator/index.html` and served, so the sidebar link works - the old lens deployment
+   shipped without it.
 
 ## Build and deploy
 
 ```
 npm install
-npm run build          # generator, type check, vite build into dist/
-cp vercel.json dist/   # the survey rewrites live at the deployment root
+npm run data            # only if data/courses/ has files: it fails on an empty folder on purpose
+node generator/build.mjs
+npm run build:single    # single-file build into dist-single/
+cp vercel.json dist-single/
 ```
 
-Deploy `dist/` to the `edin-grade-lens` project only. Note that `vite build` empties `dist/`,
-which removes `dist/.vercel`, so write that link back (or re-run `vercel link --project
-edin-grade-lens`) before deploying, or the CLI creates a new project called `dist`.
+Deploy `dist-single/` to the `edin-lens-preview` project. The project link lives in
+`dist-single/.vercel/project.json` (projectId prj_21w7XO5iGASSVUPpaMQ2akrMQYnv); a rebuild empties
+that folder, so write the link back before deploying or the CLI creates a new project named after
+the folder. Promoting to production on `edin-grade-lens` happens only on his explicit go.
+
+The survey form posts answers to the `survey_responses` table, as it always has. That is the only
+thing in this app that talks to a database; the app itself has no database client.

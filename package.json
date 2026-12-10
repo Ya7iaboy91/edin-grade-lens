@@ -1,17 +1,17 @@
 {
-  "name": "student-dashboard",
+  "name": "student-dashboard-standalone",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "data": "node scripts/build-data.mjs",
+    "dev": "node generator/build.mjs && vite --port 5173 --strictPort",
     "build": "node generator/build.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
-    "check:import": "node --experimental-strip-types tests/check-import.mjs",
-    "check:sync": "node --experimental-strip-types tests/check-sync.mjs"
+    "build:single": "vite build --config vite.singlefile.config.ts",
+    "check:csv": "node --experimental-strip-types scripts/check-csv.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
@@ -20,7 +20,8 @@
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
     "typescript": "^5.5.4",
-    "vite": "^5.4.2"
+    "vite": "^5.4.2",
+    "vite-plugin-singlefile": "^2.3.4"
   },
   "engines": {
     "node": "22.x"

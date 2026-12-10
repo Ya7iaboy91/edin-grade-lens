@@ -7,7 +7,7 @@
    and the coloured cards (the orange hero, the teal Class average) are left
    exactly as Coral draws them. Every selector needs both attributes, so Coral
    on its own and every other theme are untouched. */
-html[data-reel][data-glass] body{background:#F4EEE7 url(/bg/glass1.jpg) center/cover fixed no-repeat}
+html[data-reel][data-glass] body{background:#F4EEE7 url(./assets/glass1.jpg) center/cover fixed no-repeat}
 
 /* Plain surfaces: Coral's own surface colours, with alpha, so the picture
    shows through without the card changing hue. .stat is the student course

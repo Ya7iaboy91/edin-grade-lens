@@ -2,7 +2,7 @@
 // but computed over only the courses the signed-in teacher/TA teaches.
 // Each student counts once, at their average percent across those courses, so the pooled
 // charts read "as if it were one course". No student rows, names or emails leave this module.
-import { sb } from './supa'
+import { GRADE_SCALE, gradeOf } from './data/grade-scale'
 import type { Api } from './types'
 import type { FCourse, FacultyData } from './faculty'
 
@@ -17,12 +17,8 @@ function pctCont(sorted: number[], q: number): number {
 
 export async function teacherOverallData(api: Api): Promise<TeacherOverall> {
   const courses = await api.teacherCourses()
-  // No database in this build: an empty scale leaves the app's own letters in charge.
-  const scale = await (async (): Promise<{ letter: string; min_percent: number }[]> => {
-    try { const gs = await sb.from('grade_scale').select('letter,min_percent,sort_order'); return ((gs.data as { letter: string; min_percent: number }[] | null) ?? []).sort((a, b) => b.min_percent - a.min_percent) }
-    catch { return [] }
-  })()
-  const letterOf = (pct: number) => { const r = Math.floor(pct + 0.5); return scale.find(s => s.min_percent <= r)?.letter ?? 'F' }
+  const scale = [...GRADE_SCALE].sort((a, b) => b.min_percent - a.min_percent)
+  const letterOf = (pct: number) => gradeOf(pct)?.letter ?? 'F'
 
   const perStudent = new Map<string, number[]>()
   const items: Record<number, { graded: number; total: number }> = {}

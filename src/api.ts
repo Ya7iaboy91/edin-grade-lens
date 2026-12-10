@@ -1,0 +1,353 @@
+// The whole data layer: no server, no keys, no network.
+//
+// The courses are read in this browser. A CSV added on the course list is parsed by ./csv, the
+// same rules scripts/build-data.mjs uses, and the result is kept in memory for this tab. The
+// dev-server build still reads src/data/courses.json written by `npm run data`; this copy starts
+// empty and fills as files are added, so nothing has to be installed or built to use it.
+//
+// Everything the database used to compute in SQL is computed here instead, in the same
+// order and with the same rounding, so the pages read the same numbers they always did:
+// points and percent so far, rank with ties, class average, quartiles and buckets, the
+// letter grade, per-item mean / median / histogram / scores, and the course distribution.
+//
+// Two ways of turning a course into a percentage:
+//   - no weights in the file: points earned over the points available on what has been
+//     graded (each point counts the same, a 20 point item is worth four 5 point items);
+//   - weights in the file (they must add up to 100): the weighted average of each graded
+//     assessment's percentage, renormalised over the assessments that have a score yet.
+import { parseCourseFile } from './csv'
+import { gradeOf } from './data/grade-scale'
+import type { Assessment, CourseRow, CourseScores, CourseView, ItemBins, ItemRank, Overview, TeacherRow } from './types'
+
+type Course = { id: number; file: string; code: string; name: string; term: string; instructor: string; max_total: number; cap_total: boolean; credit_hours: number | null; weighted: boolean }
+type Item = { id: number; course_id: number; name: string; category: string | null; max_points: number; is_bonus: boolean; weight: number | null; sort_order: number }
+type Student = { id: string; email: string; full_name: string }
+type Enrol = { student_id: string; course_id: number; group_name: string | null }
+type Score = { assessment_id: number; student_id: string; points: number }
+type Dataset = { generated: string; courses: Course[]; assessments: Item[]; students: Student[]; enrollments: Enrol[]; scores: Score[] }
+
+// A tab starts with no courses: the course list shows the way in, and a file fills it.
+const EMPTY: Dataset = { generated: new Date(0).toISOString(), courses: [], assessments: [], students: [], enrollments: [], scores: [] }
+
+let data: Dataset = EMPTY
+
+const byId = new Map<string, Student>()
+const itemsOf = new Map<number, Item[]>()
+const enrolled = new Map<number, string[]>()
+const groupOf = new Map<string, string | null>()
+// score lookup: course -> item -> student -> points
+const scoreOf = new Map<string, number>()
+
+// Every index is rebuilt from `data`, so adding or removing a course is one assignment away.
+function reindex() {
+  byId.clear(); itemsOf.clear(); enrolled.clear(); groupOf.clear(); scoreOf.clear()
+  for (const s of data.students) byId.set(s.id, s)
+  for (const a of data.assessments) { const l = itemsOf.get(a.course_id) ?? []; l.push(a); itemsOf.set(a.course_id, l) }
+  for (const l of itemsOf.values()) l.sort((a, b) => a.sort_order - b.sort_order)
+  for (const e of data.enrollments) { const l = enrolled.get(e.course_id) ?? []; l.push(e.student_id); enrolled.set(e.course_id, l); groupOf.set(e.course_id + ':' + e.student_id, e.group_name) }
+  for (const s of data.scores) scoreOf.set(s.assessment_id + ':' + s.student_id, s.points)
+}
+reindex()
+
+const scoresFor = (item: number) => data.scores.filter(s => s.assessment_id === item)
+
+const round = (v: number, dp = 2) => { const f = 10 ** dp; return Math.round(v * f) / f }
+// percentile_cont: linear interpolation between the closest ranks, the same rule the database used
+function percentile(sorted: number[], q: number): number | null {
+  if (!sorted.length) return null
+  const pos = (sorted.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos)
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo)
+}
+
+type Standing = { student_id: string; points: number; graded_max: number; pct: number | null; rank: number }
+
+function standing(courseId: number): Standing[] {
+  const course = data.courses.find(c => c.id === courseId)
+  if (!course) return []
+  const items = itemsOf.get(courseId) ?? []
+  const rows = (enrolled.get(courseId) ?? []).map(student_id => {
+    let pts = 0, gmax = 0, wsum = 0, wgraded = 0
+    for (const it of items) {
+      const v = scoreOf.get(it.id + ':' + student_id)
+      if (v === undefined) continue                        // blank = no score, not a zero
+      pts += v
+      if (!it.is_bonus) gmax += it.max_points
+      if (course.weighted && it.weight) { wsum += it.weight * (it.max_points > 0 ? v / it.max_points : 0); wgraded += it.weight }
+    }
+    let pct: number | null
+    if (course.weighted) pct = wgraded > 0 ? round(Math.min(100, 100 * wsum / wgraded)) : null
+    else pct = gmax > 0 ? round(Math.min(100, pts / gmax * 100)) : null
+    const points = course.cap_total ? Math.min(pts, course.max_total) : pts
+    return { student_id, points, graded_max: gmax, pct, rank: 0 }
+  })
+  // rank(): ties share a rank, students with no score go last
+  for (const r of rows) r.rank = 1 + rows.filter(o => o.pct !== null && (r.pct === null || o.pct > r.pct)).length
+  return rows
+}
+
+function courseView(courseId: number, studentId: string): CourseView {
+  const course = data.courses.find(c => c.id === courseId)
+  if (!course) throw new Error('No such course.')
+  if (!(enrolled.get(courseId) ?? []).includes(studentId)) throw new Error('That student is not enrolled in this course.')
+  const st = standing(courseId)
+  const me = st.find(s => s.student_id === studentId)!
+  const pcts = st.map(s => s.pct).filter((p): p is number => p !== null)
+  const avg = pcts.length ? round(pcts.reduce((t, p) => t + p, 0) / pcts.length) : null
+  const avgPos = avg === null ? null : 1 + pcts.filter(p => p > avg).length
+  const items = itemsOf.get(courseId) ?? []
+  const assessments: Assessment[] = items.map(it => {
+    const vals = scoresFor(it.id)
+    const mine = scoreOf.get(it.id + ':' + studentId)
+    return {
+      id: it.id, name: it.name, category: it.category ?? '', max_points: it.max_points, is_bonus: it.is_bonus,
+      my_points: mine === undefined ? null : mine,
+      class_average_points: vals.length >= 3 ? round(vals.reduce((t, s) => t + s.points, 0) / vals.length) : null,
+      graded_count: vals.length,
+    }
+  })
+  return {
+    course: { id: course.id, name: course.name, code: course.code, term: course.term, instructor: course.instructor, max_total: course.max_total, credit_hours: course.credit_hours },
+    points: me.points, graded_max: me.graded_max, percent_so_far: me.pct, rank: me.rank, class_size: st.length,
+    grade: gradeOf(me.pct),
+    class_average_percent: avg, class_average_rank_position: avgPos,
+    assessments,
+  }
+}
+
+function overview(courseId: number): Overview {
+  const st = standing(courseId)
+  const sortedPct = st.map(s => s.pct).filter((p): p is number => p !== null).sort((a, b) => a - b)
+  const q1 = percentile(sortedPct, 0.25), q2 = percentile(sortedPct, 0.5), q3 = percentile(sortedPct, 0.75)
+  const bucket = (p: number | null): TeacherRow['bucket'] =>
+    p === null ? 'no scores' : q1 === null ? 'no scores' : p < q1 ? 'below Q1' : p < q2! ? 'Q1 to Q2' : p < q3! ? 'Q2 to Q3' : 'above Q3'
+  const rows: TeacherRow[] = st
+    .map(s => {
+      const stu = byId.get(s.student_id)
+      return {
+        student_id: s.student_id, name: stu?.full_name ?? '', email: stu?.email ?? '',
+        group: groupOf.get(courseId + ':' + s.student_id) ?? null,
+        points: s.points, percent_so_far: s.pct, rank: s.rank, bucket: bucket(s.pct),
+      }
+    })
+    .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
+  return { q1: q1 ?? 0, median: q2 ?? 0, q3: q3 ?? 0, students: rows }
+}
+
+// Only items the student has a score on and at least 3 students are graded on, same rule as before.
+function itemRank(courseId: number, studentId: string): ItemRank[] {
+  return (itemsOf.get(courseId) ?? []).flatMap(it => {
+    const mine = scoreOf.get(it.id + ':' + studentId)
+    if (mine === undefined) return []
+    const vals = scoresFor(it.id)
+    if (vals.length < 3) return []
+    const scores = vals.map(s => s.points).sort((a, b) => b - a)
+    return [{ assessment_id: it.id, rank: 1 + vals.filter(s => s.points > mine).length, n: vals.length, mean: vals.reduce((t, s) => t + s.points, 0) / vals.length, scores }]
+  })
+}
+
+function itemBins(courseId: number, studentId: string): ItemBins[] {
+  return (itemsOf.get(courseId) ?? []).flatMap(it => {
+    if (scoreOf.get(it.id + ':' + studentId) === undefined) return []
+    const vals = scoresFor(it.id)
+    if (vals.length < 3) return []
+    const bins = new Array(10).fill(0) as number[]
+    for (const s of vals) bins[Math.min(9, Math.max(0, Math.floor((it.max_points > 0 ? s.points / it.max_points : 0) * 10)))]++
+    const points = vals.map(s => s.points).sort((a, b) => a - b)
+    return [{ assessment_id: it.id, n: vals.length, bins, mean: round(vals.reduce((t, s) => t + s.points, 0) / vals.length, 4) ?? 0, median: round(percentile(points, 0.5) ?? 0, 4) }]
+  })
+}
+
+function courseScores(courseId: number, studentId: string): CourseScores | null {
+  const st = standing(courseId)
+  const me = st.find(s => s.student_id === studentId)
+  const pcts = st.map(s => s.pct).filter((p): p is number => p !== null)
+  if (!me || me.pct === null || pcts.length < 3) return null
+  return { rank: me.rank, n: pcts.length, mean: round(pcts.reduce((t, p) => t + p, 0) / pcts.length) ?? 0, scores: [...pcts].sort((a, b) => b - a) }
+}
+
+// ---------- reading files in this tab ----------
+// A stable student id from the email, so one person in two courses keeps one record. Not a
+// cryptographic hash: it only has to be the same every time inside this tab.
+function hash12(s: string) {
+  let h1 = 0x811c9dc5, h2 = 0x01000193
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = Math.imul(h2 + c, 2246822519) >>> 0 }
+  return (h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0')).slice(0, 12)
+}
+
+const announce = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event('sd-data')) }
+
+// ---------- keeping the added files on the device ----------
+// The CSV text a colleague adds is kept in this browser's local storage, so a reload (or closing the
+// tab and coming back) still shows their courses. Nothing leaves the device. If the browser refuses
+// storage - some setups block it for file:// pages - the courses still work, they just do not survive
+// a reload, and the page says so instead of pretending.
+const STORE_KEY = 'sd-course-files-v1'
+let storedFiles: { name: string; text: string }[] = []
+let storageOK = true
+
+function storageAvailable() {
+  try { const k = STORE_KEY + '-probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true } catch { return false }
+}
+function readStore(): { name: string; text: string }[] {
+  try {
+    const raw = localStorage.getItem(STORE_KEY)
+    if (!raw) return []
+    const v = JSON.parse(raw)
+    return Array.isArray(v) ? v.filter(f => f && typeof f.name === 'string' && typeof f.text === 'string') : []
+  } catch { return [] }
+}
+function writeStore(files: { name: string; text: string }[]) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(files)); storedFiles = files; return true } catch { return false }
+}
+
+// Drop one course out of a working copy of the dataset.
+function dropCourse(work: { courses: Course[]; assessments: Item[]; students: Student[]; enrollments: Enrol[]; scores: Score[] }, id: number) {
+  const gone = new Set(work.assessments.filter(a => a.course_id === id).map(a => a.id))
+  work.courses = work.courses.filter(c => c.id !== id)
+  work.assessments = work.assessments.filter(a => a.course_id !== id)
+  work.enrollments = work.enrollments.filter(e => e.course_id !== id)
+  work.scores = work.scores.filter(s => !gone.has(s.assessment_id))
+}
+
+function addCoursesFromFiles(files: { name: string; text: string }[], restore = false) {
+  const added: string[] = []
+  const failed: { file: string; error: string }[] = []
+  const guessed: string[] = []
+  const skipped: string[] = []
+  const work = { courses: [...data.courses], assessments: [...data.assessments], students: [...data.students], enrollments: [...data.enrollments], scores: [...data.scores] }
+  const byEmail = new Map(work.students.map(s => [s.email, s]))
+  let nextId = work.courses.reduce((m, c) => Math.max(m, c.id), 0) + 1
+  for (const f of files) {
+    if (!/\.csv$/i.test(f.name)) { failed.push({ file: f.name, error: 'Only .csv grade files can be added.' }); continue }
+    let parsed
+    try { parsed = parseCourseFile(f.name, f.text) } catch (e) { failed.push({ file: f.name, error: (e as Error).message }); continue }
+    // the same file name replaces the course it made last time, so a corrected export does not double up
+    const existing = work.courses.find(c => c.file === parsed.file)
+    if (existing) dropCourse(work, existing.id)
+    const courseId = nextId++
+    work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: parsed.credit_hours, weighted: parsed.weighted })
+    parsed.items.forEach((it, i) => work.assessments.push({ id: courseId * 1000 + i + 1, course_id: courseId, name: it.name, category: it.category, max_points: it.max_points, is_bonus: it.is_bonus, weight: it.weight ?? null, sort_order: i }))
+    for (const s of parsed.students) {
+      let stu = byEmail.get(s.email)
+      if (!stu) { stu = { id: 'st-' + hash12(s.email), email: s.email, full_name: s.full_name }; byEmail.set(s.email, stu); work.students.push(stu) }
+      work.enrollments.push({ student_id: stu.id, course_id: courseId, group_name: s.group })
+      parsed.items.forEach((it, i) => { if (it.name in s.scores) work.scores.push({ assessment_id: courseId * 1000 + i + 1, student_id: stu!.id, points: s.scores[it.name] }) })
+    }
+    added.push(parsed.name)
+    if (parsed.guessed_max.length) guessed.push(`${parsed.name}: ${parsed.guessed_max.join(', ')}`)
+    for (const c of parsed.skipped_text) if (!skipped.includes(c)) skipped.push(c)
+  }
+  if (added.length) {
+    const keep = work.enrollments
+    data = {
+      generated: new Date().toISOString(),
+      courses: work.courses, assessments: work.assessments, enrollments: keep, scores: work.scores,
+      students: work.students.filter(s => keep.some(e => e.student_id === s.id)).sort((a, b) => a.email.localeCompare(b.email)),
+    }
+    reindex()
+    if (!restore) {
+      const names = new Set(files.filter(f => /\.csv$/i.test(f.name)).map(f => f.name))
+      const kept = storedFiles.filter(s => !names.has(s.name)).concat(files.filter(f => /\.csv$/i.test(f.name)))
+      writeStore(kept)
+    }
+    announce()
+  }
+  const notes: string[] = []
+  if (guessed.length) notes.push(`No maximum was given in the file for ${guessed.join('; ')}, so each of those was counted out of 100.`)
+  if (skipped.length) notes.push(`Ignored ${skipped.join(', ')}, which ${skipped.length === 1 ? 'holds a name or an ID' : 'hold names or IDs'} rather than marks.`)
+  const note = notes.length ? ' ' + notes.join(' ') : ''
+  const message = added.length
+    ? `${added.length === 1 ? 'Course' : added.length + ' courses'} added: ${added.join(', ')}.${note}`
+    : 'Nothing was added.'
+  return { added, failed, message }
+}
+
+function removeCourseLocal(id: number) {
+  const course = data.courses.find(c => c.id === id)
+  if (!course) throw new Error('No such course.')
+  const work = { courses: [...data.courses], assessments: [...data.assessments], students: [...data.students], enrollments: [...data.enrollments], scores: [...data.scores] }
+  dropCourse(work, id)
+  const keep = work.enrollments
+  data = {
+    generated: new Date().toISOString(),
+    courses: work.courses, assessments: work.assessments, enrollments: keep, scores: work.scores,
+    students: work.students.filter(s => keep.some(e => e.student_id === s.id)),
+  }
+  reindex()
+  writeStore(storedFiles.filter(f => f.name !== course.file))
+  announce()
+  return { ok: true, message: `${course.name} removed.` }
+}
+
+// Restore what this browser kept from an earlier visit.
+storageOK = storageAvailable()
+storedFiles = readStore()
+if (storedFiles.length) addCoursesFromFiles(storedFiles, true)
+
+// ---------- what the pages call ----------
+export const api = {
+  teacherCourses(): Promise<CourseRow[]> {
+    return Promise.resolve(data.courses.map(c => ({
+      id: c.id, code: c.code, name: c.name, term: c.term,
+      percent_so_far: null, rank: 0, class_size: (enrolled.get(c.id) ?? []).length,
+    })))
+  },
+  teacherOverview: (id: number) => Promise.resolve(overview(id)),
+  teacherViewAs: (id: number, student: string) => Promise.resolve(courseView(id, student)),
+  courseScores: (id: number, student?: string) => Promise.resolve(student ? courseScores(id, student) : null),
+  itemRank: (id: number, student?: string) => Promise.resolve(student ? itemRank(id, student) : []),
+  itemBins: (id: number, student?: string) => Promise.resolve(student ? itemBins(id, student) : []),
+  // the course record's own fields (credit hours), as set in its meta file
+  courseMeta: (id: number) => {
+    const c = data.courses.find(x => x.id === id)
+    return Promise.resolve({ credit_hours: c?.credit_hours ?? null, max_total: c?.max_total ?? 100 })
+  },
+  isFaculty: () => Promise.resolve(false),
+  myRole: () => Promise.resolve('instructor' as const),
+
+  searchStudents(q: string) {
+    const s = q.trim().toLowerCase()
+    if (!s) return Promise.resolve([])
+    return Promise.resolve(data.students
+      .filter(x => x.full_name.toLowerCase().includes(s) || x.email.toLowerCase().includes(s))
+      .slice(0, 12)
+      .map(x => ({ id: x.id, name: x.full_name, email: x.email })))
+  },
+  studentProfile(id: string) {
+    const stu = byId.get(id)
+    if (!stu) return Promise.reject(new Error('No such student.'))
+    const courses = data.enrollments.filter(e => e.student_id === id).map(e => courseView(e.course_id, id))
+    return Promise.resolve({ id: stu.id, name: stu.full_name, email: stu.email, signed_up: true, code: null, courses })
+  },
+  saveCreditHours: (id: number, value: number | null) => post('credit-hours', { courseId: id, value }),
+  saveCourseName: (id: number, name: string, code: string) => post('course-rename', { courseId: id, name, code }),
+  addStudent: (id: number, name: string, email?: string, group?: string) => post('enroll', { courseId: id, name, email, group }),
+  removeStudents: (id: number, students: string[]) => post('unenroll', { courseId: id, students }),
+  // read in this browser: the file never leaves the tab
+  addCourses: (files: { name: string; text: string }[]) => Promise.resolve(addCoursesFromFiles(files)),
+  removeCourse: (id: number) => Promise.resolve(removeCourseLocal(id)),
+  // 'saved' = the added files are kept on this device and come back after a reload
+  storageMode: () => (storageOK ? 'saved' : 'memory') as 'saved' | 'memory',
+  // the meta the app shows about the dataset itself
+  dataset: () => ({ generated: data.generated, courses: data.courses.length, students: data.students.length, assessments: data.assessments.length, scores: data.scores.length }),
+}
+
+// ---------- the local writer ----------
+// These POST to the dev server (npm run dev), which changes the files in data/courses/ and rebuilds
+// src/data/courses.json. This copy has no dev server: it reads the CSV files added here and keeps
+// them in memory, so a change typed on screen cannot be written back, and the message says so.
+const NO_WRITER = 'This copy keeps your courses in the browser and cannot write files, so this change is not saved. Add a CSV to change the courses.'
+async function post(route: string, body: unknown): Promise<any> {
+  let res: Response
+  try {
+    res = await fetch('/api/' + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  } catch { throw new Error(NO_WRITER) }
+  const text = await res.text()
+  let json: any = null
+  try { json = JSON.parse(text) } catch { json = null }
+  if (!json || typeof json.ok !== 'boolean') throw new Error(NO_WRITER)
+  if (!json.ok) throw new Error(json.error || 'That did not save.')
+  return json
+}
+
+export type LocalApi = typeof api

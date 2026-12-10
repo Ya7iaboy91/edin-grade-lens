@@ -1,34 +1,32 @@
-// Reading a grade file in the browser, the way the several shapes a Brightspace (D2L) export
-// comes in are all read: the student block (Org Defined ID / Username / First Name / Last Name /
-// Email, in any order and any spelling), then one column per graded item. An item column may carry
-// its maximum in the header ("Midterm Points Grade <Numeric MaxPoints:20>"), in brackets
-// ("Midterm (20)"), in a sibling "Midterm Max Points" column, or not at all.
+// Reading a grade file in the browser: the same rules as scripts/build-data.mjs, widened so the
+// several shapes a Brightspace (D2L) export comes in are all read the same way.
 //
-// A gradebook also writes columns that are not items: the group a student is in, the subtotal
-// numerator/denominator pairs, the calculated and adjusted final grade, and the End-of-Line
-// Indicator. Those are read and left out, never counted as assessments.
-//
-// A plain sheet (first column the student, every other column an assessment) still works.
+// One file is one course. Two families are understood:
+//  1. a Brightspace export: it has the student block (Org Defined ID / Username / First Name /
+//     Last Name / Email in any order and any spelling) and one column per graded item. An item
+//     column may carry its maximum in the header ("Midterm Points Grade <Numeric MaxPoints:20>"),
+//     in brackets ("Midterm (20)"), in a sibling "Midterm Max Points" column, or not at all;
+//  2. a plain sheet: the first column is the student, every other column an assessment.
+// Anything malformed throws with the file name and line, the way the data build fails.
 
-export type Item = { name: string; category: string | null; max_points: number; is_bonus: boolean; sort_order: number }
-export type Student = { email: string; name: string | null; group: string | null }
-export type Score = { email: string; assessment: string; points: number }
-export type Parsed = {
-  code: string
+export type ParsedItem = { col: number; name: string; max_points: number; category: string | null; is_bonus: boolean; weight?: number }
+export type ParsedStudent = { email: string; full_name: string; group: string | null; scores: Record<string, number> }
+export type ParsedCourse = {
+  file: string
   name: string
-  term: string | null
-  // false when the file name carried no course code, so the code is only a stand-in until the
-  // teacher picks the course it belongs to
-  code_from_file: boolean
-  items: Item[]
-  students: Student[]
-  scores: Score[]
-  ignored: string[]
-  skipped: number
-  blanks: number
-  zeros: number
-  weights: boolean
-  guessed: string[]
+  code: string
+  term: string
+  instructor: string
+  max_total: number
+  cap_total: boolean
+  credit_hours: number | null
+  weighted: boolean
+  items: ParsedItem[]
+  students: ParsedStudent[]
+  // items whose maximum was not in the file and had to default to 100
+  guessed_max: string[]
+  // columns that held names or IDs rather than marks, ignored instead of read as assessments
+  skipped_text: string[]
 }
 
 // Header names are compared after this: "Org Defined ID", "OrgDefinedId" and "org_defined_id" are
@@ -37,24 +35,20 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
 
 // Columns that identify a student rather than hold a mark.
 const META_KEYS = new Set([
-  'orgdefinedid', 'orgid', 'username', 'userid', 'firstname', 'lastname', 'email', 'emailaddress',
+  'orgdefinedid', 'orgid', 'username', 'userid', 'firstname', 'lastname', 'email', 'e-mail',
   'student', 'studentname', 'studentid', 'name', 'fullname', 'section', 'group', 'role',
   'enrollment', 'id', 'campus', 'program', 'gradelevel', 'status',
 ])
 const isMeta = (h: string) => META_KEYS.has(norm(h))
 
-// Columns the gradebook computes itself, and the End-of-Line marker: read, never counted.
+// Columns a gradebook computes itself: read, never counted, the totals are recomputed from the items.
 const IGNORED = /^(total|total \(|totals|average|avg|mean|final grade|grade|overall|subtotal|.* subtotal.*|end-of-line indicator)$/i
-const IGNORED_NORM = /(^total$|^totals$|^average$|^avg$|^mean$|^grade$|^overall$|^subtotal$|finalcalculatedgrade|finaladjustedgrade|calculatedgrade|adjustedgrade|finalgrade|endofline|endofcline)/
+const IGNORED_NORM = /(^total$|^totals$|^average$|^avg$|^mean$|^grade$|^overall$|^subtotal$|finalcalculatedgrade|finaladjustedgrade|calculatedgrade|adjustedgrade|finalgrade|endofcline|endofline)/
 const isIgnored = (h: string) => IGNORED.test(h.trim()) || IGNORED_NORM.test(norm(h))
-
-// A group column ("Project Groups", "Course Project") names the team, never a mark.
-const isGroupHeader = (h: string) => /^(group|groups|projectgroups?|projectgroup|courseproject|groupmembership|section)$/.test(norm(h))
 
 const BS_ITEM = /^(.+?) Points Grade <Numeric MaxPoints:([\d.]+)(?: Category:([^>]+))?>$/
 const BS_POINTS = /^(.+?)\s+Points Grade\b/i
 const PLAIN_MAX = /^(.*?)\s*\((\d+(?:\.\d+)?)\)$/
-const EMAIL_RE = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/
 
 const fail = (msg: string): never => { throw new Error(msg) }
 
@@ -93,7 +87,7 @@ function parseCsv(text: string, file: string) {
     }
     if (ch === '"') { quoted = true; continue }
     if (ch === ',') { row.push(field); field = ''; continue }
-    if (ch === '\r') { if (text[i + 1] === '\n') i++; endRow(); continue }
+    if (ch === '\r') { if (text[i + 1] === '\n') i++; endRow(); continue }   // CRLF and a lone CR both end a row
     if (ch === '\n') { endRow(); continue }
     field += ch
   }
@@ -104,59 +98,16 @@ function parseCsv(text: string, file: string) {
 
 function guessCategory(name: string): string | null {
   const n = name.toLowerCase()
-  const table: [string, string][] = [['quiz', 'Quizzes'], ['assignment', 'Assignments'], ['midterm', 'Exams'],
-    ['final', 'Exams'], ['exam', 'Exams'], ['project', 'Project'], ['participation', 'Participation'],
-    ['lab', 'Labs'], ['reflection', 'Class work'], ['attendance', 'Class work']]
-  for (const [k, v] of table) if (n.includes(k)) return v
+  for (const [k, v] of [['quiz', 'Quizzes'], ['assignment', 'Assignments'], ['midterm', 'Exams'], ['final', 'Exams'], ['exam', 'Exams'], ['project', 'Project'], ['participation', 'Participation'], ['lab', 'Labs'], ['reflection', 'Class work'], ['attendance', 'Class work']] as [string, string][]) if (n.includes(k)) return v
   return null
 }
 
-// ---------- the course's name and code, from the file name ----------
-// A Brightspace export writes the course into the file name and never into the file itself, so the
-// name has to come from there: the file name with the export's own furniture taken off (the
-// section code _LEC_01, "GradesExport", the date-and-hash tail). A course code written in the name
-// (STAT2240, STAT 2240, AMS-1910) becomes the short code. When the name carries no code at all,
-// the letters of the name stand in and code_from_file says it is a stand-in.
-const EXPORT_TAIL = /(?:[_\-\s]+(?:LEC|LAB|SEC|SEM|TUT|GRP)[_\-\s]*\d*.*|grades?[_\-\s]*export.*|gradebook.*|grades?[_\-\s]*\d{4}.*)$/i
-const CODE_JOINED = /^([A-Za-z]{2,6})-?(\d{2,5}[A-Za-z]?)$/
-const CODE_SPLIT = /^[A-Za-z]{2,6}$/
-const TERM_WORD = /^(fall|winter|spring|summer)(\d{4})?$/i
-const FURNITURE = new Set(['grade', 'grades', 'gradebook', 'export', 'exports', 'report', 'reports', 'marks',
-  'brightspace', 'd2l', 'course', 'courses', 'roster', 'csv', 'sheet', 'file', 'copy', 'rebuild',
-  'redacted', 'all', 'students'])
-
-export function courseFromFileName(file: string): { name: string; code: string; term: string | null; code_from_file: boolean } {
-  const stem = file.replace(/\.csv$/i, '').trim()
-  const words = (stem.split(EXPORT_TAIL)[0] || stem).replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
-  // a leading bare number is an index the name was saved with, never part of a course's name
-  if (words.length > 1 && /^\d{1,3}$/.test(words[0])) words.shift()
-  let code = ''
-  const joined = words.findIndex(w => CODE_JOINED.test(w))
-  if (joined >= 0) {
-    const m = CODE_JOINED.exec(words[joined])!
-    code = `${m[1].toUpperCase()} ${m[2].toUpperCase()}`
-    words.splice(joined, 1)
-  } else if (words.length > 1 && CODE_SPLIT.test(words[0]) && /^\d{2,5}[A-Za-z]?$/.test(words[1])) {
-    code = `${words[0].toUpperCase()} ${words[1].toUpperCase()}`
-    words.splice(0, 2)
-  }
-  let term: string | null = null
-  const at = words.findIndex(w => TERM_WORD.test(w))
-  if (at >= 0) {
-    const m = TERM_WORD.exec(words[at])!
-    const year = m[2] ?? (/^\d{4}$/.test(words[at + 1] ?? '') ? words[at + 1] : '')
-    term = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() + (year ? ' ' + year : '')
-    words.splice(at, year && !m[2] ? 2 : 1)
-  }
-  const kept = words.filter(w => !FURNITURE.has(w.toLowerCase()) && !/^\d{3,}$/.test(w) && !/^[0-9a-f]{6,}$/i.test(w))
-  const name = kept.join(' ') || code || stem
-  return { name, code: code || name.split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 4), term, code_from_file: code !== '' }
-}
-
 // ---------- one file ----------
-export function parseGradeFile(file: string, text: string): Parsed {
+export function parseCourseFile(file: string, text: string): ParsedCourse {
   const rows = parseCsv(text, file)
-  if (rows.length < 2) fail('The file needs a header row and at least one student row.')
+  if (rows.length < 2) {
+    fail(`${file}: no data rows (a course needs a header and at least one student). If the file came from a spreadsheet, save it again as CSV UTF-8.`)
+  }
   const head = rows[0].cells.map(h => h.trim())
   const keys = head.map(norm)
 
@@ -166,146 +117,182 @@ export function parseGradeFile(file: string, text: string): Parsed {
   const isBrightspace = hasKey('orgdefinedid') || hasKey('orgid') || hasKey('username') || hasKey('studentid') ||
     (hasKey('firstname') && hasKey('lastname')) || (hasKey('lastname') && hasKey('firstname'))
 
+  // Where the student's own fields live.
   const colOf = (...names: string[]) => { for (const n of names) { const i = keys.indexOf(n); if (i >= 0) return i } return -1 }
-  const cFirst = colOf('firstname'), cLast = colOf('lastname')
-  const cFull = colOf('studentname', 'fullname', 'student', 'name')
-  const cId = colOf('orgdefinedid', 'orgid', 'studentid', 'username')
-  const isWeightRow = (cells: string[]) => /^weights?( %)?$/i.test((cells[0] || '').trim())
-  const weightRow = rows.find(r => isWeightRow(r.cells))
-  const dataRows = rows.slice(1).filter(r => !isWeightRow(r.cells))
+  const cFirst = colOf('firstname'), cLast = colOf('lastname'), cEmail = colOf('email')
+  const cFull = colOf('studentname', 'fullname', 'student', 'name'), cId = colOf('orgdefinedid', 'orgid', 'studentid', 'username')
+  const cGroup = colOf('group', 'section')
 
-  // A column whose cells are words is a student detail (a group, a cohort), never a mark.
-  const colIsText = (i: number) => {
-    let text = 0
-    for (const r of dataRows) {
-      const v = (r.cells[i] ?? '').trim()
-      if (v === '') continue
-      if (Number.isFinite(Number(v))) return false
-      text++
-    }
-    return text > 0
-  }
-  const colLooksLikeEmail = (i: number) => dataRows.some(r => EMAIL_RE.test((r.cells[i] ?? '').trim()))
-
-  // The student's email: the Email column first, then any column that holds addresses, then a
-  // Username or Org Defined ID that is one. Username is a handle ("#atkhattab"), not an address.
-  const emailCols = keys.map((k, i) => ({ k, i })).filter(x => x.k === 'email' || x.k === 'emailaddress').map(x => x.i)
-  const emailFallback = keys.map((k, i) => i).filter(i => !emailCols.includes(i) && colLooksLikeEmail(i))
-  const emailOrder = [...emailCols, ...emailFallback]
-
-  // The group column: the header says so, or the cells read "Group 3".
-  let cGroup = colOf('group', 'section')
-  if (cGroup < 0) {
-    const g = keys.findIndex((k, i) => i > 0 && isGroupHeader(k) && colIsText(i))
-    if (g >= 0) cGroup = g
+  // A "Midterm Max Points" column carries the maximum for the item column beside it.
+  const maxColOf = (name: string) => {
+    const want = norm(name) + 'maxpoints'
+    const i = keys.indexOf(want)
+    if (i >= 0) return i
+    const j = keys.indexOf(norm(name) + 'max')
+    return j
   }
 
-  const ignored: string[] = []
-  const items: Item[] = []
-  const itemCols: { col: number; item: Item }[] = []
+  const items: ParsedItem[] = []
   const guessed: string[] = []
-  const seen = new Set<string>()
+  const skipped: string[] = []
+  let firstDataRow = 1
 
   if (isBrightspace) {
-    // A "Midterm Max Points" column carries the maximum for the item column beside it.
-    const maxColOf = (name: string) => {
-      const i = keys.indexOf(norm(name) + 'maxpoints')
-      return i >= 0 ? i : keys.indexOf(norm(name) + 'max')
+    // A column of names or IDs is never an assessment, even when its header is one we do not know.
+    const dataRows = rows.slice(1).filter(r => !/^weights?( %)?$/i.test((r.cells[0] || '').trim()))
+    const colIsText = (i: number) => {
+      let text = 0
+      for (const r of dataRows) {
+        const v = (r.cells[i] ?? '').trim()
+        if (v === '') continue
+        if (Number.isFinite(Number(v))) return false
+        text++
+      }
+      return text > 0
     }
     for (let i = 0; i < head.length; i++) {
       const h = head[i]
-      if (!h) { ignored.push('(an empty column)'); continue }
-      if (i === cGroup || isMeta(h) || isIgnored(h)) { ignored.push(h); continue }
+      if (!h) continue
+      if (isMeta(h)) continue
+      if (isIgnored(h)) continue
       let name = '', max: number | null = null, category: string | null = null
       const m = BS_ITEM.exec(h)
       const p = BS_POINTS.exec(h)
       if (m) {
         name = m[1].trim(); max = Number(m[2]); category = m[3] ? m[3].trim() : guessCategory(name)
       } else if (p) {
+        // "... Points Grade" with the maximum written somewhere else, or nowhere
         name = p[1].trim()
         const mi = maxColOf(name)
-        const v = mi >= 0 ? Number((rows[1]?.cells[mi] ?? '').trim()) : NaN
-        if (Number.isFinite(v) && v > 0) max = v
+        if (mi >= 0 && Number.isFinite(Number((rows[1]?.cells[mi] ?? '').trim()))) max = Number((rows[1].cells[mi] || '').trim())
         category = guessCategory(name)
       } else {
         const b = PLAIN_MAX.exec(h)
-        // an unknown header whose cells are words is a detail column, not an assessment
-        if (!b && colIsText(i)) { ignored.push(h); continue }
+        if (!b && colIsText(i)) { skipped.push(h); continue }
         name = (b ? b[1] : h).trim()
         if (b) max = Number(b[2])
         category = guessCategory(name)
       }
-      if (!name) { ignored.push(h); continue }
+      if (!name) continue
       if (max === null) {
         const mi = maxColOf(name)
         const v = mi >= 0 ? Number((rows[1]?.cells[mi] ?? '').trim()) : NaN
-        if (Number.isFinite(v) && v > 0) max = v
-        else { max = 100; guessed.push(name) }
+        max = Number.isFinite(v) && v > 0 ? v : 100
+        if (!(Number.isFinite(v) && v > 0)) guessed.push(name)
       }
-      const key = name.toLowerCase()
-      if (seen.has(key)) fail('The file has two columns named "' + name + '". Rename one of them and upload again.')
-      seen.add(key)
-      const item: Item = { name, category, max_points: max, is_bonus: /bonus|extra credit/i.test(name), sort_order: items.length + 1 }
-      items.push(item)
-      itemCols.push({ col: i, item })
+      if (!Number.isFinite(max) || max <= 0) fail(`${file}: item "${name}" has max points "${max}", which is not a positive number`)
+      items.push({ col: i, name, max_points: max, category, is_bonus: /bonus/i.test(name) })
     }
+    if (!items.length) fail(`${file}: no graded item columns were found after the student columns (${head.filter(h => !isMeta(h)).join(', ') || 'none'})`)
   } else {
-    // plain sheet: the first column is the student, the rest are assessments
+    // plain sheet: first column is the student, the rest are assessments
     for (let i = 1; i < head.length; i++) {
       const h = head[i]
-      if (!h) { ignored.push('(an empty column)'); continue }
-      if (i === cGroup || isMeta(h)) { ignored.push(h); continue }
+      if (!h) fail(`${file}: column ${i + 1} has no header`)
+      if (isMeta(h)) continue
       const m = PLAIN_MAX.exec(h)
       const name = (m ? m[1] : h).trim()
-      if (isIgnored(h) || isIgnored(name)) { ignored.push(h); continue }
-      if (!name) { ignored.push(h); continue }
+      if (isIgnored(name) || isIgnored(h)) continue
       const max = m ? Number(m[2]) : 100
-      if (!Number.isFinite(max) || max <= 0) fail('"' + h + '" has a max points value that is not a positive number.')
-      const key = name.toLowerCase()
-      if (seen.has(key)) fail('The file has two columns named "' + name + '". Rename one of them and upload again.')
-      seen.add(key)
-      const item: Item = { name, category: guessCategory(name), max_points: max, is_bonus: /bonus|extra credit/i.test(name), sort_order: items.length + 1 }
-      items.push(item)
-      itemCols.push({ col: i, item })
+      if (!Number.isFinite(max) || max <= 0) fail(`${file}: assessment "${h}" has a max points value of "${m ? m[2] : ''}", which is not a positive number`)
+      if (!name) fail(`${file}: column ${i + 1} has a max but no name ("${h}")`)
+      items.push({ col: i, name, max_points: max, category: guessCategory(name), is_bonus: /bonus|extra credit/i.test(name) })
     }
+    if (!items.length) fail(`${file}: no assessment columns after the student column`)
+    firstDataRow = 1
   }
-  if (items.length === 0) throw new Error('No grade columns were found. Every column after the student details should be an item with its full mark, like "Quiz 1 (20)" or "Quiz 1 Points Grade <Numeric MaxPoints:20>".')
 
-  const students: Student[] = []
-  const scores: Score[] = []
-  const seenEmail = new Set<string>()
-  let skipped = 0
-  let blanks = 0
-  let zeros = 0
-  for (const { cells, line } of rows.slice(1)) {
-    if (isWeightRow(cells)) continue
-    let rawEmail = ''
-    for (const i of emailOrder) { const v = (cells[i] ?? '').trim(); if (EMAIL_RE.test(v)) { rawEmail = v; break } }
-    const email = rawEmail.toLowerCase()
-    if (!EMAIL_RE.test(email)) { skipped++; continue }
-    if (seenEmail.has(email)) continue
-    seenEmail.add(email)
-    const first = cFirst >= 0 ? (cells[cFirst] || '').trim() : ''
-    const last = cLast >= 0 ? (cells[cLast] || '').trim() : ''
-    const named = cFull >= 0 ? (cells[cFull] || '').trim() : ''
-    const full = ([first, last].filter(Boolean).join(' ') || named || (cId >= 0 ? (cells[cId] || '').trim() : '')).trim()
+  // duplicate assessment names in one file
+  const seenName = new Map<string, number>()
+  for (const it of items) {
+    const k = it.name.toLowerCase()
+    if (seenName.has(k)) fail(`${file}: the assessment "${it.name}" appears twice (columns ${seenName.get(k)! + 1} and ${it.col + 1}). Rename one of them.`)
+    seenName.set(k, it.col)
+  }
+
+  // weights: a row whose first cell is "Weight"
+  let weights: Record<string, number> | null = null
+  const weightRow = rows.find(r => /^weights?( %)?$/i.test((r.cells[0] || '').trim()))
+  if (weightRow) {
+    weights = {}
+    for (const it of items) {
+      const raw = (weightRow.cells[it.col] || '').trim()
+      if (raw === '') fail(`${file}: the Weight row has no weight for "${it.name}" (line ${weightRow.line})`)
+      const v = Number(raw)
+      if (!Number.isFinite(v) || v < 0) fail(`${file}: the Weight row has "${raw}" for "${it.name}", which is not a number of 0 or more`)
+      weights[it.name] = v
+    }
+    const totalW = Object.values(weights).reduce((t, v) => t + v, 0)
+    if (Math.abs(totalW - 100) > 0.001) fail(`${file}: the weights add up to ${totalW}, not 100. Fix them, or remove them to weight by points.`)
+    for (const it of items) it.weight = weights[it.name]
+  }
+
+  // who a row belongs to
+  const idOf = (cells: string[]): { email: string; name: string; group: string | null } => {
     const group = cGroup >= 0 ? ((cells[cGroup] || '').trim() || null) : null
-    students.push({ email, name: full || null, group })
-    for (const ic of itemCols) {
-      const cell = (cells[ic.col] || '').trim()
-      if (cell === '') { blanks++; continue }
-      const num = Number(cell.replace(/,/g, ''))
-      if (!isFinite(num)) fail('"' + cell + '" in column "' + ic.item.name + '" is not a number (line ' + line + ').')
-      if (num === 0) zeros++
-      scores.push({ email, assessment: ic.item.name, points: num })
+    if (isBrightspace) {
+      const first = cFirst >= 0 ? (cells[cFirst] || '').trim() : ''
+      const last = cLast >= 0 ? (cells[cLast] || '').trim() : ''
+      const full = cFull >= 0 ? (cells[cFull] || '').trim() : ''
+      const name = [first, last].filter(Boolean).join(' ').trim() || full || (cId >= 0 ? (cells[cId] || '').trim() : '')
+      const email = cEmail >= 0 ? (cells[cEmail] || '').trim().toLowerCase() : ''
+      return { email, name, group }
     }
+    const id = (cells[0] || '').trim()
+    if (!id) fail(`${file}: a row has an empty student column`)
+    return { email: cEmail >= 0 ? (cells[cEmail] || '').trim().toLowerCase() : '', name: id, group }
   }
-  if (students.length === 0) throw new Error('No student rows with an email address were found. The file needs an Email column.')
 
-  const meta = courseFromFileName(file)
+  // students and scores
+  const students: ParsedStudent[] = []
+  const seenEmail = new Map<string, number>()
+  rows.slice(firstDataRow).forEach(({ cells, line }) => {
+    if (cells[0] === undefined) return
+    if (weightRow && cells === weightRow.cells) return
+    if (cells.length !== head.length) fail(`${file}: line ${line} has ${cells.length} fields, the header has ${head.length}. The file is truncated or has a stray comma.`)
+    const id = idOf(cells)
+    if (!id.name) fail(`${file}: line ${line} has no student name`)
+    const email = id.email || id.name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@example.test'
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail(`${file}: line ${line} has "${id.email}", which is not an email address`)
+    if (seenEmail.has(email)) fail(`${file}: ${email} appears twice (lines ${seenEmail.get(email)} and ${line})`)
+    seenEmail.set(email, line)
+    const scores: Record<string, number> = {}
+    for (const it of items) {
+      const raw = (cells[it.col] || '').trim()
+      if (raw === '') continue                                   // blank = no score, not a zero
+      const v = Number(raw)
+      if (!Number.isFinite(v)) fail(`${file}: line ${line}, "${it.name}" has "${raw}", which is not a number`)
+      if (v < 0) fail(`${file}: line ${line}, "${it.name}" is ${v}; a score cannot be negative`)
+      if (v > it.max_points) {
+        const looksLikeId = /^\d{6,}$/.test(raw)
+        fail(`${file}: line ${line}, "${it.name}" is ${v} but the assessment is out of ${it.max_points}.` +
+          (looksLikeId ? ` That value looks like a student ID, so the column "${it.name}" is probably a student detail this file's export did not label as one.` : ''))
+      }
+      scores[it.name] = v
+    }
+    students.push({ email, full_name: id.name, group: id.group, scores })
+  })
+  if (!students.length) fail(`${file}: no students`)
+
+  const total = items.filter(i => !i.is_bonus).reduce((t, i) => t + i.max_points, 0)
+  if (total <= 0) fail(`${file}: the assessments add up to 0 points`)
+
+  // course metadata from the file name, the same way the data build derives it
+  const stem = file.replace(/\.csv$/i, '')
+  const derivedName = (stem.split(/_LEC_/i)[0] || stem).replace(/[_-]+/g, ' ').trim()
   return {
-    code: meta.code, name: meta.name, term: meta.term, code_from_file: meta.code_from_file,
-    items, students, scores, ignored, skipped, blanks, zeros,
-    weights: !!weightRow, guessed,
+    file,
+    name: derivedName,
+    code: derivedName.split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 4),
+    term: '',
+    instructor: '',
+    max_total: total,
+    cap_total: true,
+    credit_hours: null,
+    weighted: !!weights,
+    items,
+    students,
+    guessed_max: guessed,
+    skipped_text: skipped,
   }
 }
