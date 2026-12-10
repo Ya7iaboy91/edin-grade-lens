@@ -309,7 +309,7 @@ export function HistChart({ pct, mine, xLabel, title, tall }: { pct: number[]; m
 export function ClassTrend({ items }: { items: Assessment[] }) {
   const g = items.filter(a => a.graded_count > 0 && a.class_average_points !== null && a.max_points > 0)
   if (g.length === 0) return <p className="muted">No graded items yet.</p>
-  const k = g.length, W = 400, L = 40, R = 18, T = 46, rot = k > 4, B = rot ? 92 : 56, H = 212 + (rot ? 30 : 0), pw = W - L - R, ph = H - T - B
+  const k = g.length, W = 400, L = 40, R = 18, T = 46, rot = k > 4, B = rot ? 92 : 56, H = 246 + (rot ? 30 : 0), pw = W - L - R, ph = H - T - B
   const HEAD = 28, FOOT = 10   // headroom so a value label always has room above its point
   const x = (i: number) => k === 1 ? L + pw / 2 : L + 20 + i * (pw - 40) / (k - 1)
   const y = (p: number) => T + HEAD + (ph - HEAD - FOOT) * (1 - Math.min(100, Math.max(0, p)) / 100)
@@ -348,7 +348,7 @@ export function ClassTrend({ items }: { items: Assessment[] }) {
       <text x={4} y={T - 32} fontSize={12} fontWeight={700} fill="var(--cv-4b5a22)">Class average (%)</text>
       <polyline points={v.map((p, i) => `${x(i)},${y(p)}`).join(' ')} fill="none" stroke="var(--cv-4b5a22)" strokeWidth={3} />
       {v.map((p, i) => <circle key={i} cx={x(i)} cy={y(p)} r={5} fill="var(--cv-8b1e3f)" />)}
-      {labels.map(l => <text key={l.i} x={l.cx} y={l.cy} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-8b1e3f)" stroke="var(--cv-fffdf5)" strokeWidth={3} paintOrder="stroke">{pct1(v[l.i])}</text>)}
+      {labels.map(l => <text key={l.i} x={l.cx} y={l.cy} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-8b1e3f)" stroke="var(--card)" strokeWidth={3} paintOrder="stroke">{pct1(v[l.i])}</text>)}
       {g.map((a, i) => <text key={a.id} x={x(i)} y={T + ph + 16} fontSize={12} fill="var(--cv-4b4630)" textAnchor={rot ? 'end' : 'middle'} transform={rot ? `rotate(-35 ${x(i)} ${T + ph + 16})` : undefined}>{a.name}</text>)}
     </svg>
   )

@@ -347,14 +347,15 @@ html[data-mode="dark"] .themepick>small{color:#9a9684}
    the orange card stretching to their combined height */
 .hero2{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px;margin:12px 0 0;align-items:stretch}
 .hero2>.stats.heroonly{display:block;margin:0;min-width:0}
-.hero2 .stats.heroonly .stat.hero{grid-column:auto;height:100%;padding:18px 20px;display:grid;grid-template-columns:220px minmax(0,1fr);grid-template-rows:auto 1fr;gap:12px 20px;align-items:center}
-.hero2 .stat.hero>small{grid-column:1/-1}
+.hero2 .stats.heroonly .stat.hero{grid-column:auto;height:100%;display:grid;grid-template-columns:176px minmax(0,1fr);grid-template-rows:auto 1fr;gap:8px 22px;align-items:center;padding:14px 20px;grid-template-rows:auto 1fr auto;background:var(--hero-bg,var(--or2));color:var(--hero-ink,var(--ink));border:1px solid var(--hero-border,rgba(0,0,0,.06));border-radius:16px}
+.hero2 .stat.hero>small{grid-column:1/-1;color:var(--hero-label,var(--mute));font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
+.hero2 .stat.hero>small{grid-column:1;grid-row:1}
 .hero2col{display:grid;grid-auto-rows:1fr;gap:10px;min-width:0}
 .hero2col .stat{display:flex;flex-direction:column;justify-content:center}
 .stats.fourcards{grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0 0}
 .hero2 .herobody{grid-column:2;grid-row:2;display:flex;flex-direction:column;justify-content:center;gap:14px;min-width:0}
-.hero2 .stats.heroonly .stat .heronum b{display:block;font-size:56px;line-height:1;font-weight:800;letter-spacing:-.03em;color:var(--hero-ink,#FFFFFF)}
-.hero2 .stat.hero h4{font-size:24px;line-height:1.2;margin:0;font-weight:800;color:var(--hero-ink,#FFFFFF)}
+.hero2 .stats.heroonly .stat .heronum b{display:block;font-size:56px;line-height:1;font-weight:800;letter-spacing:-.03em;color:var(--hero-ink,#FFFFFF)!important}
+.hero2 .stat.hero h4{font-size:24px;line-height:1.2;margin:0;font-weight:800;color:var(--hero-ink,var(--ink))}
 .hero2 .stat.hero .heroline{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .hero2 .stat.hero .heroline .ranknum{font-size:1.5em;line-height:0;font-weight:800;letter-spacing:-.02em}
 .hero2 .stat.hero .heroline .ranknum .affix{font-size:.6em;font-weight:800;letter-spacing:0}
@@ -364,24 +365,21 @@ html[data-mode="dark"] .themepick>small{color:#9a9684}
 .hero2 .stat.hero .hero3 label .d{margin:0}
 .hero2 .stat.hero .hero3 b{text-align:left;font-size:18px!important;font-weight:800;color:var(--hero-ink,var(--ink))!important}
 .hero2 .stat.hero .hr-track{stroke:rgba(255,255,255,.3)}
-.hero2 .heroring-wrap{grid-column:1;grid-row:2;position:relative;width:176px;height:176px;display:grid;place-items:center}
+.hero2 .heroring-wrap{grid-column:1;grid-row:2/4;position:relative;width:176px;height:176px;display:grid;place-items:center;justify-self:center}
 .hero2 .heroring circle{stroke-width:9;fill:none}
 .hero2 .heroring{position:absolute;inset:0;width:100%;height:100%}
 .hero2 .heronum{position:relative;text-align:center;line-height:1}
 @media (max-width:700px){
   .hero2{grid-template-columns:1fr}
   .stats.fourcards{grid-template-columns:1fr 1fr}
-  .hero2 .stats.heroonly .stat .heronum b{font-size:46px}
-  .hero2 .heroring-wrap{width:150px;height:150px}
-  .hero2 .stat.hero .hero3{gap:6px}
-  .hero2 .stat.hero .hero3 span{font-size:10px}
-  .hero2 .stat.hero .hero3 b{font-size:20px!important}
+  .hero2 .stats.heroonly .stat .heronum b{font-size:34px}
+  .hero2 .heroring-wrap{width:132px;height:132px}
+  .hero2 .stat.hero .hero3{gap:6px 14px}
   .hero2 .stat.hero .hero3 label{display:flex;align-items:center;gap:6px;white-space:nowrap;line-height:1.2}
 .hero2 .stat.hero .hero3 label .d{margin:0}
 }
 
-.hero2 .stat.hero .herobody{align-self:stretch}
-.hero2 .stat.hero .heroletter{justify-self:end;align-self:end;font-size:42px;line-height:1;font-weight:800;letter-spacing:0;text-align:center;padding:6px 16px;border-radius:10px;background:var(--hero-badge-bg,var(--or));color:var(--hero-badge-ink,#FFFFFF);margin:0;margin-top:auto}
+.hero2 .stat.hero .heroletter{grid-column:2;grid-row:3;justify-self:end;align-self:end;font-size:42px;line-height:1;font-weight:800;letter-spacing:0;text-align:center;padding:6px 16px;border-radius:10px;background:var(--hero-badge-bg,var(--or));color:var(--hero-badge-ink,#FFFFFF)}
 
 /* ---- editing on screen: credit hours, course options, roster, course files ---- */
 .tabrow{display:flex;align-items:center;gap:12px}

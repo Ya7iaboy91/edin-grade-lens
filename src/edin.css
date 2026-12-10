@@ -295,7 +295,7 @@ html[data-edin] .stat.hero .d.lost{background:#8f0d40}
 html[data-edin] .stat.hero .d.rem{background:#ffffff4d}
 html[data-edin] .stat.hero .hr-got{stroke:#fff}
 html[data-edin] .stat.hero .hr-lost{stroke:#8f0d40}
-html[data-edin] .stat.hero .hr-track{stroke:rgba(255,255,255,.3)}
+html[data-edin] .stat.hero .hr-track{stroke:#8c93c8}
 html[data-edin] .stat.hero .hr-pct,html[data-edin] .stat.hero .hr-sub{fill:#fff}
 html[data-edin] .stat.hero .segring path{fill:#ffffff38}
 html[data-edin] .stat.hero .segring g.sweep path:first-child{fill:#fff}
@@ -377,16 +377,16 @@ html[data-edin]{--hero-bg:#0E156B;--hero-ink:#FFFFFF;--hero-label:rgba(255,255,2
 html[data-edin] .hero2 .stats.heroonly .stat.hero{padding:14px 20px;grid-template-columns:176px minmax(0,1fr);row-gap:8px}
 html[data-edin] .hero2 .stat.hero>small{letter-spacing:.09em}
 html[data-edin] .hero2 .stat.hero .herobody{gap:12px;justify-content:center}
-html[data-edin] .hero2 .stat.hero .hero3{padding-top:12px;gap:6px 22px}
-html[data-edin] .hero2 .stat.hero h4,html[data-edin] .hero2 .stat.hero .hero3 span,html[data-edin] .hero2 .stat.hero .hero3 b{color:#fff!important}
+html[data-edin] .hero2 .stat.hero .hero3{padding-top:12px;gap:6px 20px}
+html[data-edin] .hero2 .stat.hero h4,html[data-edin] .hero2 .stat.hero .hero3 span{color:#fff!important}
 html[data-edin] .hero2 .stat.hero .hero3 b{font-size:18px!important}
 html[data-edin] .hero2 .stat.hero .hr-pct,html[data-edin] .hero2 .stat.hero .hr-sub{fill:#fff}
 html[data-edin] .hero2 .stat.hero .heronum b{color:#fff}
-html[data-edin] .hero2col .stat.teal{background:#f8e9f0;border-color:#e9c6d5}
-html[data-edin] .hero2col .stat.teal small,html[data-edin] .hero2col .stat.teal b{color:#8f0d40}
+html[data-edin] .hero2col .stat.teal{background:#eaecf6;border-color:#d9dbe6}
+html[data-edin] .hero2col .stat.teal small,html[data-edin] .hero2col .stat.teal b{color:#0e156b}
 html[data-edin] .hero2 .stat small,html[data-edin] .hero2 .trendcard small{color:#5f5a72}
 html[data-edin] .hero2 .stat em,html[data-edin] .hero2 .trendcard em{color:#8f0d40!important}
-html[data-edin] .hero2col .stat.teal small,html[data-edin] .hero2col .stat.teal b,html[data-edin] .hero2col .stat.teal b span,html[data-edin] .hero2col .stat.teal .note{color:#8f0d40!important}
+html[data-edin] .hero2col .stat.teal small,html[data-edin] .hero2col .stat.teal b,html[data-edin] .hero2col .stat.teal b span,html[data-edin] .hero2col .stat.teal .note{color:#0e156b!important}
 html[data-edin] .hero2col .stat.teal em{color:#8f0d40!important}
 html[data-edin] .stats.fourcards .stat{background:#fff;border:1px solid #D9DBE6}
 html[data-edin] .stats.fourcards .stat small{color:#5f5a72!important}
