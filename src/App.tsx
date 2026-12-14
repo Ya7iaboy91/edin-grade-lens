@@ -942,7 +942,10 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
   const meanPts = all.length ? all.reduce((t, x) => t + x, 0) / all.length : null
   // the weight: the course total counts as COURSE_TOTAL points, so an item's own maximum is its share
   // of it; a Weight row in the file wins where there is one
-  const COURSE_TOTAL = 100
+  // the weight is the item's share of the course's full points, the same figure whether or not the
+  // rest of the course has been graded yet; the running total below divides by what has been scored
+  const fullTotal = (v.assessments ?? []).filter(x => !x.is_bonus).reduce((t, x) => t + x.max_points, 0)
+  const COURSE_TOTAL = fullTotal > 0 ? fullTotal : 100
   const hiPts = all.length ? Math.max(...all) : null
   const loPts = all.length ? Math.min(...all) : null
   // the two percentiles come back in points; show them the same way as every other score card
@@ -973,7 +976,7 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
       <div className="kpi"><small>Max points</small><b>{max ? n2(max) : 'not set'}</b></div>
       {a.is_bonus
         ? <div className="kpi"><small>Bonus</small><b>outside the total</b></div>
-        : <div className="kpi"><small>Weight</small><b>{n2(a.weight !== null ? a.weight : 100 * max / COURSE_TOTAL)}%</b></div>}
+        : <div className="kpi" title={'Share of the course\'s full ' + n2(COURSE_TOTAL) + ' points, not of what has been graded so far.'}><small>Weight</small><b>{n2(a.weight !== null ? a.weight : 100 * max / COURSE_TOTAL)}%</b></div>}
       {/* the whole class, not the graded count the card below already carries, and labelled as the
           class size so the two can never be read as the same number */}
       <div className="kpi"><small>Class size</small><b>{classSize}</b></div>
@@ -1092,7 +1095,7 @@ function RailCourses({ current }: { current?: number }) {
 // second copy of the grades table. The course's own code (the same label the course list shows) is the
 // parent row and the items hang under it as children, so the rail reads as one tree, not a flat group.
 function CourseItems({ id, at }: { id: number; at?: number }) {
-  const [items, setItems] = useState<string[] | null>(null)
+  const [items, setItems] = useState<{ name: string; category: string }[] | null>(null)
   const [label, setLabel] = useState<string | null>(() => {
     const c = coursesCache?.find(x => x.id === id)
     return c ? courseCode(c.name, c.code) : null
@@ -1108,7 +1111,7 @@ function CourseItems({ id, at }: { id: number; at?: number }) {
         const ov = await api.teacherOverview(id)
         const first = ov.students[0]
         const v = first ? await api.teacherViewAs(id, first.student_id) : null
-        if (live) setItems((v?.assessments ?? []).map(a => a.name))
+        if (live) setItems((v?.assessments ?? []).map(a => ({ name: a.name, category: a.category || '' })))
       } catch { if (live) setItems([]) }
     })()
     return () => { live = false }
@@ -1118,7 +1121,21 @@ function CourseItems({ id, at }: { id: number; at?: number }) {
     <div className="railkids">
       {items === null ? <div className="railempty">Loading...</div>
         : !items.length ? <div className="railempty">No items yet. They appear here once the course's grade file carries assessments.</div>
-        : items.map((n, i) => <button key={n + i} className={i === at ? 'on' : ''} onClick={() => { location.hash = '/item/' + id + '/' + i }}>{n}</button>)}
+        : (() => {
+          // one group per category, in the order the categories first appear, so the rail reads as the
+          // course's own structure. An item with no category goes into its own group rather than
+          // disappearing.
+          const order: string[] = []
+          items.forEach(it => { if (!order.includes(it.category)) order.push(it.category) })
+          return order.map(cat => {
+            const rows = items.map((it, i) => ({ it, i })).filter(r => r.it.category === cat)
+            const tint = cat ? 't' + (order.filter(Boolean).indexOf(cat) % 4) : 'none'
+            return <div key={cat || '(none)'} className={'railgrp ' + tint}>
+              <div className="railghead">{cat || 'No category'}</div>
+              {rows.map(r => <button key={r.it.name + r.i} className={r.i === at ? 'on' : ''} onClick={() => { location.hash = '/item/' + id + '/' + r.i }}>{r.it.name}</button>)}
+            </div>
+          })
+        })()}
     </div>
   </div>
 }

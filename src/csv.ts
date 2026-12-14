@@ -9,7 +9,7 @@
 //  2. a plain sheet: the first column is the student, every other column an assessment.
 // Anything malformed throws with the file name and line, the way the data build fails.
 
-export type ParsedItem = { col: number; name: string; max_points: number; category: string | null; is_bonus: boolean; weight?: number }
+export type ParsedItem = { col: number; name: string; max_points: number; category: string | null; is_bonus: boolean; weight?: number; guessedCat?: boolean }
 export type ParsedStudent = { email: string; full_name: string; group: string | null; scores: Record<string, number> }
 export type ParsedCourse = {
   file: string
@@ -174,23 +174,25 @@ export function parseCourseFile(file: string, text: string): ParsedCourse {
       if (!h) continue
       if (isMeta(h)) continue
       if (isIgnored(h)) continue
-      let name = '', max: number | null = null, category: string | null = null
+      let name = '', max: number | null = null, category: string | null = null, guessedCat = false
       const m = BS_ITEM.exec(h)
       const p = BS_POINTS.exec(h)
       if (m) {
-        name = m[1].trim(); max = Number(m[2]); category = m[3] ? m[3].trim() : guessCategory(name)
+        name = m[1].trim(); max = Number(m[2])
+        if (m[3]) category = m[3].trim()
+        else { category = guessCategory(name); guessedCat = true }
       } else if (p) {
         // "... Points Grade" with the maximum written somewhere else, or nowhere
         name = p[1].trim()
         const mi = maxColOf(name)
         if (mi >= 0 && Number.isFinite(Number((rows[1]?.cells[mi] ?? '').trim()))) max = Number((rows[1].cells[mi] || '').trim())
-        category = guessCategory(name)
+        category = guessCategory(name); guessedCat = true
       } else {
         const b = PLAIN_MAX.exec(h)
         if (!b && colIsText(i)) { skipped.push(h); continue }
         name = (b ? b[1] : h).trim()
         if (b) max = Number(b[2])
-        category = guessCategory(name)
+        category = guessCategory(name); guessedCat = true
       }
       if (!name) continue
       if (max === null) {
@@ -200,8 +202,13 @@ export function parseCourseFile(file: string, text: string): ParsedCourse {
         if (!(Number.isFinite(v) && v > 0)) guessed.push(name)
       }
       if (!Number.isFinite(max) || max <= 0) fail(`${file}: item "${name}" has max points "${max}", which is not a positive number`)
-      items.push({ col: i, name, max_points: max, category, is_bonus: /bonus/i.test(name) })
+      items.push({ col: i, name, max_points: max, category, is_bonus: /bonus/i.test(name), guessedCat })
     }
+    // When the export names categories itself, an item it leaves untagged has no category: guessing
+    // one from its name would invent a group the teacher never made. Guessing is only for files that
+    // carry no categories at all.
+    const named = items.some(it => it.category && !it.guessedCat)
+    if (named) for (const it of items) if (it.guessedCat) it.category = null
     if (!items.length) fail(`${file}: no graded item columns were found after the student columns (${head.filter(h => !isMeta(h)).join(', ') || 'none'})`)
   } else {
     // plain sheet: first column is the student, the rest are assessments
