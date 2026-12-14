@@ -238,7 +238,14 @@ button.primary{background:linear-gradient(180deg,#6f8a35,#4b6425);color:#fff}
 /* The Course Summary row: seven tiles, one row, every tile the same width and the same height - the
    height of the plain figures, not the taller card that carried a Save button. */
 .kpis.sumkpis{align-items:stretch;grid-auto-rows:1fr}
-.kpis.sumkpis > *:not(.lowlist){min-width:0;height:100%;min-height:82px}
+.kpis.sumkpis > *:not(.lowlist){min-width:0;height:100%;min-height:81px}
+/* every line inside the tile is held to the main page's tile height, so nothing pushes the row taller */
+.kpis.sumkpis .kpihead{height:18px;align-items:center}
+.kpis.sumkpis .kpihead .kpi-chev{line-height:1}
+.kpis.sumkpis .chedit input{height:25px;padding:0 6px}
+.kpis.sumkpis em{line-height:14px}
+/* wide screens: the tile is exactly the height of the main page's tiles */
+@media (min-width:1360px){.kpis.sumkpis > *:not(.lowlist){height:81px;min-height:81px}}
 @media (min-width:1100px){.kpis.sumkpis{grid-template-columns:repeat(7,minmax(0,1fr))!important}}
 @media (min-width:901px) and (max-width:1099px){.kpis.sumkpis{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 /* the credit hours tile keeps its field and saves on leaving it, so no button is drawn */
