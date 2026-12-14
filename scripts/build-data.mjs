@@ -192,7 +192,7 @@ function readFile_(file) {
   let meta = {}
   if (existsSync(metaFile)) {
     try { meta = JSON.parse(readFileSync(metaFile, 'utf8')) } catch (e) { fail(`${basename(metaFile)}: not valid JSON (${e.message})`) }
-    const allowed = ['code', 'name', 'term', 'instructor', 'max_total', 'cap_total', 'credit_hours', 'item_due', 'drop_lowest', 'drop_highest']
+    const allowed = ['code', 'name', 'term', 'instructor', 'max_total', 'cap_total', 'credit_hours', 'item_due', 'drop_lowest', 'drop_highest', 'item_category']
     for (const k of Object.keys(meta)) if (!allowed.includes(k)) fail(`${basename(metaFile)}: unknown field "${k}". Allowed: ${allowed.join(', ')}`)
   }
   // due dates this dashboard keeps itself: one date per assessment, by the assessment's name, in the
@@ -229,6 +229,17 @@ function readFile_(file) {
       if (v) dropHighest[k] = true
     }
   }
+  // the teacher's own category for an item, which wins over the file's column
+  const itemCategory = {}
+  if (meta.item_category !== undefined) {
+    if (typeof meta.item_category !== 'object' || meta.item_category === null || Array.isArray(meta.item_category)) fail(`${basename(metaFile)}: "item_category" must be an object of item name to category, like {"Participation Points": "Participation"}`)
+    const names = new Set(items.map(i => i.name))
+    for (const [k, v] of Object.entries(meta.item_category)) {
+      if (!names.has(k)) fail(`${basename(metaFile)}: "item_category" names "${k}", which is not an assessment in ${file}.`)
+      itemCategory[k] = String(v)
+    }
+  }
+  for (const it of items) if (itemCategory[it.name]) it.category = itemCategory[it.name]
   const course = {
     file,
     name: meta.name || derivedName,

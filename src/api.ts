@@ -71,6 +71,13 @@ let dropRules: Record<string, Record<string, number>> = (() => {
 function keepDropStore() { try { localStorage.setItem(DROP_KEY, JSON.stringify(dropRules)) } catch { /* the course file is still the record */ } }
 // The second mode: a category keeps only its best item. It and the number are exclusive, so a category
 // can never be both.
+// Manual category assignments: the teacher's own word beats the file's, and because it is kept by
+// course and item name it survives re-importing the same grade file.
+const CAT_KEY = 'sd-item-cat-v1'
+let catRules: Record<string, Record<string, string>> = (() => {
+  try { const v = JSON.parse(localStorage.getItem(CAT_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, Record<string, string>> : {} } catch { return {} }
+})()
+function keepCatStore() { try { localStorage.setItem(CAT_KEY, JSON.stringify(catRules)) } catch { /* the course file is still the record */ } }
 const HIGH_KEY = 'sd-drop-highest-v1'
 let highRules: Record<string, Record<string, boolean>> = (() => {
   try { const v = JSON.parse(localStorage.getItem(HIGH_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, Record<string, boolean>> : {} } catch { return {} }
@@ -294,7 +301,8 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
     if (existing) dropCourse(work, existing.id)
     const courseId = nextId++
     work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: parsed.credit_hours, weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } })
-    parsed.items.forEach((it, i) => work.assessments.push({ id: courseId * 1000 + i + 1, course_id: courseId, name: it.name, category: it.category, max_points: it.max_points, is_bonus: it.is_bonus, weight: it.weight ?? null, sort_order: i }))
+    const over = catRules[parsed.name] ?? {}
+    parsed.items.forEach((it, i) => work.assessments.push({ id: courseId * 1000 + i + 1, course_id: courseId, name: it.name, category: over[it.name] ?? it.category, max_points: it.max_points, is_bonus: it.is_bonus, weight: it.weight ?? null, sort_order: i }))
     for (const s of parsed.students) {
       let stu = byEmail.get(s.email)
       if (!stu) { stu = { id: 'st-' + hash12(s.email), email: s.email, full_name: s.full_name }; byEmail.set(s.email, stu); work.students.push(stu) }
@@ -553,6 +561,59 @@ export const api = {
         idle: drop > 0 && applied === 0,
       }
     })
+  },
+  // One reading per category, computed the same way the course total is: each student's score on the
+  // items that still count, as a percentage of those items' maximum, with the category's own rule
+  // applied. A category with no scored item comes back with n = 0 and no figures, so the page can say
+  // so rather than print a zero.
+  categoryStats: (id: number) => {
+    const course = data.courses.find(c => c.id === id)
+    if (!course) return []
+    const items = itemsOf.get(id) ?? []
+    const students = enrolled.get(id) ?? []
+    const names = [...new Set(items.filter(it => !it.is_bonus).map(it => it.category ?? ''))].filter(Boolean)
+    return names.map(name => {
+      const mine = items.filter(it => !it.is_bonus && (it.category ?? '') === name)
+      const pcts: number[] = []
+      for (const sid of students) {
+        const dropped = droppedFor(course, items, sid)
+        let pts = 0, kept = 0
+        for (const it of mine) {
+          const v = scoreOf.get(it.id + ':' + sid)
+          if (v === undefined || dropped.has(it.id)) continue
+          pts += v; kept += it.max_points
+        }
+        if (kept > 0) pcts.push(round(Math.min(100, 100 * pts / kept), 2))
+      }
+      return { name, items: mine.length, scored: mine.filter(it => scoresFor(it.id).length > 0).length, pcts }
+    })
+  },
+  // the categories as they stand for this course, in the order they first appear, and the items in each
+  categoriesOf: (id: number) => {
+    const items = (itemsOf.get(id) ?? []).filter(it => !it.is_bonus)
+    const names: string[] = []
+    for (const it of items) { const c = it.category ?? ''; if (c && !names.includes(c)) names.push(c) }
+    return { names, items: items.map(it => ({ name: it.name, category: it.category ?? '' })) }
+  },
+  // one item's category, set by hand. Empty means it goes back to having none.
+  setItemCategory: async (id: number, item: string, category: string) => {
+    const course = data.courses.find(c => c.id === id)
+    if (!course) throw new Error('That course is not loaded.')
+    const cat = String(category ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)
+    const it = (itemsOf.get(id) ?? []).find(x => x.name === item)
+    if (!it) throw new Error('That item is not in this course any more.')
+    it.category = cat || null
+    const map = { ...(catRules[course.name] ?? {}) }
+    if (cat) map[item] = cat
+    else delete map[item]
+    catRules[course.name] = map
+    keepCatStore()
+    try {
+      const r = await post('item-category', { courseId: course.id, courseName: course.name, item, category: cat })
+      return { message: r.message, inFile: true }
+    } catch (e) {
+      return { message: 'Kept in this browser only: ' + (e as Error).message, inFile: false }
+    }
   },
   // how many students lose this item to the rule: the line the item page shows under its title
   itemDropCount: (id: number, assessmentId: number) => {

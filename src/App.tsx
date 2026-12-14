@@ -505,6 +505,7 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
     <div className="sumcharts sumdonuts">{done !== null && <section className="panel progress pcompact"><h3>Course progress</h3><div className="ringrow"><SegRing pct={done} label={done + ' percent of the course is graded'} tip={gItems.length + ' of ' + (items ?? []).length + ' items graded so far'} /><ul className="dlegend"><li><span><b>{pct1(done)}</b> of the course is done</span></li><li><span><b>{gItems.length} of {(items ?? []).length}</b> items graded</span></li></ul></div></section>}
       <section className="panel"><h3>Students by quartile</h3><div className="ringrow"><SegQuart label="Share of students in each quartile group" parts={[{ v: o.students.filter(x => x.bucket === 'above Q3').length, c: 'var(--rq1)', d: 'var(--rq2)', name: 'Q4 (top)', tip: o.students.filter(x => x.bucket === 'above Q3').map(x => x.name || x.email).join('\n') }, { v: o.students.filter(x => x.bucket === 'Q2 to Q3').length, c: 'var(--rq3)', d: 'var(--rq4)', name: 'Q3', tip: o.students.filter(x => x.bucket === 'Q2 to Q3').map(x => x.name || x.email).join('\n') }, { v: o.students.filter(x => x.bucket === 'Q1 to Q2').length, c: 'var(--rq5)', d: 'var(--rq6)', name: 'Q2', tip: o.students.filter(x => x.bucket === 'Q1 to Q2').map(x => x.name || x.email).join('\n') }, { v: o.students.filter(x => x.bucket === 'below Q1').length, c: 'var(--rq7)', d: 'var(--rq8)', name: 'Q1 (bottom)', tip: o.students.filter(x => x.bucket === 'below Q1').map(x => x.name || x.email).join('\n') }]} center={String(o.students.filter(x => x.bucket !== 'no scores').length)} /><ul className="dlegend">{[['Q4 (top)', 'above Q3', 'var(--rq1)'], ['Q3', 'Q2 to Q3', 'var(--rq3)'], ['Q2', 'Q1 to Q2', 'var(--rq5)'], ['Q1 (bottom)', 'below Q1', 'var(--rq7)']].map(([nm, bk, c], qi) => { const n = o.students.filter(x => x.bucket === bk).length, st = pcts.length ? stats(pcts) : null, top = st ? [st.max, st.q3, st.med, st.q1][qi] : null; return <li key={bk}><i style={{ background: c }} />{nm}<b>{top !== null ? `${pct1(top)} (${n} stu)` : n}</b></li> })}</ul></div></section>
       <GradeDonut scores={o.students.filter(x => x.percent_so_far !== null).map(x => x.percent_so_far as number)} /></div>
+    <CategoryBoxes id={id} chip={chip} />
     <div className="sumcharts trendrow"><section className="panel sc-trend"><h3>Level across assessments</h3><p className="muted">Class average on each graded assessment.</p>{items === null ? <p className="muted">Loading...</p> : <ClassTrend items={items} />}</section>
       <section className="panel spreadcard"><h3>How the class is spread {chip}</h3><HistChart pct={pcts} mine={null} xLabel="Percent so far" title="" tall /></section></div>
     </div>
@@ -630,7 +631,7 @@ function DueCard({ id, course, item, due }: { id: number; course: string; item: 
     catch (x) { setMsg((x as Error).message) } finally { setBusy(false) }
   }
   return <div className="kpi duekpi" onClick={openPicker}>
-    <small>Due</small>
+    <small>Due<svg className="duecal" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.6" y="3.2" width="12.8" height="11.2" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M1.6 6.8h12.8M5 1.6v3M11 1.6v3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" /></svg></small>
     <b className="dueshow">{val ? shortDate(val) : 'not in the file'}</b>
     <em role="status" aria-live="polite">{busy ? 'Saving...' : msg || 'your date, not D2L\'s'}</em>
     <input ref={inp} className="duein" type="date" value={val} aria-label={'Due date for ' + item + ', kept in this dashboard'}
@@ -638,6 +639,43 @@ function DueCard({ id, course, item, due }: { id: number; course: string; item: 
       onClick={e => { e.stopPropagation(); try { e.currentTarget.showPicker() } catch { /* ignore */ } }}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPicker() } }}
       onChange={e => void save(e.target.value)} />
+  </div>
+}
+
+// Categories and items: one row per item with the category it sits in, and a way to make a new one.
+// What he sets here beats the file's own column, is kept with the course in its meta file, and
+// survives re-importing the same grade file, because it is keyed by item name.
+function CategoryPanel({ id }: { id: number }) {
+  const [state, setState] = useState<{ names: string[]; items: { name: string; category: string }[] }>(() => api.categoriesOf(id))
+  const [msg, setMsg] = useState('')
+  const [fresh, setFresh] = useState<{ item: string; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const put = async (item: string, cat: string) => {
+    setBusy(true); setMsg('')
+    try { const r = await api.setItemCategory(id, item, cat); setState(api.categoriesOf(id)); setFresh(null); setMsg(r.message); setTimeout(() => location.reload(), 900) }
+    catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
+  }
+  return <div className="catpanel">
+    <h4>Categories and items</h4>
+    <p className="muted catpnote">Your choice wins over the grade file and is kept with the course, so re-importing the same file keeps it.</p>
+    <ul className="catrows">{state.items.map(it => <li key={it.name}>
+      <span className="catitem">{it.name}</span>
+      {fresh && fresh.item === it.name
+        ? <span className="catnew">
+          <input autoFocus value={fresh.text} placeholder="New category" aria-label={'New category for ' + it.name}
+            onChange={e => setFresh({ item: it.name, text: e.target.value })}
+            onKeyDown={e => { if (e.key === 'Enter') void put(it.name, fresh.text); if (e.key === 'Escape') setFresh(null) }} />
+          <button className="small" disabled={busy || !fresh.text.trim()} onClick={() => void put(it.name, fresh.text)}>Add</button>
+          <button className="small ghost" onClick={() => setFresh(null)}>Cancel</button>
+        </span>
+        : <select value={it.category} disabled={busy} aria-label={'Category for ' + it.name}
+            onChange={e => { if (e.target.value === '__new') setFresh({ item: it.name, text: '' }); else void put(it.name, e.target.value) }}>
+            <option value="">No category</option>
+            {state.names.map(n => <option key={n} value={n}>{n}</option>)}
+            <option value="__new">New category...</option>
+          </select>}
+    </li>)}</ul>
+    {msg && <p className="small" role="status">{msg}</p>}
   </div>
 }
 
@@ -693,6 +731,7 @@ function CourseOptions({ id }: { id: number }) {
           <button className="small" onClick={saveTerm}>Save term</button>
         </div>
       </div>
+      <CategoryPanel id={id} />
       <div className="coptrow"><button className="small" disabled={busy || !changed} onClick={() => void save()}>{busy ? 'Saving...' : 'Save'}</button><button className="small ghost" disabled={busy || !orig} onClick={() => { if (orig) { setName(orig.name); setCode(orig.code); setErr(''); setMsg('') } }}>Reset</button></div>
       {msg && <p className="small" role="status">{msg}</p>}
       {err && <p className="err small" role="alert">{err}</p>}
@@ -1221,10 +1260,42 @@ function PerfDetails({ o, items, views, id }: { o: Overview; items: Assessment[]
       <div className="kpis"><div className="kpi"><small>Mean</small><b>{pct1(t.mean)}</b><em>median {pct1(t.med)}</em></div><div className="kpi"><small>Standard deviation</small><b>{d(t.sd)}</b><em>percentage points</em></div><div className="kpi"><small>Variance</small><b>{d(t.varc)}</b><em>square of the standard deviation</em></div><div className="kpi"><small>Range</small><b>{d(t.max - t.min)}</b><em>{pct1(t.min)} to {pct1(t.max)} · IQR {d(t.q3 - t.q1)}</em></div></div>
       <div className="pair"><div><DistChart pct={pcts} title="Distribution of total scores" xLabel="Percent so far" curve /></div><div className="avwrap"><h4>Average of each assessment</h4><div className="avgbars">{g.map(a => { const p = a.class_average_points === null ? null : 100 * a.class_average_points / a.max_points; return <div key={a.id} className="avrow"><span className="avn">{a.name}</span><div className="avtrack"><div className="avfill" style={{ width: (p ?? 0) + '%' }} /></div><b>{p === null ? '-' : pct1(p)}</b><small className="muted">{a.class_average_points === null ? '' : n2(a.class_average_points) + ' of ' + n2(a.max_points) + ' pts'}</small></div> })}</div></div></div></section>
     <section className="panel"><h3>Score distribution by category</h3><p className="muted"></p>
-      <div className="catgrid">{cats.map(c => { const v = catPct(c); const s = stats(v); return <div key={c} className="catcard"><h4>{c}</h4><DropControl id={id} cat={c} />{s ? <><DistChart pct={v} title="" xLabel="Percent in category" mean={s.mean} median={s.med} />
+      <div className="catgrid">{cats.map(c => { const v = catPct(c); const s = stats(v); return <div key={c} className="catcard"><h4>{c}</h4>{s ? <><DistChart pct={v} title="" xLabel="Percent in category" mean={s.mean} median={s.med} />
         <table className="keyfig"><tbody><tr><td>Students</td><td>{s.n}</td><td>Mean</td><td>{pct1(s.mean)}</td></tr><tr><td>Median</td><td>{pct1(s.med)}</td><td>Std dev</td><td>{d(s.sd)}</td></tr><tr><td>Lowest</td><td>{pct1(s.min)}</td><td>Highest</td><td>{pct1(s.max)}</td></tr><tr><td>Q1</td><td>{pct1(s.q1)}</td><td>Q3</td><td>{pct1(s.q3)}</td></tr></tbody></table></> : <p className="muted">No scores yet.</p>}</div> })}</div></section>
   </div>
 }
+// A box per category on the overview: the same card vocabulary as the course row (average, pass rate,
+// Below 25%, Below 50%) computed inside the category, its distribution, the rule control, and the marks
+// that say whether its numbers can still move. A category nobody has a score in gets no box at all.
+function CategoryBoxes({ id, chip }: { id: number; chip: React.ReactNode }) {
+  const rows = api.categoryStats(id)
+  const infos = api.categoryInfo(id)
+  const shown = rows.filter(r => r.pcts.length > 0)
+  if (!shown.length) return null
+  return <section className="panel catboxes">
+    <h3>By category {chip}</h3>
+    <div className="catboxgrid">{shown.map(r => {
+      const s = stats(r.pcts)
+      const info = infos.find(i => i.name === r.name)
+      const passN = r.pcts.filter(p => p >= 50).length
+      const low25 = r.pcts.filter(p => p < 25).length
+      const low50 = r.pcts.filter(p => p < 50).length
+      const pctOf = (k: number) => r.pcts.length ? pct1(100 * k / r.pcts.length) : '-'
+      return <div key={r.name} className="catbox">
+        <div className="catboxhead"><h4>{r.name}</h4><span className="catboxn">{r.scored} of {r.items} items scored</span></div>
+        {info && <DropControl id={id} cat={r.name} />}
+        <div className="catkpis">
+          <div className="catkpi"><small>Average</small><b>{s ? pct1(s.mean) : '-'}</b></div>
+          <div className="catkpi"><small>Pass rate</small><b>{pctOf(passN)}</b><em>{passN} of {r.pcts.length}</em></div>
+          <div className="catkpi"><small>Below 25%</small><b>{low25}</b><em>{pctOf(low25)}</em></div>
+          <div className="catkpi"><small>Below 50%</small><b>{low50}</b><em>{pctOf(low50)}</em></div>
+        </div>
+        <DistChart pct={r.pcts} title="" xLabel="Percent in category" mean={s ? s.mean : undefined} median={s ? s.med : undefined} />
+      </div>
+    })}</div>
+  </section>
+}
+
 function AllStudents({ o, items, views, onView, course }: { o: Overview; items: Assessment[] | null; views: Record<string, CourseView> | null; onView: (s: TeacherRow) => void; course: number }) {
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [shake, setShake] = useState(false)

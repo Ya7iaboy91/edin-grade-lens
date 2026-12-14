@@ -235,6 +235,34 @@ function saveDropHighest({ courseId, courseName, category, on }) {
   return { message: on ? cat + ' keeps only its highest item in ' + course.code + '.' : 'Highest only cleared for ' + cat + ' in ' + course.code + '.' }
 }
 
+// One item's category, set by hand. Kept by item name in the course's meta file, so re-importing the
+// same grade file keeps the teacher's choice, and the teacher's word wins over the file's column.
+function saveItemCategory({ courseId, courseName, item, category }) {
+  const data = readData()
+  const course = courseFor(data, { courseId, courseName })
+  if (!course) throw new Error('That course is not in data/courses/.')
+  const name = String(item ?? '').trim()
+  const found = data.assessments.find(a => a.course_id === course.id && a.name === name)
+  if (!found) throw new Error('That assessment is not in ' + course.code + ' any more, so nothing was saved.')
+  const cat = String(category ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)
+  const metaPath = metaPathOf(course)
+  let raw = existsSync(metaPath) ? readFileSync(metaPath, 'utf8') : JSON.stringify({
+    code: course.code, name: course.name, term: course.term, instructor: course.instructor,
+    max_total: course.max_total, credit_hours: course.credit_hours ?? null,
+  }, null, 1) + '\n'
+  let parsed
+  try { parsed = JSON.parse(raw) } catch { throw new Error('The course\'s meta file is not valid JSON, so nothing was saved.') }
+  const map = parsed.item_category && typeof parsed.item_category === 'object' && !Array.isArray(parsed.item_category) ? { ...parsed.item_category } : {}
+  if (cat) map[name] = cat
+  else delete map[name]
+  raw = setJsonField(raw, 'item_category', map)
+  let after
+  try { after = JSON.parse(raw) } catch { throw new Error('The course\'s meta file would not be valid JSON after that change, so nothing was saved.') }
+  if (JSON.stringify(after.item_category ?? {}) !== JSON.stringify(map)) throw new Error('The category did not go into the meta file, so nothing was saved.')
+  withRollback(metaPath, () => { writeFileSync(metaPath, raw) })
+  return { message: cat ? name + ' is in ' + cat + '.' : name + ' has no category now.' }
+}
+
 function saveCourseName({ courseId, name, code }) {
   const data = readData()
   const course = courseById(data, courseId)
@@ -387,6 +415,7 @@ export function localWriter() {
           'item-due': saveItemDue,
           'drop-lowest': saveDropLowest,
           'drop-highest': saveDropHighest,
+          'item-category': saveItemCategory,
           'course-rename': saveCourseName,
           'enroll': addStudent,
           'unenroll': removeStudents,
