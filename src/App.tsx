@@ -1348,31 +1348,28 @@ function PerfDetails({ o, items, views, id }: { o: Overview; items: Assessment[]
   if (items === null || views === null) return <p className="muted">Loading...</p>
   if (!t) return <p className="muted">No scores yet.</p>
   const g = [...items].filter(a => a.graded_count > 0 && !a.is_bonus).sort((a, b) => finLast(a) - finLast(b))
-  const cats = [...new Set(g.map(a => a.category))]
-  const catPct = (c: string) => Object.values(views).map(v => { const its = v.assessments.filter(a => a.category === c && a.graded_count > 0 && !a.is_bonus && a.my_points !== null); const mx = its.reduce((s, a) => s + a.max_points, 0); return mx > 0 ? 100 * its.reduce((s, a) => s + (a.my_points as number), 0) / mx : null }).filter((x): x is number => x !== null)
   const d = (x: number) => x.toFixed(1)
   return <div className="perf">
     <section className="panel"><h3>Spread of total scores</h3><p className="muted">Percent so far, all {t.n} students with scores.</p>
       <div className="kpis"><div className="kpi"><small>Mean</small><b>{pct1(t.mean)}</b><em>median {pct1(t.med)}</em></div><div className="kpi"><small>Standard deviation</small><b>{d(t.sd)}</b><em>percentage points</em></div><div className="kpi"><small>Variance</small><b>{d(t.varc)}</b><em>square of the standard deviation</em></div><div className="kpi"><small>Range</small><b>{d(t.max - t.min)}</b><em>{pct1(t.min)} to {pct1(t.max)} · IQR {d(t.q3 - t.q1)}</em></div></div>
       <div className="pair"><div><DistChart pct={pcts} title="Distribution of total scores" xLabel="Percent so far" curve /></div><div className="avwrap"><h4>Average of each assessment</h4><div className="avgbars">{g.map(a => { const p = a.class_average_points === null ? null : 100 * a.class_average_points / a.max_points; return <div key={a.id} className="avrow"><span className="avn">{a.name}</span><div className="avtrack"><div className="avfill" style={{ width: (p ?? 0) + '%' }} /></div><b>{p === null ? '-' : pct1(p)}</b><small className="muted">{a.class_average_points === null ? '' : n2(a.class_average_points) + ' of ' + n2(a.max_points) + ' pts'}</small></div> })}</div></div></div></section>
-    <section className="panel"><h3>Score distribution by category</h3><p className="muted"></p>
-      <div className="catgrid">{cats.map(c => { const v = catPct(c); const s = stats(v); return <div key={c} className="catcard"><h4>{c}</h4>{s ? <><DistChart pct={v} title="" xLabel="Percent in category" mean={s.mean} median={s.med} />
-        <table className="keyfig"><tbody><tr><td>Students</td><td>{s.n}</td><td>Mean</td><td>{pct1(s.mean)}</td></tr><tr><td>Median</td><td>{pct1(s.med)}</td><td>Std dev</td><td>{d(s.sd)}</td></tr><tr><td>Lowest</td><td>{pct1(s.min)}</td><td>Highest</td><td>{pct1(s.max)}</td></tr><tr><td>Q1</td><td>{pct1(s.q1)}</td><td>Q3</td><td>{pct1(s.q3)}</td></tr></tbody></table></> : <p className="muted">No scores yet.</p>}</div> })}</div></section>
+    <CategoryBoxes id={id} title="Score distribution by category" two spread />
   </div>
 }
 // A box per category on the overview: the same card vocabulary as the course row (average, pass rate,
 // Below 25%, Below 50%) computed inside the category, its distribution, the rule control, and the marks
 // that say whether its numbers can still move. A category nobody has a score in gets no box at all.
-function CategoryBoxes({ id, chip }: { id: number; chip: React.ReactNode }) {
+function CategoryBoxes({ id, chip, title, two, spread }: { id: number; chip?: React.ReactNode; title?: string; two?: boolean; spread?: boolean }) {
   // one Below tile open at a time across the boxes, closed by default, like the Groups tab
   const [openKey, setOpenKey] = useState<string | null>(null)
   const rows = api.categoryStats(id)
   const infos = api.categoryInfo(id)
   const shown = rows.filter(r => r.pcts.length > 0)
   if (!shown.length) return null
+  const dd = (x: number) => x.toFixed(1)
   return <section className="panel catboxes">
-    <h3>By category {chip}</h3>
-    <div className="catboxgrid">{shown.map(r => {
+    <h3>{title ?? 'By category'} {chip}</h3>
+    <div className={'catboxgrid' + (two ? ' two' : '')}>{shown.map(r => {
       const s = stats(r.pcts)
       const info = infos.find(i => i.name === r.name)
       const passN = r.pcts.filter(p => p >= 50).length
@@ -1404,6 +1401,9 @@ function CategoryBoxes({ id, chip }: { id: number; chip: React.ReactNode }) {
         {openKey === r.name + ':25' && belowList(r.name + ':25', '25', under(25), 'No student is below 25% in this category.')}
         {openKey === r.name + ':50' && belowList(r.name + ':50', '50', under(50), 'No student is below 50% in this category.')}
         <DistChart pct={r.pcts} title="" xLabel="Percent in category" mean={s ? s.mean : undefined} median={s ? s.med : undefined} />
+        {/* the spread figures the Analytics tab used to carry in its own per-category table, kept on one
+            quiet line so moving to this card takes nothing away */}
+        {spread && s && <p className="catboxspread">Median {pct1(s.med)} · Std dev {dd(s.sd)} · Q1 {pct1(s.q1)} to Q3 {pct1(s.q3)} · Lowest {pct1(s.min)} to highest {pct1(s.max)}</p>}
       </div>
     })}</div>
   </section>
