@@ -106,6 +106,40 @@ const HomeBtn = (_p: { onClick?: () => void }) => <button className="homebtn" on
 const ResourcesEmpty = () => <section className="panel resempty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" /><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" /></svg><h3>Resources</h3><p className="muted">Nothing here yet. Course resources will appear here soon.</p></section>
 const PersonIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 20c1.6-3.2 4.6-5 8-5s6.4 1.8 8 5" /></svg>
 const SearchIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="16.5" y1="16.5" x2="21" y2="21" /></svg>
+// The search control the student dashboard carries, to the letter: a round magnifier button that opens
+// into a pill with the same field, the same placeholder, the same result list and the same focus ring.
+// In the teacher dashboard it searches the students of the course that is open and takes you to that
+// student's view; on the course list there is no course to search, so the control is not drawn.
+function StudentSearch({ id, onPick }: { id: number; onPick: (st: TeacherRow) => void }) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [rows, setRows] = useState<TeacherRow[]>([])
+  const [err, setErr] = useState('')
+  useClose(open, () => setOpen(false), '.searchwrap')
+  useEffect(() => {
+    if (!open || q.trim().length < 2) { setRows([]); setErr(''); return }
+    let live = true
+    const t = setTimeout(() => { api.teacherOverview(id).then(o => { if (live) { setRows(o.students); setErr('') } }).catch((e: Error) => { if (live) setErr(e.message) }) }, 200)
+    return () => { live = false; clearTimeout(t) }
+  }, [q, open, id])
+  const term = q.trim().toLowerCase()
+  const hits = term.length >= 2 ? rows.filter(s => (s.name || '').toLowerCase().includes(term) || (s.email || '').toLowerCase().includes(term)).slice(0, 8) : []
+  return <span className="searchwrap">
+    <span className={open ? 'spill open' : 'spill'}>
+      {open && <div className="ssearch inline">
+        <input autoFocus value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}
+          placeholder="Find a student: type a name or email" aria-label="Find a student" autoComplete="off" />
+        <div className="sresults">
+          {err && <p className="err">{err}</p>}
+          {!err && term.length >= 2 && hits.length === 0 && <p className="muted nores">No student found.</p>}
+          {hits.length > 0 && <ul className="hits">{hits.map(s => <li key={s.student_id}><button className="hit" onClick={() => { setOpen(false); setQ(''); onPick(s) }}>{s.name || s.email}<br /><small className="muted">{s.email}</small></button></li>)}</ul>}
+        </div>
+      </div>}
+      <button className="hicon circ" aria-label="Search" aria-expanded={open} onClick={() => setOpen(v => !v)}>{SearchIcon}</button>
+    </span>
+  </span>
+}
+
 function Top({ onHome, extra, actions }: { onHome: () => void; extra?: React.ReactNode; actions?: React.ReactNode }) {
   const [menu, setMenu] = useState(false)
   useClose(menu, () => setMenu(false), '.gearwrap')
@@ -169,7 +203,9 @@ function AppInner() {
   if (sc.s === 'overview') return <TeacherOverview id={sc.id} tab={sc.tab} onTab={t => setSc({ s: 'overview', id: sc.id, tab: t })} onHome={home} onBack={() => setSc({ s: 'picker', role: 'teacher' })} onView={st => setSc({ s: 'course', role: 'teacher', id: sc.id, viewAs: st, fromTab: sc.tab })} />
   return <CourseScreen sc={sc} onTab={i => setSc({ ...sc, tab: i })} onHome={home} onBack={() => setSc({ s: 'overview', id: sc.id, tab: sc.fromTab })} />
   }
-  return <Frame key={ver} sc={sc} onHome={home} onSemester={() => setSc({ s: 'semester' })} routeKey={routeKey(sc)} onSwipeBack={swipeBack}>{renderScreen()}</Frame>
+  return <Frame key={ver} sc={sc} onHome={home} onSemester={() => setSc({ s: 'semester' })}
+    onSearchPick={(courseId, st) => setSc({ s: 'course', role: 'teacher', id: courseId, viewAs: st })}
+    routeKey={routeKey(sc)} onSwipeBack={swipeBack}>{renderScreen()}</Frame>
 }
 
 // The course list is empty until a file is added, so this is the way in. The file is read in this
@@ -914,7 +950,7 @@ function frameCfg(sc: Screen): { theme: string; home?: boolean; current?: number
     default: return null
   }
 }
-function Frame({ sc, onHome, onSemester, routeKey, onSwipeBack, children }: { sc: Screen; onHome: () => void; onSemester: () => void; routeKey: string; onSwipeBack: () => void; children: React.ReactNode }) {
+function Frame({ sc, onHome, onSemester, onSearchPick, routeKey, onSwipeBack, children }: { sc: Screen; onHome: () => void; onSemester: () => void; onSearchPick: (courseId: number, st: TeacherRow) => void; routeKey: string; onSwipeBack: () => void; children: React.ReactNode }) {
   const cfg = frameCfg(sc)
   const box = useRef<HTMLDivElement | null>(null)
   const [who, setWho] = useState<string | null | undefined>(whoCache ?? undefined)
@@ -946,7 +982,7 @@ function Frame({ sc, onHome, onSemester, routeKey, onSwipeBack, children }: { sc
   // place when you move between the dashboard and the generator, and only what is inside it
   // changes. The logo never leaves the page, so there is nothing to flash.
   const rail = <><SideBrand gen={cfg.tool === 'generator'} /><AllCoursesBtn onClick={onHome} /><div className="railsep" role="separator" />{cfg.tool === 'generator' ? <GenRail /> : cfg.current ? <CourseItems id={cfg.current} at={cfg.at} /> : <><RailCourses current={cfg.current} />{TOOLS_SECTION && <SideTools active={cfg.tool} />}</>}</>
-  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} actions={sc.s === 'picker' ? <button className="small" onClick={onSemester}>Semester Report</button> : undefined} /><aside className="siden">{rail}</aside><PhoneRail onHome={onHome}>{cfg.tool === 'generator' ? <GenRail /> : cfg.current ? <CourseItems id={cfg.current} at={cfg.at} /> : <RailCourses current={cfg.current} />}</PhoneRail>{children}</div>{edge}</FrameCtx.Provider>
+  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} actions={<>{(() => { const sid = sc.s === 'overview' ? sc.id : sc.s === 'item' ? sc.course : null; return sid === null ? null : <StudentSearch id={sid} onPick={st => onSearchPick(sid, st)} /> })()}{sc.s === 'picker' ? <button className="small" onClick={onSemester}>Semester Report</button> : null}</>} /><aside className="siden">{rail}</aside><PhoneRail onHome={onHome}>{cfg.tool === 'generator' ? <GenRail /> : cfg.current ? <CourseItems id={cfg.current} at={cfg.at} /> : <RailCourses current={cfg.current} />}</PhoneRail>{children}</div>{edge}</FrameCtx.Provider>
 }
 
 // One graded item on its own, in the dashboard's own cards and bars: the class's numbers for that
