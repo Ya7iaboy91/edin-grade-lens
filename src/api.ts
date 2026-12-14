@@ -19,7 +19,7 @@ import { parseCourseFile } from './csv'
 import { gradeOf } from './data/grade-scale'
 import type { Assessment, CourseRow, CourseScores, CourseView, ItemBins, ItemRank, ItemScored, Overview, TeacherRow } from './types'
 
-type Course = { id: number; file: string; code: string; name: string; term: string; instructor: string; max_total: number; cap_total: boolean; credit_hours: number | null; weighted: boolean }
+type Course = { id: number; file: string; code: string; name: string; term: string; instructor: string; max_total: number; cap_total: boolean; credit_hours: number | null; weighted: boolean; drop_lowest?: Record<string, number>; drop_highest?: Record<string, boolean> }
 type Item = { id: number; course_id: number; name: string; category: string | null; max_points: number; is_bonus: boolean; weight: number | null; due_date?: string | null; sort_order: number }
 type Student = { id: string; email: string; full_name: string }
 type Enrol = { student_id: string; course_id: number; group_name: string | null }
@@ -59,6 +59,50 @@ function percentile(sorted: number[], q: number): number | null {
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo)
 }
 
+// ---------- the drop-lowest rule ----------
+// One number per category: how many of a student's lowest-scoring items in that category do not count.
+// Items are ranked by percentage, so a 20 point quiz and a 5 point quiz are compared fairly. Only an
+// item the student actually has a score on can be dropped, and the last item standing is never
+// dropped: a category with nothing left has no score to compute.
+const DROP_KEY = 'sd-drop-lowest-v1'
+let dropRules: Record<string, Record<string, number>> = (() => {
+  try { const v = JSON.parse(localStorage.getItem(DROP_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, Record<string, number>> : {} } catch { return {} }
+})()
+function keepDropStore() { try { localStorage.setItem(DROP_KEY, JSON.stringify(dropRules)) } catch { /* the course file is still the record */ } }
+// The second mode: a category keeps only its best item. It and the number are exclusive, so a category
+// can never be both.
+const HIGH_KEY = 'sd-drop-highest-v1'
+let highRules: Record<string, Record<string, boolean>> = (() => {
+  try { const v = JSON.parse(localStorage.getItem(HIGH_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, Record<string, boolean>> : {} } catch { return {} }
+})()
+function keepHighStore() { try { localStorage.setItem(HIGH_KEY, JSON.stringify(highRules)) } catch { /* the course file is still the record */ } }
+const cleanCount = (n: unknown) => Math.max(0, Math.min(9, Math.floor(Number(n) || 0)))
+// the items this student loses, by id, given the course's rule
+function droppedFor(course: Course, items: Item[], studentId: string): Set<number> {
+  const out = new Set<number>()
+  const rules = course.drop_lowest ?? {}
+  const highest = course.drop_highest ?? {}
+  for (const cat of Object.keys(highest)) {
+    if (!highest[cat]) continue
+    const scored = items
+      .filter(it => (it.category ?? '') === cat && !it.is_bonus && scoreOf.get(it.id + ':' + studentId) !== undefined)
+      .map(it => ({ id: it.id, pct: it.max_points > 0 ? (scoreOf.get(it.id + ':' + studentId) as number) / it.max_points : 0 }))
+      .sort((a, b) => b.pct - a.pct || a.id - b.id)
+    for (const c of scored.slice(1)) out.add(c.id)
+  }
+  for (const [cat, raw] of Object.entries(rules)) {
+    if (highest[cat]) continue
+    const n = cleanCount(raw)
+    if (!n) continue
+    const scored = items
+      .filter(it => (it.category ?? '') === cat && !it.is_bonus && scoreOf.get(it.id + ':' + studentId) !== undefined)
+      .map(it => ({ id: it.id, pct: it.max_points > 0 ? (scoreOf.get(it.id + ':' + studentId) as number) / it.max_points : 0 }))
+      .sort((a, b) => a.pct - b.pct || a.id - b.id)
+    for (const c of scored.slice(0, Math.min(n, Math.max(0, scored.length - 1)))) out.add(c.id)
+  }
+  return out
+}
+
 type Standing = { student_id: string; points: number; graded_max: number; pct: number | null; rank: number }
 
 function standing(courseId: number): Standing[] {
@@ -66,19 +110,41 @@ function standing(courseId: number): Standing[] {
   if (!course) return []
   const items = itemsOf.get(courseId) ?? []
   const rows = (enrolled.get(courseId) ?? []).map(student_id => {
-    let pts = 0, gmax = 0, wsum = 0, wgraded = 0
+    const dropped = droppedFor(course, items, student_id)
+    // Per category: what the student earned on the items that still count, the maximum of those items,
+    // and the maximum of every item the student has a score on, dropped ones included. A category that
+    // drops an item keeps its full maximum and the remaining score is scaled up into it, so the
+    // denominators stay comparable between categories and across courses.
+    type Cat = { pts: number; keptMax: number; fullMax: number; wsum: number; wgraded: number }
+    const cats = new Map<string, Cat>()
+    let bonusPts = 0, wsumAll = 0, wgradedAll = 0
     for (const it of items) {
       const v = scoreOf.get(it.id + ':' + student_id)
       if (v === undefined) continue                        // blank = no score, not a zero
-      pts += v
-      if (!it.is_bonus) gmax += it.max_points
-      if (course.weighted && it.weight) { wsum += it.weight * (it.max_points > 0 ? v / it.max_points : 0); wgraded += it.weight }
+      const key = it.category ?? ''
+      const c = cats.get(key) ?? { pts: 0, keptMax: 0, fullMax: 0, wsum: 0, wgraded: 0 }
+      const isDropped = dropped.has(it.id)
+      if (it.is_bonus) { if (!isDropped) bonusPts += v; cats.set(key, c); continue }
+      c.fullMax += it.max_points
+      if (!isDropped) {
+        c.pts += v
+        c.keptMax += it.max_points
+        if (course.weighted && it.weight) { c.wsum += it.weight * (it.max_points > 0 ? v / it.max_points : 0); c.wgraded += it.weight }
+      }
+      if (course.weighted && it.weight && !isDropped) { wsumAll += it.weight * (it.max_points > 0 ? v / it.max_points : 0); wgradedAll += it.weight }
+      cats.set(key, c)
+    }
+    let pts = bonusPts, fullMax = 0
+    for (const c of cats.values()) {
+      if (c.keptMax <= 0) continue
+      pts += c.pts * (c.fullMax / c.keptMax)
+      fullMax += c.fullMax
     }
     let pct: number | null
-    if (course.weighted) pct = wgraded > 0 ? round(Math.min(100, 100 * wsum / wgraded)) : null
-    else pct = gmax > 0 ? round(Math.min(100, pts / gmax * 100)) : null
+    if (course.weighted) pct = wgradedAll > 0 ? round(Math.min(100, 100 * wsumAll / wgradedAll)) : null
+    else pct = fullMax > 0 ? round(Math.min(100, pts / fullMax * 100)) : null
     const points = course.cap_total ? Math.min(pts, course.max_total) : pts
-    return { student_id, points, graded_max: gmax, pct, rank: 0 }
+    return { student_id, points: round(points, 2), graded_max: round(fullMax, 2), pct, rank: 0 }
   })
   // rank(): ties share a rank, students with no score go last
   for (const r of rows) r.rank = 1 + rows.filter(o => o.pct !== null && (r.pct === null || o.pct > r.pct)).length
@@ -227,7 +293,7 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
     const existing = work.courses.find(c => c.file === parsed.file)
     if (existing) dropCourse(work, existing.id)
     const courseId = nextId++
-    work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: parsed.credit_hours, weighted: parsed.weighted })
+    work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: parsed.credit_hours, weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } })
     parsed.items.forEach((it, i) => work.assessments.push({ id: courseId * 1000 + i + 1, course_id: courseId, name: it.name, category: it.category, max_points: it.max_points, is_bonus: it.is_bonus, weight: it.weight ?? null, sort_order: i }))
     for (const s of parsed.students) {
       let stu = byEmail.get(s.email)
@@ -375,6 +441,12 @@ export const api = {
     return { n, mean: mean === null ? null : round(mean, 4), sd: sd === null ? null : round(sd, 4), mode: mode === null ? null : { value: mode, count: modeN, ways: modeWays }, skew, disc, discK: k, corr, corrN: pairs.length, max }
   })()),
   // the course record's own fields (credit hours), as set in its meta file
+  // what the course's own file says about the credit hours, so the tile shows the saved value after a
+  // reload instead of falling back to "not set yet"
+  courseMetaFromFile: async (id: number, courseName: string): Promise<{ read: boolean; credit_hours: number | null }> => {
+    const meta = await readMeta(id, courseName)
+    return { read: meta.read, credit_hours: meta.credit_hours }
+  },
   courseMeta: (id: number) => {
     const c = data.courses.find(x => x.id === id)
     return Promise.resolve({ credit_hours: c?.credit_hours ?? null, max_total: c?.max_total ?? 100 })
@@ -407,6 +479,88 @@ export const api = {
     return meta.item_due[item] ?? null
   },
   saveItemDue: (id: number, courseName: string, item: string, date: string | null) => post('item-due', { courseId: id, courseName, item, date }),
+  // the drop rule for one course: kept in this browser at once, and written into the course's file
+  // through the same writer the credit hours tile uses when one is there
+  dropRules: (id: number) => {
+    const course = data.courses.find(c => c.id === id)
+    return { ...(course?.drop_lowest ?? {}) }
+  },
+  highRules: (id: number) => {
+    const course = data.courses.find(c => c.id === id)
+    return { ...(course?.drop_highest ?? {}) }
+  },
+  // highest only, and the number, are one choice: setting either clears the other in that category
+  setDropHighest: async (id: number, category: string, on: boolean) => {
+    const course = data.courses.find(c => c.id === id)
+    if (!course) throw new Error('That course is not loaded.')
+    const high = { ...(course.drop_highest ?? {}) }
+    const nums = { ...(course.drop_lowest ?? {}) }
+    if (on) high[category] = true
+    else delete high[category]
+    delete nums[category]
+    course.drop_highest = high
+    course.drop_lowest = nums
+    highRules[course.name] = high
+    dropRules[course.name] = nums
+    keepHighStore(); keepDropStore()
+    try {
+      const r = await post('drop-highest', { courseId: course.id, courseName: course.name, category, on })
+      return { message: r.message, inFile: true }
+    } catch (e) {
+      return { message: 'Kept in this browser only: ' + (e as Error).message, inFile: false }
+    }
+  },
+  setDropLowest: async (id: number, category: string, count: number) => {
+    const course = data.courses.find(c => c.id === id)
+    if (!course) throw new Error('That course is not loaded.')
+    const n = cleanCount(count)
+    const map = { ...(course.drop_lowest ?? {}) }
+    if (n) map[category] = n
+    else delete map[category]
+    const high = { ...(course.drop_highest ?? {}) }
+    delete high[category]
+    course.drop_lowest = map
+    course.drop_highest = high
+    dropRules[course.name] = map
+    highRules[course.name] = high
+    keepDropStore(); keepHighStore()
+    try {
+      const r = await post('drop-lowest', { courseId: course.id, courseName: course.name, category, count: n })
+      return { message: r.message, map, inFile: true }
+    } catch (e) {
+      return { message: 'Kept in this browser only: ' + (e as Error).message, map, inFile: false }
+    }
+  },
+  // what each category holds, so the control can say what the rule does there
+  categoryInfo: (id: number) => {
+    const course = data.courses.find(c => c.id === id)
+    const items = (itemsOf.get(id) ?? []).filter(it => !it.is_bonus)
+    const rules = course?.drop_lowest ?? {}
+    const names = [...new Set(items.map(it => it.category ?? ''))].filter(Boolean)
+    return names.map(name => {
+      const mine = items.filter(it => (it.category ?? '') === name)
+      const graded = mine.filter(it => scoresFor(it.id).length > 0).length
+      const highest = !!(course?.drop_highest ?? {})[name]
+      const drop = highest ? 0 : cleanCount(rules[name])
+      const applied = highest ? Math.max(0, graded - 1) : Math.min(drop, Math.max(0, graded - 1))
+      const remaining = graded - applied
+      return {
+        name, items: mine.length, graded, ungraded: mine.length - graded, drop, highest, applied, remaining,
+        // "still open": the category has an item nobody has a score on, so its numbers can still move
+        open: mine.length > graded,
+        // "resting on one item": the rule took everything it could and one item is all that is left
+        resting: (applied > 0 || highest) && remaining === 1 && graded > 0,
+        idle: drop > 0 && applied === 0,
+      }
+    })
+  },
+  // how many students lose this item to the rule: the line the item page shows under its title
+  itemDropCount: (id: number, assessmentId: number) => {
+    const course = data.courses.find(c => c.id === id)
+    if (!course) return 0
+    const items = itemsOf.get(id) ?? []
+    return (enrolled.get(id) ?? []).filter(sid => droppedFor(course, items, sid).has(assessmentId)).length
+  },
   saveCourseName: (id: number, name: string, code: string) => post('course-rename', { courseId: id, name, code }),
   addStudent: (id: number, name: string, email?: string, group?: string) => post('enroll', { courseId: id, name, email, group }),
   removeStudents: (id: number, students: string[]) => post('unenroll', { courseId: id, students }),
@@ -426,8 +580,8 @@ export const api = {
 const NO_WRITER = 'This copy keeps your courses in the browser and cannot write files, so this change is not saved. Add a CSV to change the courses.'
 // What the course's meta file holds, when a dev server is there to read it. Never throws: a copy
 // without a writer answers with nothing, and the page shows the date as not set rather than failing.
-async function readMeta(id: number, courseName: string): Promise<{ read: boolean; item_due: Record<string, string>; credit_hours: number | null }> {
-  const empty = { read: false, item_due: {} as Record<string, string>, credit_hours: null }
+async function readMeta(id: number, courseName: string): Promise<{ read: boolean; item_due: Record<string, string>; credit_hours: number | null; drop_lowest: Record<string, number>; drop_highest: Record<string, boolean> }> {
+  const empty = { read: false, item_due: {} as Record<string, string>, credit_hours: null, drop_lowest: {} as Record<string, number>, drop_highest: {} as Record<string, boolean> }
   try {
     const res = await fetch('/api/meta?courseId=' + encodeURIComponent(String(id)) + '&course=' + encodeURIComponent(courseName))
     const text = await res.text()
@@ -435,7 +589,9 @@ async function readMeta(id: number, courseName: string): Promise<{ read: boolean
     try { json = JSON.parse(text) } catch { return empty }
     if (!json || json.ok !== true) return empty
     const map = json.item_due && typeof json.item_due === 'object' && !Array.isArray(json.item_due) ? json.item_due as Record<string, string> : {}
-    return { read: true, item_due: map, credit_hours: json.credit_hours ?? null }
+    const drops = json.drop_lowest && typeof json.drop_lowest === 'object' && !Array.isArray(json.drop_lowest) ? json.drop_lowest as Record<string, number> : {}
+    const high = json.drop_highest && typeof json.drop_highest === 'object' && !Array.isArray(json.drop_highest) ? json.drop_highest as Record<string, boolean> : {}
+    return { read: true, item_due: map, credit_hours: json.credit_hours ?? null, drop_lowest: drops, drop_highest: high }
   } catch { return empty }
 }
 async function post(route: string, body: unknown): Promise<any> {

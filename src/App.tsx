@@ -475,6 +475,10 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
   const lowRows = lowTier === null ? [] : under(lowTier)
   const instr = (views && o.students[0] && views[o.students[0].student_id]?.course.instructor) || ''
   // the list opens inside the tile grid, right under the tile that opened it
+  // every figure computed under the drop rule carries a small chip, so a rule-adjusted number cannot
+  // be mistaken for a raw one
+  const ruleOn = Object.values(api.dropRules(id)).some(n => n > 0) || Object.values(api.highRules(id)).some(Boolean)
+  const chip = ruleOn ? <i className="rulechip" title="This figure counts a category rule: drop lowest, or highest only.">drop</i> : null
   const lowPanel = lowTier === null ? null : <section className="panel lowlist" id="lowlist" aria-label={'Students below ' + lowTier + '%'}>
     <div className="lowhead"><h3>Students below {lowTier}% <span className="lowcount">{lowRows.length}</span></h3><div className="lowtools"><span className="lowtier" role="group" aria-label="Threshold"><button className={lowTier === LOW_PCT ? 'on' : ''} aria-pressed={lowTier === LOW_PCT} onClick={() => setLowTier(LOW_PCT)}>Below {LOW_PCT}%</button><button className={lowTier === 50 ? 'on' : ''} aria-pressed={lowTier === 50} onClick={() => setLowTier(50)}>Below 50%</button></span><button className="small ghost" onClick={() => setLowTier(null)}>Close</button></div></div>
     <p className="muted lownote">Lowest first. Send Alert opens the message in your own mail app, written and addressed, ready for you to send. Nothing is sent from here.</p>
@@ -488,25 +492,25 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
     {tab === undefined ? <div className="ovgrid"><div className="ovmain">
     <section className="summary"><h2>Course Summary</h2>
     <div className="kpis">
-      <div className="kpi"><small>Average</small><b>{avg === null ? '-' : pct1(avg)}</b><em>{avg !== null && gm > 0 ? n2(avg * gm / 100) + ' of ' + n2(gm) + ' pts' : 'class mean so far'}</em></div>
-      <div className="kpi kpipoints"><small>Lowest</small><b>{f1(mn)}</b><em>{lo && gm > 0 ? n2(lo.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
-      <div className="kpi kpipoints"><small>Highest</small><b>{f1(mx)}</b><em>{hi && gm > 0 ? n2(hi.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
-      <div className="kpi"><small>Pass rate</small><b>{pcts.length ? pct1(100 * passN / pcts.length) : '-'}</b><em>{passN} of {pcts.length} at {PASS_PCT}% or more</em></div>
-      <button type="button" className={'kpi warn kpibtn' + (lowTier === LOW_PCT ? ' on' : '')} aria-expanded={lowTier === LOW_PCT} aria-controls="lowlist" title={under(LOW_PCT).length ? 'Show the ' + under(LOW_PCT).length + ' student' + (under(LOW_PCT).length === 1 ? '' : 's') + ' below ' + LOW_PCT + '%' : 'No student is below ' + LOW_PCT + '%'} onClick={() => setLowTier(t => t === LOW_PCT ? null : LOW_PCT)}><span className="kpihead"><small>Below {LOW_PCT}%</small><i className="kpi-chev" aria-hidden="true">{lowTier === LOW_PCT ? '\u25B4' : '\u25BE'}</i></span><b>{lowN}</b><em>{pcts.length ? pct1(100 * lowN / pcts.length) : pct1(0)} of {pcts.length} students</em></button>
+      <div className="kpi"><small>Average {chip}</small><b>{avg === null ? '-' : pct1(avg)}</b><em>{avg !== null && gm > 0 ? n2(avg * gm / 100) + ' of ' + n2(gm) + ' pts' : 'class mean so far'}</em></div>
+      <div className="kpi kpipoints"><small>Lowest {chip}</small><b>{f1(mn)}</b><em>{lo && gm > 0 ? n2(lo.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
+      <div className="kpi kpipoints"><small>Highest {chip}</small><b>{f1(mx)}</b><em>{hi && gm > 0 ? n2(hi.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
+      <div className="kpi"><small>Pass rate {chip}</small><b>{pcts.length ? pct1(100 * passN / pcts.length) : '-'}</b><em>{passN} of {pcts.length} at {PASS_PCT}% or more</em></div>
+      <button type="button" className={'kpi warn kpibtn' + (lowTier === LOW_PCT ? ' on' : '')} aria-expanded={lowTier === LOW_PCT} aria-controls="lowlist" title={under(LOW_PCT).length ? 'Show the ' + under(LOW_PCT).length + ' student' + (under(LOW_PCT).length === 1 ? '' : 's') + ' below ' + LOW_PCT + '%' : 'No student is below ' + LOW_PCT + '%'} onClick={() => setLowTier(t => t === LOW_PCT ? null : LOW_PCT)}><span className="kpihead"><small>Below {LOW_PCT}% {chip}</small><i className="kpi-chev" aria-hidden="true">{lowTier === LOW_PCT ? '\u25B4' : '\u25BE'}</i></span><b>{lowN}</b><em>{pcts.length ? pct1(100 * lowN / pcts.length) : pct1(0)} of {pcts.length} students</em></button>
       {lowTier === LOW_PCT && lowPanel}
-      <button type="button" className={'kpi warn kpibtn' + (lowTier === 50 ? ' on' : '')} aria-expanded={lowTier === 50} aria-controls="lowlist" title={under(50).length ? 'Show the ' + under(50).length + ' student' + (under(50).length === 1 ? '' : 's') + ' below 50%' : 'No student is below 50%'} onClick={() => setLowTier(t => t === 50 ? null : 50)}><span className="kpihead"><small>Below 50%</small><i className="kpi-chev" aria-hidden="true">{lowTier === 50 ? '\u25B4' : '\u25BE'}</i></span><b>{halfN}</b><em>{pcts.length ? pct1(100 * halfN / pcts.length) : pct1(0)} of {pcts.length} students</em></button>
+      <button type="button" className={'kpi warn kpibtn' + (lowTier === 50 ? ' on' : '')} aria-expanded={lowTier === 50} aria-controls="lowlist" title={under(50).length ? 'Show the ' + under(50).length + ' student' + (under(50).length === 1 ? '' : 's') + ' below 50%' : 'No student is below 50%'} onClick={() => setLowTier(t => t === 50 ? null : 50)}><span className="kpihead"><small>Below 50% {chip}</small><i className="kpi-chev" aria-hidden="true">{lowTier === 50 ? '\u25B4' : '\u25BE'}</i></span><b>{halfN}</b><em>{pcts.length ? pct1(100 * halfN / pcts.length) : pct1(0)} of {pcts.length} students</em></button>
       {lowTier === 50 && lowPanel}
-      <CreditCard id={id} />
+      <CreditCard id={id} name={course?.name ?? ''} />
     </div></section>
     <div className="sumcharts sumdonuts">{done !== null && <section className="panel progress pcompact"><h3>Course progress</h3><div className="ringrow"><SegRing pct={done} label={done + ' percent of the course is graded'} tip={gItems.length + ' of ' + (items ?? []).length + ' items graded so far'} /><ul className="dlegend"><li><span><b>{pct1(done)}</b> of the course is done</span></li><li><span><b>{gItems.length} of {(items ?? []).length}</b> items graded</span></li></ul></div></section>}
       <section className="panel"><h3>Students by quartile</h3><div className="ringrow"><SegQuart label="Share of students in each quartile group" parts={[{ v: o.students.filter(x => x.bucket === 'above Q3').length, c: 'var(--rq1)', d: 'var(--rq2)', name: 'Q4 (top)', tip: o.students.filter(x => x.bucket === 'above Q3').map(x => x.name || x.email).join('\n') }, { v: o.students.filter(x => x.bucket === 'Q2 to Q3').length, c: 'var(--rq3)', d: 'var(--rq4)', name: 'Q3', tip: o.students.filter(x => x.bucket === 'Q2 to Q3').map(x => x.name || x.email).join('\n') }, { v: o.students.filter(x => x.bucket === 'Q1 to Q2').length, c: 'var(--rq5)', d: 'var(--rq6)', name: 'Q2', tip: o.students.filter(x => x.bucket === 'Q1 to Q2').map(x => x.name || x.email).join('\n') }, { v: o.students.filter(x => x.bucket === 'below Q1').length, c: 'var(--rq7)', d: 'var(--rq8)', name: 'Q1 (bottom)', tip: o.students.filter(x => x.bucket === 'below Q1').map(x => x.name || x.email).join('\n') }]} center={String(o.students.filter(x => x.bucket !== 'no scores').length)} /><ul className="dlegend">{[['Q4 (top)', 'above Q3', 'var(--rq1)'], ['Q3', 'Q2 to Q3', 'var(--rq3)'], ['Q2', 'Q1 to Q2', 'var(--rq5)'], ['Q1 (bottom)', 'below Q1', 'var(--rq7)']].map(([nm, bk, c], qi) => { const n = o.students.filter(x => x.bucket === bk).length, st = pcts.length ? stats(pcts) : null, top = st ? [st.max, st.q3, st.med, st.q1][qi] : null; return <li key={bk}><i style={{ background: c }} />{nm}<b>{top !== null ? `${pct1(top)} (${n} stu)` : n}</b></li> })}</ul></div></section>
       <GradeDonut scores={o.students.filter(x => x.percent_so_far !== null).map(x => x.percent_so_far as number)} /></div>
     <div className="sumcharts trendrow"><section className="panel sc-trend"><h3>Level across assessments</h3><p className="muted">Class average on each graded assessment.</p>{items === null ? <p className="muted">Loading...</p> : <ClassTrend items={items} />}</section>
-      <section className="panel spreadcard"><h3>How the class is spread</h3><HistChart pct={pcts} mine={null} xLabel="Percent so far" title="" tall /></section></div>
+      <section className="panel spreadcard"><h3>How the class is spread {chip}</h3><HistChart pct={pcts} mine={null} xLabel="Percent so far" title="" tall /></section></div>
     </div>
     <aside className="panel itemspanel itm"><h3>Items</h3>{items === null ? <p className="muted">Loading...</p> : <>
       <div className="itm-sec"><span>Graded</span><em>{gItems.length}</em></div>{gItems.length === 0 && <p className="muted itm-none">Nothing graded yet.</p>}{gItems.map(x => <div key={x.id} className="itm-row done"><i /><div className="itm-name"><span>{x.name}</span>{x.graded_count < o.students.length && <small>{x.graded_count} of {o.students.length} graded</small>}</div><b>{x.max_points} pts</b></div>)}
-      <div className="itm-sec pend"><span>Pending</span><em>{pItems.length}</em></div>{pItems.length === 0 && <p className="muted itm-none">Nothing pending.</p>}{pItems.map(x => <div key={x.id} className="itm-row"><i /><div className="itm-name"><span>{x.name}</span></div><b>{x.max_points} pts</b></div>)}</>}</aside></div> : tab === 'perf' ? <><PerfDetails o={o} items={items} views={views} />
+      <div className="itm-sec pend"><span>Pending</span><em>{pItems.length}</em></div>{pItems.length === 0 && <p className="muted itm-none">Nothing pending.</p>}{pItems.map(x => <div key={x.id} className="itm-row"><i /><div className="itm-name"><span>{x.name}</span></div><b>{x.max_points} pts</b></div>)}</>}</aside></div> : tab === 'perf' ? <><PerfDetails o={o} items={items} views={views} id={id} />
     <p className="muted"></p>
     <div className="qgrid">{order.filter(b => b !== 'no scores').map(b => { const rows = o.students.filter(s => s.bucket === b)
       return <section key={b} className={'panel bucket qcard ' + b.replace(/ /g, '-')}><div className="qhead"><div className="qtitle"><i style={{ background: QCOL[b] }} /><b>{QNAME[b]}</b><span className="qbadge">{rows.length}</span></div><small>{qpts(b, o, gm)}</small></div>
@@ -570,14 +574,18 @@ function SideBrand({ gen }: { gen?: boolean }) {
 // no writer, so each control reports the read-only message instead of pretending to save.
 
 // Credit hours for this course: one value in the course's meta file.
-function CreditCard({ id }: { id: number }) {
+function CreditCard({ id, name }: { id: number; name: string }) {
   const [val, setVal] = useState<number | null | undefined>(undefined)
   const [txt, setTxt] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  // the file is the record: read it back when a writer is there, so a saved value shows after a reload
   useEffect(() => {
-    api.courseMeta(id).then(m => { setVal(m.credit_hours); setTxt(m.credit_hours === null ? '' : String(m.credit_hours)) }).catch(() => setVal(null))
-  }, [id])
+    let live = true
+    api.courseMeta(id).then(m => { if (!live) return; setVal(m.credit_hours); setTxt(m.credit_hours === null ? '' : String(m.credit_hours)) }).catch(() => setVal(null))
+    api.courseMetaFromFile(id, name).then(r => { if (!live || !r.read) return; setVal(r.credit_hours); setTxt(r.credit_hours === null ? '' : String(r.credit_hours)) }).catch(() => {})
+    return () => { live = false }
+  }, [id, name])
   const save = async () => {
     const raw = txt.trim()
     const n = raw === '' ? null : Number(raw)
@@ -955,6 +963,9 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
   return <main className="wide coursemain">
     <button className="link" onClick={onBack}>← {v.course.code}</button>
     <div className="rpthead"><h1>{a.name}</h1><span className="rptcode">{v.course.code}</span></div>
+    {/* the item's own numbers are raw: the rule only changes how the course total reads, so this line
+        says how many students lose this item to it */}
+    {(() => { const n = api.itemDropCount(v.course.id, a.id); return n > 0 ? <p className="muted dropnote">{n} {n === 1 ? 'student drops' : 'students drop'} this item under the drop rule.</p> : null })()}
     {/* What the gradebook says about the item itself: the same small tiles the overview uses for its
         own row, kept quiet with a hairline and a smaller figure so they sit under the item's name
         without competing with the class figures below them. */}
@@ -1141,7 +1152,46 @@ const stats = (v: number[]) => {
   const mean = v.reduce((t, x) => t + x, 0) / n; const varc = n > 1 ? v.reduce((t, x) => t + (x - mean) ** 2, 0) / (n - 1) : 0
   return { n, mean, med: q(0.5), q1: q(0.25), q3: q(0.75), min: s[0], max: s[n - 1], varc, sd: Math.sqrt(varc) }
 }
-function PerfDetails({ o, items, views }: { o: Overview; items: Assessment[] | null; views: Record<string, CourseView> | null }) {
+// The drop-lowest control for one category: a number the teacher steps up or down. It writes at once,
+// into this browser and into the course's file, and the page reloads so every figure that depends on
+// the rule is computed again rather than patched in place.
+function DropControl({ id, cat }: { id: number; cat: string }) {
+  const [n, setN] = useState<number>(() => api.dropRules(id)[cat] ?? 0)
+  const [high, setHigh] = useState<boolean>(() => !!api.highRules(id)[cat])
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const info = api.categoryInfo(id).find(c => c.name === cat)
+  const toggleHigh = async () => {
+    setBusy(true); setMsg('')
+    try { const r = await api.setDropHighest(id, cat, !high); setHigh(!high); setN(0); setMsg(r.message); setTimeout(() => location.reload(), 900) }
+    catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
+  }
+  const set = async (v: number) => {
+    const clean = Math.max(0, Math.min(9, v))
+    setBusy(true); setMsg('')
+    try { const r = await api.setDropLowest(id, cat, clean); setN(clean); setMsg(r.message); setTimeout(() => location.reload(), 900) }
+    catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
+  }
+  return <div className="catdrop">
+    <span className="cdlab">Drop lowest</span>
+    <span className="cdstep" role="group" aria-label={'Drop lowest in ' + cat}>
+      <button type="button" disabled={busy || high || n === 0} aria-label={'One fewer in ' + cat} onClick={() => void set(n - 1)}>−</button>
+      <b aria-live="polite">{n}</b>
+      <button type="button" disabled={busy || high || n >= 9} aria-label={'One more in ' + cat} onClick={() => void set(n + 1)}>+</button>
+    </span>
+    {/* the second choice: the category keeps only its best item. It and the number are one choice, so
+        turning it on zeroes the number and disables it */}
+    <button type="button" className={'cdhigh' + (high ? ' on' : '')} aria-pressed={high} disabled={busy} onClick={() => void toggleHigh()}>Highest only</button>
+    {info && (info.resting || info.idle || info.open) && <small className="cdnote">
+      {info.resting ? 'resting on one item' : info.idle ? 'nothing to drop yet' : ''}
+      {(info.resting || info.idle) && info.open ? ' · ' : ''}
+      {info.open ? 'still open' : ''}
+    </small>}
+    {msg && <small className="cdmsg" role="status">{msg}</small>}
+  </div>
+}
+
+function PerfDetails({ o, items, views, id }: { o: Overview; items: Assessment[] | null; views: Record<string, CourseView> | null; id: number }) {
   const pcts = o.students.map(x => x.percent_so_far).filter((x): x is number => x !== null); const t = stats(pcts)
   if (items === null || views === null) return <p className="muted">Loading...</p>
   if (!t) return <p className="muted">No scores yet.</p>
@@ -1154,7 +1204,7 @@ function PerfDetails({ o, items, views }: { o: Overview; items: Assessment[] | n
       <div className="kpis"><div className="kpi"><small>Mean</small><b>{pct1(t.mean)}</b><em>median {pct1(t.med)}</em></div><div className="kpi"><small>Standard deviation</small><b>{d(t.sd)}</b><em>percentage points</em></div><div className="kpi"><small>Variance</small><b>{d(t.varc)}</b><em>square of the standard deviation</em></div><div className="kpi"><small>Range</small><b>{d(t.max - t.min)}</b><em>{pct1(t.min)} to {pct1(t.max)} · IQR {d(t.q3 - t.q1)}</em></div></div>
       <div className="pair"><div><DistChart pct={pcts} title="Distribution of total scores" xLabel="Percent so far" curve /></div><div className="avwrap"><h4>Average of each assessment</h4><div className="avgbars">{g.map(a => { const p = a.class_average_points === null ? null : 100 * a.class_average_points / a.max_points; return <div key={a.id} className="avrow"><span className="avn">{a.name}</span><div className="avtrack"><div className="avfill" style={{ width: (p ?? 0) + '%' }} /></div><b>{p === null ? '-' : pct1(p)}</b><small className="muted">{a.class_average_points === null ? '' : n2(a.class_average_points) + ' of ' + n2(a.max_points) + ' pts'}</small></div> })}</div></div></div></section>
     <section className="panel"><h3>Score distribution by category</h3><p className="muted"></p>
-      <div className="catgrid">{cats.map(c => { const v = catPct(c); const s = stats(v); return <div key={c} className="catcard"><h4>{c}</h4>{s ? <><DistChart pct={v} title="" xLabel="Percent in category" mean={s.mean} median={s.med} />
+      <div className="catgrid">{cats.map(c => { const v = catPct(c); const s = stats(v); return <div key={c} className="catcard"><h4>{c}</h4><DropControl id={id} cat={c} />{s ? <><DistChart pct={v} title="" xLabel="Percent in category" mean={s.mean} median={s.med} />
         <table className="keyfig"><tbody><tr><td>Students</td><td>{s.n}</td><td>Mean</td><td>{pct1(s.mean)}</td></tr><tr><td>Median</td><td>{pct1(s.med)}</td><td>Std dev</td><td>{d(s.sd)}</td></tr><tr><td>Lowest</td><td>{pct1(s.min)}</td><td>Highest</td><td>{pct1(s.max)}</td></tr><tr><td>Q1</td><td>{pct1(s.q1)}</td><td>Q3</td><td>{pct1(s.q3)}</td></tr></tbody></table></> : <p className="muted">No scores yet.</p>}</div> })}</div></section>
   </div>
 }

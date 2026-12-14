@@ -137,7 +137,9 @@ function readMeta(query) {
     try { meta = JSON.parse(readFileSync(metaPath, 'utf8')) } catch { meta = {} }
   }
   const map = meta.item_due && typeof meta.item_due === 'object' && !Array.isArray(meta.item_due) ? meta.item_due : {}
-  return { item_due: map, credit_hours: meta.credit_hours ?? null }
+  const drops = meta.drop_lowest && typeof meta.drop_lowest === 'object' && !Array.isArray(meta.drop_lowest) ? meta.drop_lowest : {}
+  const high = meta.drop_highest && typeof meta.drop_highest === 'object' && !Array.isArray(meta.drop_highest) ? meta.drop_highest : {}
+  return { item_due: map, credit_hours: meta.credit_hours ?? null, drop_lowest: drops, drop_highest: high }
 }
 
 // One item's due date, in the course's meta file. This is the dashboard's own date: no grade export
@@ -168,6 +170,69 @@ function saveItemDue({ courseId, courseName, item, date }) {
   if (want !== got) throw new Error('The due date did not go into the meta file, so nothing was saved.')
   withRollback(metaPath, () => { writeFileSync(metaPath, raw) })
   return { message: d === null ? 'Due date cleared for ' + name + '.' : name + ' is due ' + d + '.' }
+}
+
+// How many of a student's lowest items in one category do not count. Kept per category, in the
+// course's meta file, next to the credit hours.
+function saveDropLowest({ courseId, courseName, category, count }) {
+  const data = readData()
+  const course = courseFor(data, { courseId, courseName })
+  if (!course) throw new Error('That course is not in data/courses/.')
+  const cat = String(category ?? '').trim()
+  if (!cat) throw new Error('A category is needed.')
+  const items = data.assessments.filter(a => a.course_id === course.id && !a.is_bonus)
+  if (!items.some(a => (a.category ?? '') === cat)) throw new Error('No assessment in ' + course.code + ' is in the category "' + cat + '".')
+  const n = Math.max(0, Math.min(9, Math.floor(Number(count) || 0)))
+  const metaPath = metaPathOf(course)
+  let raw = existsSync(metaPath) ? readFileSync(metaPath, 'utf8') : JSON.stringify({
+    code: course.code, name: course.name, term: course.term, instructor: course.instructor,
+    max_total: course.max_total, credit_hours: course.credit_hours ?? null,
+  }, null, 1) + '\n'
+  let parsed
+  try { parsed = JSON.parse(raw) } catch { throw new Error('The course\'s meta file is not valid JSON, so nothing was saved.') }
+  const map = parsed.drop_lowest && typeof parsed.drop_lowest === 'object' && !Array.isArray(parsed.drop_lowest) ? { ...parsed.drop_lowest } : {}
+  const high = parsed.drop_highest && typeof parsed.drop_highest === 'object' && !Array.isArray(parsed.drop_highest) ? { ...parsed.drop_highest } : {}
+  if (n) map[cat] = n
+  else delete map[cat]
+  delete high[cat]
+  raw = setJsonField(raw, 'drop_lowest', map)
+  raw = setJsonField(raw, 'drop_highest', high)
+  let after
+  try { after = JSON.parse(raw) } catch { throw new Error('The course\'s meta file would not be valid JSON after that change, so nothing was saved.') }
+  if (JSON.stringify(after.drop_lowest ?? {}) !== JSON.stringify(map)) throw new Error('The drop rule did not go into the meta file, so nothing was saved.')
+  withRollback(metaPath, () => { writeFileSync(metaPath, raw) })
+  return { message: n ? 'Drop lowest ' + n + ' in ' + cat + ' saved for ' + course.code + '.' : 'Drop rule cleared for ' + cat + ' in ' + course.code + '.' }
+}
+
+// Highest only for one category: the category keeps its best item. Exclusive with the number, so
+// writing one clears the other in the same file.
+function saveDropHighest({ courseId, courseName, category, on }) {
+  const data = readData()
+  const course = courseFor(data, { courseId, courseName })
+  if (!course) throw new Error('That course is not in data/courses/.')
+  const cat = String(category ?? '').trim()
+  if (!cat) throw new Error('A category is needed.')
+  const items = data.assessments.filter(a => a.course_id === course.id && !a.is_bonus)
+  if (!items.some(a => (a.category ?? '') === cat)) throw new Error('No assessment in ' + course.code + ' is in the category "' + cat + '".')
+  const metaPath = metaPathOf(course)
+  let raw = existsSync(metaPath) ? readFileSync(metaPath, 'utf8') : JSON.stringify({
+    code: course.code, name: course.name, term: course.term, instructor: course.instructor,
+    max_total: course.max_total, credit_hours: course.credit_hours ?? null,
+  }, null, 1) + '\n'
+  let parsed
+  try { parsed = JSON.parse(raw) } catch { throw new Error('The course\'s meta file is not valid JSON, so nothing was saved.') }
+  const high = parsed.drop_highest && typeof parsed.drop_highest === 'object' && !Array.isArray(parsed.drop_highest) ? { ...parsed.drop_highest } : {}
+  const nums = parsed.drop_lowest && typeof parsed.drop_lowest === 'object' && !Array.isArray(parsed.drop_lowest) ? { ...parsed.drop_lowest } : {}
+  if (on) high[cat] = true
+  else delete high[cat]
+  delete nums[cat]
+  raw = setJsonField(raw, 'drop_highest', high)
+  raw = setJsonField(raw, 'drop_lowest', nums)
+  let after
+  try { after = JSON.parse(raw) } catch { throw new Error('The course\'s meta file would not be valid JSON after that change, so nothing was saved.') }
+  if (JSON.stringify(after.drop_highest ?? {}) !== JSON.stringify(high)) throw new Error('Highest only did not go into the meta file, so nothing was saved.')
+  withRollback(metaPath, () => { writeFileSync(metaPath, raw) })
+  return { message: on ? cat + ' keeps only its highest item in ' + course.code + '.' : 'Highest only cleared for ' + cat + ' in ' + course.code + '.' }
 }
 
 function saveCourseName({ courseId, name, code }) {
@@ -320,6 +385,8 @@ export function localWriter() {
         const handlers = {
           'credit-hours': saveCreditHours,
           'item-due': saveItemDue,
+          'drop-lowest': saveDropLowest,
+          'drop-highest': saveDropHighest,
           'course-rename': saveCourseName,
           'enroll': addStudent,
           'unenroll': removeStudents,

@@ -192,7 +192,7 @@ function readFile_(file) {
   let meta = {}
   if (existsSync(metaFile)) {
     try { meta = JSON.parse(readFileSync(metaFile, 'utf8')) } catch (e) { fail(`${basename(metaFile)}: not valid JSON (${e.message})`) }
-    const allowed = ['code', 'name', 'term', 'instructor', 'max_total', 'cap_total', 'credit_hours', 'item_due']
+    const allowed = ['code', 'name', 'term', 'instructor', 'max_total', 'cap_total', 'credit_hours', 'item_due', 'drop_lowest', 'drop_highest']
     for (const k of Object.keys(meta)) if (!allowed.includes(k)) fail(`${basename(metaFile)}: unknown field "${k}". Allowed: ${allowed.join(', ')}`)
   }
   // due dates this dashboard keeps itself: one date per assessment, by the assessment's name, in the
@@ -208,6 +208,27 @@ function readFile_(file) {
       due[k] = String(v)
     }
   }
+  // how many of a student's lowest items in a category do not count, per category name
+  const dropLowest = {}
+  if (meta.drop_lowest !== undefined) {
+    if (typeof meta.drop_lowest !== 'object' || meta.drop_lowest === null || Array.isArray(meta.drop_lowest)) fail(`${basename(metaFile)}: "drop_lowest" must be an object of category name to a number, like {"Quizzes": 1}`)
+    const cats = new Set(items.map(i => i.category).filter(Boolean))
+    for (const [k, v] of Object.entries(meta.drop_lowest)) {
+      if (!cats.has(k)) fail(`${basename(metaFile)}: "drop_lowest" names "${k}", which is not a category in ${file}.`)
+      const n = Number(v)
+      if (!Number.isInteger(n) || n < 0 || n > 9) fail(`${basename(metaFile)}: "drop_lowest" has "${v}" for "${k}", which is not a whole number from 0 to 9.`)
+      if (n) dropLowest[k] = n
+    }
+  }
+  const dropHighest = {}
+  if (meta.drop_highest !== undefined) {
+    if (typeof meta.drop_highest !== 'object' || meta.drop_highest === null || Array.isArray(meta.drop_highest)) fail(`${basename(metaFile)}: "drop_highest" must be an object of category name to true, like {"Quizzes": true}`)
+    const cats = new Set(items.map(i => i.category).filter(Boolean))
+    for (const [k, v] of Object.entries(meta.drop_highest)) {
+      if (!cats.has(k)) fail(`${basename(metaFile)}: "drop_highest" names "${k}", which is not a category in ${file}.`)
+      if (v) dropHighest[k] = true
+    }
+  }
   const course = {
     file,
     name: meta.name || derivedName,
@@ -218,6 +239,8 @@ function readFile_(file) {
     cap_total: meta.cap_total ?? true,
     credit_hours: meta.credit_hours ?? null,
     weighted: !!weights,
+    drop_lowest: dropLowest,
+    drop_highest: dropHighest,
   }
   return { course, items, students, due, header: rows[0].cells.join(',') }
 }

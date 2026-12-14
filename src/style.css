@@ -796,6 +796,23 @@ list of who over the page so nothing below it moves. */
    something that opens. */
 .coursemain .kpis .kpihead small{max-width:calc(100% - 16px)}
 .kpis .kpi.warn .kpihead small{background:transparent;border:0;border-radius:0;padding:2px 0;color:#7a3550;font-weight:800}
+/* The drop rule: a small stepper on each category card, and a chip on every figure it changes so a
+   rule-adjusted number cannot be read as a raw one. */
+.catdrop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
+.catdrop .cdlab{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.catdrop .cdstep{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.catdrop .cdstep button{border:0;background:transparent;color:var(--ink);font-size:14px;line-height:1;width:24px;height:22px;cursor:pointer}
+.catdrop .cdstep button:disabled{color:var(--mute);cursor:default}
+.catdrop .cdstep button:focus-visible{outline:2px solid #0E156B;outline-offset:-2px}
+.catdrop .cdstep b{min-width:20px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+.catdrop .cdhigh{border:1px solid var(--line);background:transparent;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:700;color:var(--mute);cursor:pointer}
+.catdrop .cdhigh.on{background:#8f0d40;border-color:#8f0d40;color:#fff}
+.catdrop .cdhigh:disabled{cursor:default;opacity:.7}
+.catdrop .cdhigh:focus-visible{outline:2px solid #0E156B;outline-offset:2px}
+.catdrop .cdnote{font-size:10.5px;font-weight:700;color:#8f0d40;background:rgba(143,13,64,.08);border-radius:999px;padding:1px 7px}
+.catdrop .cdmsg{flex-basis:100%;font-size:11px;color:var(--mute)}
+.rulechip{font-style:normal;font-size:8.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#8f0d40;background:rgba(143,13,64,.10);border-radius:999px;padding:1px 5px;margin-left:5px;vertical-align:1px}
+.dropnote{margin:-6px 0 10px;font-size:12px}
 /* The due tile: the whole tile is the date control, so a click anywhere on it opens the calendar.
    The date input itself is invisible and sits over the tile, which keeps the figure our own text
    (the date, or why there is none) instead of the browser's empty mm/dd/yyyy field. */
