@@ -20,6 +20,7 @@ import type { Assessment, CourseScores, ItemBins, ItemMissing, ItemScored, ItemR
 // The crest is imported so the build can inline it: the single-file copy then shows it with no file
 // next to it, and the dev server still serves it the same way.
 import edinLogo from './assets/edin-logo.svg'
+import crestLogo from './assets/crest_cairo.jpg'
 // One person uses this build: the teacher who owns the courses in data/courses/.
 // There is no sign-in, so the role is always the teacher's.
 let whoCache: 'instructor' | 'ta' | 'student' | null = 'instructor'
@@ -180,12 +181,13 @@ function Top({ onHome, extra, actions }: { onHome: () => void; extra?: React.Rea
   const [menu, setMenu] = useState(false)
   const [theme, setTheme] = useState<ThemeChoice>(currentTheme())
   const [picker, setPicker] = useState(false)
+  const crest = useCrest()
   const pickTheme = (t: ThemeChoice) => { setTheme(t); applyTheme(t); setPicker(false); setMenu(false) }
   useClose(menu, () => setMenu(false), '.gearwrap')
   const [railOpen, openRail] = useRailOpen()
   return <header className="top"><button className="navbtn" aria-expanded={railOpen} aria-controls="raildrawer" aria-label={railOpen ? 'Close the course menu' : 'Open the course menu'} onClick={() => openRail(!railOpen)}>
     <span className="navbars" aria-hidden="true"><i /><i /><i /></span>
-  </button><button className="brand" onClick={onHome}><img className="bcrest" src={edinLogo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons">{actions}<button className="coursefiles-btn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = '/survey' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
+  </button><button className="brand" onClick={onHome}><img className="bcrest" src={crest ? crestLogo : edinLogo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons">{actions}<button className="coursefiles-btn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = '/survey' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
     <button role="menuitem" onClick={() => { setMenu(false); location.hash = '/planner' }}>GPA Planner</button>
     <button role="menuitem" onClick={e => { e.stopPropagation(); setMenu(false); setPicker(true) }}>Change theme</button>
     </div>}{picker && <ThemePicker theme={theme} onPick={pickTheme} onClose={() => setPicker(false)} />}</span></span></header>
@@ -653,8 +655,23 @@ function GenRail() {
     <div className="scourses stsec"><button className="genback" onClick={() => { location.hash = '/courses' }}>Back to dashboard</button></div>
   </>
 }
+// The coral theme is the dashboard as it was before the EDIN theme, and it carried the university
+// crest. The crest comes back on the coral theme only; the EDIN theme keeps the EDIN logo.
+function useCrest() {
+  const read = () => document.documentElement.hasAttribute('data-reel')
+  const [reel, setReel] = useState(read)
+  useEffect(() => {
+    const f = () => setReel(read())
+    f()
+    const o = new MutationObserver(f)
+    o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-reel', 'data-edin'] })
+    return () => o.disconnect()
+  }, [])
+  return reel
+}
 function SideBrand({ gen }: { gen?: boolean }) {
-  return <div className={'sbrand slogo' + (gen ? ' genbrand' : '')}><img className="fulllogo" src={edinLogo} alt="EDIN, Education and Innovation Campus" onError={e => { e.currentTarget.style.display = 'none' }} /><span className="sname">{gen ? 'Course Outline Generator' : 'Teacher Dashboard'}</span>{gen ? <span className="scap">Fill the tabs, then generate a PDF.</span> : null}</div>
+  const crest = useCrest()
+  return <div className={'sbrand slogo' + (gen ? ' genbrand' : '')}><img className="fulllogo" src={crest ? crestLogo : edinLogo} alt={crest ? 'University of Prince Edward Island, Cairo Campus' : 'EDIN, Education and Innovation Campus'} onError={e => { e.currentTarget.style.display = 'none' }} /><span className="sname">{gen ? 'Course Outline Generator' : 'Teacher Dashboard'}</span>{gen ? <span className="scap">Fill the tabs, then generate a PDF.</span> : null}</div>
 }
 // ---------- editing on screen: the local writer ----------
 // Everything here saves into the files in data/courses/ through the dev server. A built copy has
