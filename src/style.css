@@ -858,6 +858,8 @@ list of who over the page so nothing below it moves. */
 .catpanel{margin:12px 0 6px;border-top:1px solid var(--line);padding-top:10px}
 .catpanel h4{margin:0 0 2px;font-size:14px}
 .catpnote{margin:0 0 8px;font-size:11.5px;line-height:1.4}
+.catdl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 4px}
+.catdlwarn{font-size:11px;color:#8f0d40;font-weight:700}
 .catrows{list-style:none;margin:0;padding:0;max-height:280px;overflow:auto}
 .catrows li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid #00000010}
 .catrows li:first-child{border-top:0}

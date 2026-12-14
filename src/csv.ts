@@ -27,6 +27,8 @@ export type ParsedCourse = {
   guessed_max: string[]
   // columns that held names or IDs rather than marks, ignored instead of read as assessments
   skipped_text: string[]
+  // the dashboard's own settings, when the file is a dashboard copy
+  settings?: DashboardSettings | null
 }
 
 // Header names are compared after this: "Org Defined ID", "OrgDefinedId" and "org_defined_id" are
@@ -121,8 +123,43 @@ function guessCategory(name: string): string | null {
   return null
 }
 
+// ---------- the dashboard's own settings block ----------
+// A copy exported from the dashboard keeps D2L's file exactly as it was and appends a block after the
+// last grade row, between two separator lines, every line starting with # so nothing in it can be read
+// as a grade. This reads that block back and takes it out of the text before the rows are parsed.
+export type DashboardSettings = {
+  course?: { name?: string; code?: string; term?: string; credit_hours?: number | null }
+  item_category?: Record<string, string>
+  drop_lowest?: Record<string, number>
+  drop_highest?: Record<string, boolean>
+  item_due?: Record<string, string>
+}
+const BLOCK_START = '# ===== DASHBOARD SETTINGS'
+const BLOCK_END = '# ===== END DASHBOARD SETTINGS'
+export function splitSettingsBlock(text: string): { text: string; settings: DashboardSettings | null } {
+  const at = text.indexOf(BLOCK_START)
+  if (at < 0) return { text, settings: null }
+  const endAt = text.indexOf(BLOCK_END, at)
+  const block = text.slice(at, endAt < 0 ? undefined : endAt)
+  const clean = text.slice(0, at).replace(/[\r\n]+$/, '') + (text.includes('\r\n') ? '\r\n' : '\n')
+  const settings: DashboardSettings = {}
+  for (const line of block.split(/\r?\n/)) {
+    const m = /^#\s*(course|item_category|drop_lowest|drop_highest|item_due)\s*:\s*(.+)$/.exec(line.trim())
+    if (!m) continue
+    try {
+      const value = JSON.parse(m[2])
+      if (m[1] === 'course') settings.course = value
+      else settings[m[1] as 'item_category' | 'drop_lowest' | 'drop_highest' | 'item_due'] = value
+    } catch { /* a line that will not parse is ignored rather than failing the import */ }
+  }
+  return { text: clean, settings }
+}
+
 // ---------- one file ----------
-export function parseCourseFile(file: string, text: string): ParsedCourse {
+export function parseCourseFile(file: string, rawText: string): ParsedCourse {
+  // a dashboard copy carries its settings after the grades: take them out before the rows are read
+  const split = splitSettingsBlock(rawText)
+  const text = split.text
   const rows = parseCsv(text, file)
   if (rows.length < 2) {
     fail(`${file}: no data rows (a course needs a header and at least one student). If the file came from a spreadsheet, save it again as CSV UTF-8.`)
@@ -321,5 +358,6 @@ export function parseCourseFile(file: string, text: string): ParsedCourse {
     students,
     guessed_max: guessed,
     skipped_text: skipped,
+    settings: split.settings,
   }
 }

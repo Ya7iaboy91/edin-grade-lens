@@ -139,7 +139,8 @@ function readMeta(query) {
   const map = meta.item_due && typeof meta.item_due === 'object' && !Array.isArray(meta.item_due) ? meta.item_due : {}
   const drops = meta.drop_lowest && typeof meta.drop_lowest === 'object' && !Array.isArray(meta.drop_lowest) ? meta.drop_lowest : {}
   const high = meta.drop_highest && typeof meta.drop_highest === 'object' && !Array.isArray(meta.drop_highest) ? meta.drop_highest : {}
-  return { item_due: map, credit_hours: meta.credit_hours ?? null, drop_lowest: drops, drop_highest: high }
+  const cats = meta.item_category && typeof meta.item_category === 'object' && !Array.isArray(meta.item_category) ? meta.item_category : {}
+  return { item_due: map, item_category: cats, credit_hours: meta.credit_hours ?? null, drop_lowest: drops, drop_highest: high }
 }
 
 // One item's due date, in the course's meta file. This is the dashboard's own date: no grade export

@@ -678,8 +678,27 @@ function CategoryPanel({ id }: { id: number }) {
             <option value="__new">New category...</option>
           </select>}
     </li>)}</ul>
+    <div className="catdl">
+      <button className="small" onClick={() => void downloadCopy(id)}>Download a copy with my settings</button>
+      <span className="catdlwarn">For the dashboard, not for uploading to Brightspace.</span>
+    </div>
     {msg && <p className="small" role="status">{msg}</p>}
   </div>
+}
+
+// Saving the file through the browser: the grades exactly as D2L wrote them, with the dashboard's
+// settings appended at the end.
+async function downloadCopy(id: number) {
+  const f = await api.exportCourse(id)
+  const blob = new Blob([f.text], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = f.name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 4000)
 }
 
 // Course options: a button at the far right of the tab row on a course page, opening a small

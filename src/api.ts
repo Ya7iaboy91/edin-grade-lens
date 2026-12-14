@@ -73,6 +73,13 @@ function keepDropStore() { try { localStorage.setItem(DROP_KEY, JSON.stringify(d
 // can never be both.
 // Manual category assignments: the teacher's own word beats the file's, and because it is kept by
 // course and item name it survives re-importing the same grade file.
+// due dates: the course file is the record, and this browser keeps a copy so a date also travels
+// inside an exported dashboard file and shows up on a machine with no writer
+const DUE_KEY = 'sd-item-due-v1'
+let dueStore: Record<string, Record<string, string>> = (() => {
+  try { const v = JSON.parse(localStorage.getItem(DUE_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, Record<string, string>> : {} } catch { return {} }
+})()
+function keepDueStore() { try { localStorage.setItem(DUE_KEY, JSON.stringify(dueStore)) } catch { /* the course file is still the record */ } }
 const CAT_KEY = 'sd-item-cat-v1'
 let catRules: Record<string, Record<string, string>> = (() => {
   try { const v = JSON.parse(localStorage.getItem(CAT_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, Record<string, string>> : {} } catch { return {} }
@@ -301,6 +308,22 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
     if (existing) dropCourse(work, existing.id)
     const courseId = nextId++
     work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: parsed.credit_hours, weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } })
+    // a dashboard copy carries its settings in a block after the grades: apply them before the course
+    // is built, so the name, the categories, the rules and the dates all come back with the file
+    const st = parsed.settings
+    if (st) {
+      if (st.course) {
+        if (st.course.name) parsed.name = st.course.name
+        if (st.course.code) parsed.code = st.course.code
+        if (st.course.term !== undefined) parsed.term = st.course.term ?? ''
+        if (st.course.credit_hours !== undefined) parsed.credit_hours = st.course.credit_hours ?? null
+      }
+      if (st.item_category) catRules[parsed.name] = { ...(catRules[parsed.name] ?? {}), ...st.item_category }
+      if (st.drop_lowest) dropRules[parsed.name] = { ...st.drop_lowest }
+      if (st.drop_highest) highRules[parsed.name] = { ...st.drop_highest }
+      if (st.item_due) dueStore[parsed.name] = { ...(dueStore[parsed.name] ?? {}), ...st.item_due }
+      keepCatStore(); keepDropStore(); keepHighStore(); keepDueStore()
+    }
     const over = catRules[parsed.name] ?? {}
     parsed.items.forEach((it, i) => work.assessments.push({ id: courseId * 1000 + i + 1, course_id: courseId, name: it.name, category: over[it.name] ?? it.category, max_points: it.max_points, is_bonus: it.is_bonus, weight: it.weight ?? null, sort_order: i }))
     for (const s of parsed.students) {
@@ -326,6 +349,7 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
       const kept = storedFiles.filter(s => !names.has(s.name)).concat(files.filter(f => /\.csv$/i.test(f.name)))
       writeStore(kept)
     }
+    void hydrateFromFile()
     announce()
   }
   const notes: string[] = []
@@ -359,6 +383,8 @@ function removeCourseLocal(id: number) {
 storageOK = storageAvailable()
 storedFiles = readStore()
 if (storedFiles.length) addCoursesFromFiles(storedFiles, true)
+// and then take the categories and rules from the course file, which is the record
+void hydrateFromFile()
 
 // ---------- what the pages call ----------
 export const api = {
@@ -483,10 +509,19 @@ export const api = {
   // undefined means the file could not be read at all (a built copy), so the caller keeps what it has
   itemDue: async (id: number, courseName: string, item: string): Promise<string | null | undefined> => {
     const meta = await readMeta(id, courseName)
-    if (!meta.read) return undefined
-    return meta.item_due[item] ?? null
+    if (meta.read && meta.item_due[item] !== undefined) return meta.item_due[item]
+    const held = dueStore[courseName]?.[item]
+    if (held) return held
+    return meta.read ? null : undefined
   },
-  saveItemDue: (id: number, courseName: string, item: string, date: string | null) => post('item-due', { courseId: id, courseName, item, date }),
+  saveItemDue: async (id: number, courseName: string, item: string, date: string | null) => {
+    const map = { ...(dueStore[courseName] ?? {}) }
+    if (date) map[item] = date
+    else delete map[item]
+    dueStore[courseName] = map
+    keepDueStore()
+    return post('item-due', { courseId: id, courseName, item, date })
+  },
   // the drop rule for one course: kept in this browser at once, and written into the course's file
   // through the same writer the credit hours tile uses when one is there
   dropRules: (id: number) => {
@@ -646,6 +681,29 @@ export const api = {
     }
     return [...byGroup.values()].sort((a, b) => a.name.localeCompare(b.name))
   },
+  // A copy of the grade file with the dashboard's settings appended, so his setup travels with the
+  // grades. D2L's part is byte-for-byte what he exported; the block below it is ours.
+  exportCourse: async (id: number) => {
+    const course = data.courses.find(c => c.id === id)
+    if (!course) throw new Error('That course is not loaded.')
+    const held = storedFiles.find(f => f.name === course.file)
+    if (!held) throw new Error('The grade file for this course is not in this browser any more, so there is nothing to export.')
+    const meta = await readMeta(id, course.name)
+    const eol = /\r\n/.test(held.text) ? '\r\n' : '\n'
+    const body = held.text.replace(/[\r\n]+$/, '')
+    const lines = [
+      '# ===== DASHBOARD SETTINGS: read by the teacher dashboard, not by Brightspace =====',
+      '# Not part of the D2L export. Delete this block before uploading the file to Brightspace.',
+      '# course: ' + JSON.stringify({ name: course.name, code: course.code, term: course.term, credit_hours: meta.read ? meta.credit_hours : (course.credit_hours ?? null) }),
+      '# item_category: ' + JSON.stringify({ ...(catRules[course.name] ?? {}) }),
+      '# drop_lowest: ' + JSON.stringify({ ...(course.drop_lowest ?? {}) }),
+      '# drop_highest: ' + JSON.stringify({ ...(course.drop_highest ?? {}) }),
+      '# item_due: ' + JSON.stringify({ ...(dueStore[course.name] ?? {}) }),
+      '# ===== END DASHBOARD SETTINGS =====',
+    ]
+    const stem = course.file.replace(/\.csv$/i, '')
+    return { name: stem + ' - dashboard copy.csv', text: body + eol + lines.join(eol) + eol }
+  },
   // how many students lose this item to the rule: the line the item page shows under its title
   itemDropCount: (id: number, assessmentId: number) => {
     const course = data.courses.find(c => c.id === id)
@@ -665,6 +723,47 @@ export const api = {
   dataset: () => ({ generated: data.generated, courses: data.courses.length, students: data.students.length, assessments: data.assessments.length, scores: data.scores.length }),
 }
 
+// ---------- the course file is the authority ----------
+// The categories and drop rules are written into the course's meta file through the writer, and this
+// reads them back on load, so a cleared browser or another machine gets them from the file. Browser
+// storage stays as the fallback for a copy with no writer (the preview), and the controls still say
+// when a value lives only there. When the file holds something, it wins.
+let hydrating = false
+async function hydrateFromFile(): Promise<void> {
+  if (hydrating || !data.courses.length) return
+  hydrating = true
+  let changed = false
+  try {
+    for (const c of data.courses) {
+      const meta = await readMeta(c.id, c.name)
+      if (!meta.read) continue
+      const cats = meta.item_category ?? {}
+      for (const it of itemsOf.get(c.id) ?? []) {
+        const want = cats[it.name]
+        if (want && it.category !== want) { it.category = want; changed = true }
+      }
+      if (Object.keys(cats).length) {
+        const merged = { ...(catRules[c.name] ?? {}), ...cats }
+        if (JSON.stringify(merged) !== JSON.stringify(catRules[c.name] ?? {})) { catRules[c.name] = merged; keepCatStore(); changed = true }
+      }
+      const dl = meta.drop_lowest ?? {}, dh = meta.drop_highest ?? {}
+      if (Object.keys(dl).length || Object.keys(dh).length) {
+        if (JSON.stringify(dl) !== JSON.stringify(c.drop_lowest ?? {})) { c.drop_lowest = dl; dropRules[c.name] = dl; keepDropStore(); changed = true }
+        if (JSON.stringify(dh) !== JSON.stringify(c.drop_highest ?? {})) { c.drop_highest = dh; highRules[c.name] = dh; keepHighStore(); changed = true }
+      }
+    }
+  } catch { /* no writer here: keep what the browser holds */ }
+  hydrating = false
+  if (changed) {
+    // one reload so every screen is drawn from the file's values; the guard stops any loop
+    try {
+      const n = Number(sessionStorage.getItem('sd-file-hydrate') || '0')
+      sessionStorage.setItem('sd-file-hydrate', String(n + 1))
+      if (n < 3) location.reload()
+    } catch { location.reload() }
+  }
+}
+
 // ---------- the local writer ----------
 // These POST to the dev server (npm run dev), which changes the files in data/courses/ and rebuilds
 // src/data/courses.json. This copy has no dev server: it reads the CSV files added here and keeps
@@ -672,8 +771,8 @@ export const api = {
 const NO_WRITER = 'This copy keeps your courses in the browser and cannot write files, so this change is not saved. Add a CSV to change the courses.'
 // What the course's meta file holds, when a dev server is there to read it. Never throws: a copy
 // without a writer answers with nothing, and the page shows the date as not set rather than failing.
-async function readMeta(id: number, courseName: string): Promise<{ read: boolean; item_due: Record<string, string>; credit_hours: number | null; drop_lowest: Record<string, number>; drop_highest: Record<string, boolean> }> {
-  const empty = { read: false, item_due: {} as Record<string, string>, credit_hours: null, drop_lowest: {} as Record<string, number>, drop_highest: {} as Record<string, boolean> }
+async function readMeta(id: number, courseName: string): Promise<{ read: boolean; item_due: Record<string, string>; item_category: Record<string, string>; credit_hours: number | null; drop_lowest: Record<string, number>; drop_highest: Record<string, boolean> }> {
+  const empty = { read: false, item_due: {} as Record<string, string>, item_category: {} as Record<string, string>, credit_hours: null, drop_lowest: {} as Record<string, number>, drop_highest: {} as Record<string, boolean> }
   try {
     const res = await fetch('/api/meta?courseId=' + encodeURIComponent(String(id)) + '&course=' + encodeURIComponent(courseName))
     const text = await res.text()
@@ -683,7 +782,8 @@ async function readMeta(id: number, courseName: string): Promise<{ read: boolean
     const map = json.item_due && typeof json.item_due === 'object' && !Array.isArray(json.item_due) ? json.item_due as Record<string, string> : {}
     const drops = json.drop_lowest && typeof json.drop_lowest === 'object' && !Array.isArray(json.drop_lowest) ? json.drop_lowest as Record<string, number> : {}
     const high = json.drop_highest && typeof json.drop_highest === 'object' && !Array.isArray(json.drop_highest) ? json.drop_highest as Record<string, boolean> : {}
-    return { read: true, item_due: map, credit_hours: json.credit_hours ?? null, drop_lowest: drops, drop_highest: high }
+    const cats = json.item_category && typeof json.item_category === 'object' && !Array.isArray(json.item_category) ? json.item_category as Record<string, string> : {}
+    return { read: true, item_due: map, item_category: cats, credit_hours: json.credit_hours ?? null, drop_lowest: drops, drop_highest: high }
   } catch { return empty }
 }
 async function post(route: string, body: unknown): Promise<any> {
