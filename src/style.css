@@ -841,6 +841,17 @@ list of who over the page so nothing below it moves. */
    below them stay the loudest thing on the page. */
 .metakpis{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:4px 0 14px}
 .metakpis .kpi{flex:0 0 auto;min-width:104px;padding:7px 10px;box-shadow:none!important;border-radius:12px}
+/* Two text roles on every tile: the value in the theme's primary navy, bold and one size; the label
+   in the muted grey, small and uppercase. The red Below cards keep their red, where the colour is the
+   warning rather than decoration. */
+.coursemain .kpis.perfs > .kpi > b,
+.coursemain .kpis.perfs .statcell b{font-size:22px;font-weight:700;line-height:1.2}
+.coursemain .kpis.perfs > .kpi:not(.warn) > b,
+.coursemain .kpis.perfs .statcell b{color:#0e156b}
+.coursemain .metakpis .kpi b{font-weight:700;color:#0e156b}
+@media (max-width:900px){.coursemain .kpis.perfs > .kpi > b,.coursemain .kpis.perfs .statcell b{font-size:19px}}
+.grpcard .catkpi b{font-size:15px;font-weight:700;line-height:1.2;color:#0e156b}
+.grpcard .catkpi small{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 /* One label treatment for every tile on the item page: the metadata tiles, the class figures and the
    quality cells all carry the same small uppercase grey label, so the page reads as one set. */
 .metakpis .kpi small,
@@ -919,7 +930,7 @@ list of who over the page so nothing below it moves. */
 /* The comparison at the foot of an item page keeps the group card's look and carries two figures
    instead of four: the group's average on this item and how many of it have a score. */
 .itgrp .grpkpis.itgrpkpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-.itgrp .catkpi b{font-size:14px;white-space:nowrap}
+.itgrp .catkpi b{white-space:nowrap}
 /* the caption under a group figure carries the graded count now, so it is set a touch smaller to stay
    on one line in a narrow cell */
 .grpcard .catkpi em{font-size:9.5px;line-height:1.3}
