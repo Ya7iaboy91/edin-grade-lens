@@ -948,7 +948,7 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
   const [missing, setMissing] = useState<ItemMissing[]>([])
   const [scored, setScored] = useState<ItemScored[]>([])
   const [quart, setQuart] = useState<{ p25: number | null; p50: number | null; p75: number | null }>({ p25: null, p50: null, p75: null })
-  const [grp, setGrp] = useState<{ name: string; size: number; scores: number[] }[]>([])
+  const [grp, setGrp] = useState<{ name: string; size: number; scores: number[]; names: string[] }[]>([])
   const [st, setSt] = useState<ItemStats | null>(null)
   const [openMiss, setOpenMiss] = useState(false)
   // The reading under a quality figure is behind a hover on a mouse and behind a tap on a phone.
@@ -1139,14 +1139,15 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
       <p className="muted">Groups as the grade file gives them. With four or five students in a group these comparisons are indicative, not a verdict: one strong or weak student moves a group average a long way.</p>
       <RowFade>{grpSome.map(g => {
         const avg = g.scores.length ? g.scores.reduce((t, x) => t + x, 0) / g.scores.length : null
-        return <div key={g.name} className="grpcard">
-          <div className="grphead"><h4>{g.name}</h4><span className="grpn">{g.size} {g.size === 1 ? 'student' : 'students'}</span></div>
+        // the group's average against the class's average on the same item, in percentage points
+        const delta = avg === null || !max || mean === null ? null : 100 * avg / max - mean
+        return <GroupCard key={g.name} name={g.name} size={g.size} names={g.names}>
           <div className="grpkpis itgrpkpis">
-            <div className="catkpi"><small>Average</small><b>{avg === null ? '-' : n2(avg)}</b><em>{avg === null || !max ? '-' : 'of ' + n2(max) + ' \u00b7 ' + pct1(100 * avg / max)}</em></div>
-            <div className="catkpi"><small>Graded</small><b>{g.scores.length}</b><em>of {g.size}</em></div>
+            <div className="catkpi"><small>Average</small><b>{avg === null ? '-' : n2(avg)}</b><em>{avg === null || !max ? '-' : 'of ' + n2(max) + ' \u00b7 ' + pct1(100 * avg / max)}</em><em>{g.scores.length} of {g.size} graded</em></div>
+            <div className="catkpi"><small>Vs class</small><b>{delta === null ? '-' : (delta > 0 ? '+' : delta < 0 ? '-' : '') + Math.abs(Math.round(delta * 10) / 10) + ' pts'}</b><em>{mean === null ? '-' : 'class ' + pct1(mean)}</em></div>
           </div>
           <DotPlot scores={g.scores} max={max} />
-        </div>
+        </GroupCard>
       })}</RowFade>
     </section>}
 
@@ -1413,10 +1414,9 @@ function GroupsPanel({ id }: { id: number }) {
         const scores = g.students.map(s => s.pct).filter((p): p is number => p !== null)
         const pass = scores.filter(p => p >= 50).length
         const low25 = scores.filter(p => p < 25), low50 = scores.filter(p => p < 50)
-        return <div key={g.name} className="grpcard">
-          <div className="grphead"><h4>{g.name}</h4><span className="grpn">{scores.length} {scores.length === 1 ? 'student' : 'students'}</span></div>
+        return <GroupCard key={g.name} name={g.name} size={g.students.length} names={g.students.map(x => x.name)}>
           <div className="grpkpis">
-            <div className="catkpi"><small>Average</small><b>{scores.length ? pct1(mean(scores) as number) : '-'}</b></div>
+            <div className="catkpi"><small>Average</small><b>{scores.length ? pct1(mean(scores) as number) : '-'}</b><em>{scores.length} of {g.students.length} graded</em></div>
             <div className="catkpi"><small>Pass rate</small><b>{pctOf(scores, pass)}</b><em>{pass} of {scores.length}</em></div>
             {belowCard(g.name, '25', low25, scores)}
             {belowCard(g.name, '50', low50, scores)}
@@ -1427,7 +1427,7 @@ function GroupsPanel({ id }: { id: number }) {
             {cats.map(c => { const v = g.students.map(s => s.cats[c]).filter((x): x is number => x !== null && x !== undefined)
               return <tr key={c}><td>{c}</td><td>{v.length ? pct1(mean(v) as number) : '-'}</td></tr> })}
           </tbody></table>
-        </div>
+        </GroupCard>
       })}</div>
     </section>
   </div>
@@ -1456,6 +1456,24 @@ function belowCard(group: string, cut: string, rows: number[], all: number[]) {
 
 // A row of dots on a 0 to 100 line: one dot per student's score, so a group of five reads as five
 // marks, not as a shape.
+// A group card, shared by the Groups tab and the comparison at the foot of an item page. The student
+// count in its head is the handle for the roster: a chevron that opens the names in the flow, so the
+// card grows in place rather than opening anything over the page.
+function GroupCard({ name, size, names, children }: { name: string; size: number; names: string[]; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return <div className="grpcard">
+    <div className="grphead"><h4>{name}</h4>
+      <button type="button" className={'grpn grpnbtn' + (open ? ' on' : '')} aria-expanded={open}
+        aria-label={(open ? 'Hide' : 'Show') + ' the students in ' + name}
+        onClick={() => setOpen(v => !v)}>
+        {size} {size === 1 ? 'student' : 'students'}<i className="kpi-chev" aria-hidden="true">{open ? '\u25b4' : '\u25be'}</i>
+      </button>
+    </div>
+    {open && <ul className="grproster">{names.map(n => <li key={n}>{n}</li>)}</ul>}
+    {children}
+  </div>
+}
+
 // One row of group cards that scrolls sideways when the row is wider than the panel, with a fade on the
 // right edge while there is more to see. The fade is worked out from the row itself, so a row that fits
 // carries no fade at all.
@@ -1480,25 +1498,40 @@ function RowFade({ children }: { children: React.ReactNode }) {
   </div>
 }
 
+// The marks a dot plot's axis is labelled at: a round step so the numbers read 0/5/10/15/20 on a
+// twenty-point item and 0/25/50/75/100 on a hundred, at most four steps so the labels never collide
+// on a phone, and always the maximum as the last label.
+function axisTicks(top: number) {
+  const NICE = [1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000]
+  let step = 0
+  for (const s of NICE) { if (s > top) break; if (top % s === 0 && top / s <= 4) { step = s; break } }
+  if (!step) for (const s of NICE) { if (s > top) break; if (top / s <= 4) { step = s; break } }
+  if (!step) step = top / 4
+  const out: number[] = []
+  for (let v = 0; v < top - 1e-9; v += step) out.push(Math.round(v * 100) / 100)
+  out.push(top)
+  return out
+}
+
 // The same dot plot on a percentage scale for a course, and on the item's own scale from zero to its
 // maximum for the group comparison, where the dots are the marks the students actually got.
 function DotPlot({ scores, max }: { scores: number[]; max?: number }) {
   const W = 260, pad = 10
   const top = max && max > 0 ? max : 100
   const x = (v: number) => pad + (W - pad * 2) * (Math.max(0, Math.min(top, v)) / top)
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => f * top)
+  const ticks = axisTicks(top)
   // students on the same mark pile up, so four students on one score are four dots and not one; the
   // plot grows upwards to make room rather than hiding any of them
   const seen = new Map<number, number>()
   const level = scores.map(s => { const k = seen.get(s) ?? 0; seen.set(s, k + 1); return k })
   const deepest = level.length ? Math.max(...level) : 0
-  const H = 46 + 8 * deepest
+  const H = 50 + 8 * deepest
   return <svg className="dotplot" viewBox={'0 0 ' + W + ' ' + H} role="img" aria-label={'Scores: ' + (scores.length ? scores.map(s => n2(s)).join(', ') : 'none')}>
     <line x1={pad} y1={H - 14} x2={W - pad} y2={H - 14} stroke="var(--line)" strokeWidth="1" />
     {ticks.map(t => <line key={t} x1={x(t)} y1={H - 18} x2={x(t)} y2={H - 10} stroke="var(--line)" strokeWidth="1" />)}
     {scores.map((s, i) => <circle key={i} cx={x(s)} cy={H - 26 - 8 * level[i]} r="3.4" fill="#8f0d40" opacity="0.85" />)}
-    <text x={pad} y={H - 2} fontSize="8" fill="var(--mute)">0</text>
-    <text x={W - pad} y={H - 2} fontSize="8" fill="var(--mute)" textAnchor="end">{n2(top)}</text>
+    {ticks.map((t, i) => <text key={t} x={x(t)} y={H - 2} fontSize="11" fill="var(--mute)"
+      textAnchor={i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle'}>{n2(t)}</text>)}
   </svg>
 }
 

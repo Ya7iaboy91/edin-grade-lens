@@ -316,7 +316,7 @@ html[data-edin] .top{background:#fff;border-bottom:1px solid #D9DBE6}
 html[data-edin] .card,html[data-edin] .panel,html[data-edin] .catcard,html[data-edin] .stat{border:1px solid #D9DBE6;box-shadow:0 1px 2px #0e156b0d,0 10px 26px -12px #0e156b2e}
 html[data-edin] .card:hover{border-color:#8f0d40}
 html[data-edin] .siden{background:#fff;border:1px solid #D9DBE6;box-shadow:0 1px 2px #0e156b0d,0 10px 26px -12px #0e156b2e}
-html[data-edin] .stat,html[data-edin] .kpi{background:#edeff8;border:1px solid #D9DBE6}
+html[data-edin] .stat,html[data-edin] .kpi,html[data-edin] .statcell,html[data-edin] .catkpi{background:#edeff8;border:1px solid #D9DBE6}
 html[data-edin] .lx{background:#fff}
 html[data-edin] h1,html[data-edin] h2,html[data-edin] h3,html[data-edin] h4,html[data-edin] .card h2,html[data-edin] .card>h3,html[data-edin] .panel h2,html[data-edin] .panel h3,html[data-edin] .panel>h3,html[data-edin] .home h1,html[data-edin] .home .card h2,html[data-edin] .sect h2,html[data-edin] .bucket h3,html[data-edin] .grouphead,html[data-edin] .allt th,html[data-edin] .allt th.sticky,html[data-edin] .itm .itm-sec,html[data-edin] .coursehead h1,html[data-edin] .ovt h2,html[data-edin] .modal h3,html[data-edin] .coptpop h4,html[data-edin] .siden .shead small{color:#0e156b}
 html[data-edin] .kpi b,html[data-edin] .kpi small,html[data-edin] .stat b,html[data-edin] .big,html[data-edin] .num,html[data-edin] .avg,html[data-edin] .pct,html[data-edin] .score,html[data-edin] .keyfig b,html[data-edin] .ovt b,html[data-edin] .cstats b,html[data-edin] .wi-out b,html[data-edin] .itm-row b,html[data-edin] .stat em,html[data-edin] .hr-pct{color:#0e156b}

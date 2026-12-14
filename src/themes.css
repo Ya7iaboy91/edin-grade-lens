@@ -123,6 +123,9 @@ html[data-theme="3"]{background:linear-gradient(180deg,#f1f0fb,#e8ecfb) fixed}[d
 .summary h2{margin:6px 0 8px}
 .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:8px 0 12px}
 .kpi{background:#f1ebd0;border:1px solid #e3d8a8;border-radius:14px;padding:12px 14px}
+/* Every stat tile takes the same tint as the kpi row, so a row of figures reads as one set instead of
+   a tinted row followed by white cards. */
+.statcell,.catkpi{background:#f1ebd0;border-color:#e3d8a8}
 .kpi small{display:block;color:#4b5a22;font-weight:600}.kpi b{display:block;font-size:30px;color:#8b1e3f;line-height:1.2}.kpi em{display:block;font-style:normal;font-size:12px;font-weight:700;color:#33400f}
 .kpi.warn{background:#f6e6d9;border-color:#e6c3a5}
 .sumcharts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.sumcharts .sc-trend{grid-column:1 / -1}.sumcharts .panel{margin:0}.sumcharts svg{width:100%;height:auto}
