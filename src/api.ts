@@ -15,7 +15,7 @@
 //     graded (each point counts the same, a 20 point item is worth four 5 point items);
 //   - weights in the file (they must add up to 100): the weighted average of each graded
 //     assessment's percentage, renormalised over the assessments that have a score yet.
-import { parseCourseFile } from './csv'
+import { parseCourseFile, readTable, mergeTable, type MergeMode } from './csv'
 import { gradeOf } from './data/grade-scale'
 import type { Assessment, CourseRow, CourseScores, CourseView, ItemBins, ItemRank, ItemScored, Overview, TeacherRow } from './types'
 
@@ -289,6 +289,19 @@ function dropCourse(work: { courses: Course[]; assessments: Item[]; students: St
   work.assessments = work.assessments.filter(a => a.course_id !== id)
   work.enrollments = work.enrollments.filter(e => e.course_id !== id)
   work.scores = work.scores.filter(s => !gone.has(s.assessment_id))
+}
+
+// The course a file belongs to: the code first, then the name, then a name long enough to be the same
+// course spelled a little differently - the same order the student dashboard matches by.
+const normKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
+function matchCourse(parsed: { code: string; name: string }) {
+  const code = normKey(parsed.code || ''), name = normKey(parsed.name || '')
+  const byCode = code ? data.courses.find(c => normKey(c.code) === code) : undefined
+  if (byCode) return byCode
+  const byName = name ? data.courses.find(c => normKey(c.name) === name) : undefined
+  if (byName) return byName
+  if (name.length >= 8) return data.courses.find(c => { const n = normKey(c.name); return n.length >= 8 && (n.includes(name) || name.includes(n)) })
+  return undefined
 }
 
 function addCoursesFromFiles(files: { name: string; text: string }[], restore = false) {
@@ -782,6 +795,44 @@ export const api = {
   },
   addStudent: (id: number, name: string, email?: string, group?: string) => post('enroll', { courseId: id, name, email, group }),
   removeStudents: (id: number, students: string[]) => post('unenroll', { courseId: id, students }),
+  // A file for a course that is already here: what the three ways would do, before anything changes.
+  previewAdd: (name: string, text: string) => {
+    const parsed = parseCourseFile(name, text)
+    const hit = matchCourse(parsed)
+    if (!hit) return { code: parsed.code, name: parsed.name, term: parsed.term, students: parsed.students.length, items: parsed.items.length, match: null, graded: 0, gradedStudents: 0, remove: [] as { name: string; max_points: number; graded_count: number }[], add: parsed.items.length, newStudents: parsed.students.length }
+    const mine = data.assessments.filter(a => a.course_id === hit.id)
+    const ids = new Set(mine.map(a => a.id))
+    const rows = data.scores.filter(x => ids.has(x.assessment_id))
+    const graded = rows.filter(x => x.points !== null).length
+    const gradedStudents = new Set(rows.map(x => x.student_id)).size
+    const have = new Set(parsed.items.map(i => i.name.trim().toLowerCase()))
+    const remove = mine.filter(a => !have.has(a.name.trim().toLowerCase())).map(a => ({
+      name: a.name, max_points: a.max_points,
+      graded_count: data.scores.filter(x => x.assessment_id === a.id && x.points !== null).length,
+    }))
+    const mineEmails = new Set(data.enrollments.filter(e => e.course_id === hit.id).map(e => data.students.find(s => s.id === e.student_id)?.email.toLowerCase() ?? ''))
+    const fileEmails = new Set(parsed.students.map(s => s.email.toLowerCase()))
+    const add = parsed.items.filter(i => !mine.some(a => a.name.trim().toLowerCase() === i.name.trim().toLowerCase())).length
+    const newStudents = parsed.students.filter(s => !mineEmails.has(s.email.toLowerCase())).length
+    return {
+      code: hit.code, name: hit.name, term: hit.term, students: parsed.students.length, items: parsed.items.length,
+      match: { id: hit.id, code: hit.code, name: hit.name, file: hit.file },
+      graded, gradedStudents, remove, add, newStudents,
+      keptStudents: [...mineEmails].filter(e => e && !fileEmails.has(e)).length,
+    }
+  },
+  // take the file into the course it belongs to, the way the chosen option says
+  applyAdd: async (name: string, text: string, mode: MergeMode) => {
+    const parsed = parseCourseFile(name, text)
+    const hit = matchCourse(parsed)
+    if (!hit || mode === 'merge' && !hit) return { ...addCoursesFromFiles([{ name, text }]), merged: null as null | ReturnType<typeof mergeTable> }
+    const stored = storedFiles.find(f => f.name === hit.file)
+    const baseText = stored ? stored.text : (await api.exportCourse(hit.id)).text
+    const eol = /\r\n/.test(baseText) ? '\r\n' : '\n'
+    const merged = mergeTable(readTable(baseText), readTable(text), mode, eol)
+    const out = addCoursesFromFiles([{ name: hit.file, text: merged.text }])
+    return { ...out, merged }
+  },
   // read in this browser: the file never leaves the tab
   addCourses: (files: { name: string; text: string }[]) => Promise.resolve(addCoursesFromFiles(files)),
   removeCourse: (id: number) => Promise.resolve(removeCourseLocal(id)),

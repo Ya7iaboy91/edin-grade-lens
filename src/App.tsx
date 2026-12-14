@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from './api'
-import { decodeCsvBytes } from './csv'
+import { decodeCsvBytes, type MergeMode } from './csv'
 import { contentIn, slideIndicator } from './spring'
 import { attachSwipeBack, type SwipeBack } from './swipe'
 import { useTabSwipe } from './tabswipe'
@@ -100,7 +100,19 @@ const themeOf = (courseId: number) => '6'
 // One persistent frame (header + sidebar) for the staff/shared screens: it stays mounted while only the page content swaps.
 const FrameCtx = createContext<{ known: boolean } | null>(null)
 function useClose(open: boolean, close: () => void, sel: string) {
-  useEffect(() => { if (!open) return; const off = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest(sel)) close() }; document.addEventListener('click', off); return () => document.removeEventListener('click', off) }, [open, sel])
+  // The path is read from the event, not from the target's parents: a click that re-renders the panel
+  // takes the clicked node out of the document before this listener runs, and a detached node has no
+  // ancestors, so closest() would report "outside" and close the panel the click was meant to use.
+  useEffect(() => {
+    if (!open) return
+    const off = (e: MouseEvent) => {
+      const path = typeof e.composedPath === 'function' ? e.composedPath() : []
+      const inside = path.some(n => n instanceof Element && (n.matches(sel) || n.closest(sel)))
+      if (!inside) close()
+    }
+    document.addEventListener('click', off)
+    return () => document.removeEventListener('click', off)
+  }, [open, sel])
 }
 const HomeIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /><path d="M10 19.5v-5h4v5" /></svg>
 const HomeBtn = (_p: { onClick?: () => void }) => <button className="homebtn" onClick={() => { location.hash = '/courses' }}>{HomeIcon}<span>Home</span></button>
@@ -924,6 +936,11 @@ function CourseFiles() {
   const [cs, setCs] = useState<CourseRow[]>([])
   const [pick, setPick] = useState<string>('')
   const [askDel, setAskDel] = useState(false)
+  // a chosen file waits here while the teacher picks how it should land: merge, replace or sync
+  const [pend, setPend] = useState<{ name: string; text: string } | null>(null)
+  const [pv, setPv] = useState<ReturnType<typeof api.previewAdd> | null>(null)
+  const [mode, setMode] = useState<MergeMode>('merge')
+  const [confirm, setConfirm] = useState('')
   const fileRef = useRef<HTMLInputElement | null>(null)
   useClose(open, () => setOpen(false), '.cfwrap')
   useEffect(() => { try { sessionStorage.removeItem('sd-course-failed') } catch { /* nothing kept */ } }, [])
@@ -932,15 +949,26 @@ function CourseFiles() {
   const keep = (f: { file: string; error: string }[]) => {
     try { sessionStorage.setItem('sd-course-failed', JSON.stringify(f)) } catch { /* not kept */ }
   }
-  const add = async (fl: FileList | null) => {
+  // Choosing a file no longer writes anything: it reads the file and shows what the three ways would
+  // do with it, the same three the student dashboard offers, worded the same way.
+  const choose = async (fl: FileList | null) => {
     if (!fl || !fl.length) return
     setBusy(true); setErr(''); setFailed([])
     try {
-      const files = await Promise.all(Array.from(fl).map(async f => ({ name: f.name, text: decodeCsvBytes(await f.arrayBuffer()) })))
-      const r = await api.addCourses(files)
+      const f = fl[0]
+      const text = decodeCsvBytes(await f.arrayBuffer())
+      setPv(api.previewAdd(f.name, text)); setPend({ name: f.name, text }); setMode('merge'); setConfirm('')
+    } catch (x) { setErr((x as Error).message) } finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
+  }
+  const takePending = async () => {
+    if (!pend) return
+    setBusy(true); setErr('')
+    try {
+      const r = await api.applyAdd(pend.name, pend.text, mode)
       setFailed(r.failed ?? [])
       if ((r.added ?? []).length) keep(r.failed ?? [])
-    } catch (x) { setErr((x as Error).message) } finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
+      setPend(null); setPv(null); location.reload()
+    } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
   }
   const del = async () => {
     setBusy(true); setErr('')
@@ -952,8 +980,34 @@ function CourseFiles() {
     <button className="coursefiles-btn" aria-label="Add or remove courses" title="Add or remove courses" aria-expanded={open} onClick={() => { setOpen(!open); setErr('') }}>
       Add / Remove Courses
     </button>
-    {open && <div className="cfpop" role="dialog" aria-label="Add or remove courses">
-      <label className="cfrow"><b>Add .csv</b><input ref={fileRef} type="file" accept=".csv,text/csv" multiple onChange={e => void add(e.target.files)} disabled={busy} /></label>
+    {open && <div className={'cfpop' + (pend ? ' wide' : '')} role="dialog" aria-label="Add or remove courses">
+      {pend && pv ? <div className="cfmerge">
+        <div className="cfmhead"><b>Preview: {pend.name}</b><button className="small ghost" disabled={busy} onClick={() => { setPend(null); setPv(null); setErr('') }}>Back</button></div>
+        <p className="cfmline"><b>{pv.code}</b>{pv.name ? ' · ' + pv.name : ''}{pv.term ? ' · ' + pv.term : ''}</p>
+        {pv.match && <p className="cfmnote">{pv.code} already exists: its name stays as it is, and Course options is where the name, the short code and the term change.</p>}
+        <label className="cfmopt"><input type="radio" name="cfmode" checked={mode === 'merge'} onChange={() => { setMode('merge'); setConfirm('') }} /><span><b>Merge</b> (default): updates the grades in the file, adds new students and new items, deletes nothing.</span></label>
+        <label className="cfmopt"><input type="radio" name="cfmode" checked={mode === 'replace'} disabled={!pv.match} onChange={() => { setMode('replace'); setConfirm('') }} /><span style={{ opacity: pv.match ? 1 : 0.6 }}><b>Replace</b>: clears every grade in this course first, then writes what is in the file.{pv.match ? '' : ' Only for a course that already exists.'}</span></label>
+        <label className="cfmopt"><input type="radio" name="cfmode" checked={mode === 'sync'} disabled={!pv.match} onChange={() => { setMode('sync'); setConfirm('') }} /><span style={{ opacity: pv.match ? 1 : 0.6 }}><b>Sync to file</b>: makes the course match the file - it adds what is new, updates the grades, and removes the items that are not in the file, with the grades inside them. Students are kept.{pv.match ? '' : ' Only for a course that already exists.'}</span></label>
+        {mode === 'replace' && pv.match && <div className="cfmwarn">
+          <p>This clears {pv.graded} grades across {pv.gradedStudents} students. Students who are not in the file stay in the course with no grades. Type <b>{pv.code}</b> to confirm.</p>
+          <input value={confirm} onChange={e => setConfirm(e.target.value)} placeholder={pv.code} aria-label={'Type ' + pv.code + ' to confirm'} />
+        </div>}
+        {mode === 'sync' && pv.match && <div className="cfmwarn">
+          {pv.remove.length === 0 ? <p>Nothing to remove: every item in this course is in the file.</p> : <>
+            <p>This removes <b>{pv.remove.length}</b> item{pv.remove.length === 1 ? '' : 's'} and the <b>{pv.remove.reduce((a, x) => a + x.graded_count, 0)}</b> grade{pv.remove.reduce((a, x) => a + x.graded_count, 0) === 1 ? '' : 's'} inside {pv.remove.length === 1 ? 'it' : 'them'}:</p>
+            <ul>{pv.remove.map(x => <li key={x.name}>{x.name} ({x.max_points} pts) - {x.graded_count} grade{x.graded_count === 1 ? '' : 's'}</li>)}</ul>
+          </>}
+          <p>It adds {pv.add} item{pv.add === 1 ? '' : 's'} and {pv.newStudents} new student{pv.newStudents === 1 ? '' : 's'}, and updates the grades that are in the file.</p>
+          <p>Students in this course who are not in the file stay as they are: {pv.keptStudents}.</p>
+          {pv.remove.length > 0 && <><p>Type <b>{pv.code}</b> to confirm.</p><input value={confirm} onChange={e => setConfirm(e.target.value)} placeholder={pv.code} aria-label={'Type ' + pv.code + ' to confirm'} /></>}
+        </div>}
+        {err && <p className="err small" role="alert">{err}</p>}
+        <div className="cfmact">
+          <button className="small" disabled={busy || (!!pv.match && (mode === 'replace' || (mode === 'sync' && pv.remove.length > 0)) && confirm.trim().toUpperCase() !== pv.code.trim().toUpperCase())} onClick={() => void takePending()}>{busy ? 'Saving...' : pv.match ? 'Save into ' + pv.code : 'Create ' + pv.code}</button>
+          <button className="small ghost" disabled={busy} onClick={() => { setPend(null); setPv(null); setErr('') }}>Cancel</button>
+        </div>
+      </div> : <>
+      <label className="cfrow"><b>Add .csv</b><input ref={fileRef} type="file" accept=".csv,text/csv" multiple onChange={e => void choose(e.target.files)} disabled={busy} /></label>
       <div className="cfrow"><b>Remove</b><select value={pick} onChange={e => setPick(e.target.value)} aria-label="Course to remove">{cs.map(c => <option key={c.id} value={c.id}>{courseCode(c.name, c.code)} · {c.name}</option>)}</select><button className="small ghost" disabled={busy || !pick} onClick={() => setAskDel(true)}>Remove</button></div>
       {askDel && chosen && <div className="delask" role="alertdialog"><span>Remove {chosen.name}? Its CSV and meta files are deleted from data/courses/.</span>
         <button className="small" disabled={busy} onClick={() => void del()}>{busy ? 'Removing...' : 'Yes, remove'}</button>
@@ -961,6 +1015,7 @@ function CourseFiles() {
       {busy && <p className="small">Working...</p>}
       {err && <p className="err small" role="alert">{err}</p>}
       {failed.length > 0 && <ul className="filefail">{failed.map(f => <li key={f.file}><b>{f.file}</b>: {f.error}</li>)}</ul>}
+      </>}
     </div>}
   </span>
 }

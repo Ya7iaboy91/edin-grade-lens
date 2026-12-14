@@ -375,3 +375,101 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
     settings: split.settings,
   }
 }
+
+// ---------- merging a new upload into a course that is already here ----------
+// Three ways to take a second file for a course the dashboard already holds, worded the same way as
+// the student dashboard: merge keeps everything and writes what the file carries, replace clears the
+// grades first, and sync also drops the items the file no longer has. The merge is done on the table
+// itself - the columns and rows of the two files - so the course keeps the exact format of the file it
+// came from and only the cells the new file speaks about change.
+export type MergeMode = 'merge' | 'replace' | 'sync'
+export type CsvTable = { head: string[]; meta: string[] | null; rows: { id: string; cells: string[] }[] }
+
+const EMAIL_HEAD = new Set(['email', 'e-mail', 'mail'])
+
+export function readTable(text: string): CsvTable {
+  const rows = parseCsv(text, 'the file').map(r => r.cells)
+  const head = (rows[0] ?? []).map(h => h.trim())
+  let meta: string[] | null = null
+  let body = rows.slice(1)
+  // a Brightspace export carries the item maximums on the row under the header: numbers, not students
+  if (body.length && body[0]) {
+    const numbers = body[0].filter((c, i) => i > 0 && c.trim() !== '' && Number.isFinite(Number(c.trim()))).length
+    const names = body[0].filter(c => /[a-z@]/i.test(c)).length
+    if (numbers >= 2 && names === 0) { meta = body[0]; body = body.slice(1) }
+  }
+  const at = head.findIndex(h => EMAIL_HEAD.has(h.toLowerCase().trim()))
+  const idOf = (cells: string[]) => {
+    if (at >= 0 && (cells[at] ?? '').trim()) return cells[at].trim().toLowerCase()
+    return cells.slice(0, 4).map(c => c.trim().toLowerCase()).join('|')
+  }
+  return { head, meta, rows: body.map(cells => ({ id: idOf(cells), cells })) }
+}
+
+const quote = (v: string) => /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v
+const toCsv = (lines: string[][], eol: string) => lines.map(l => l.map(quote).join(',')).join(eol) + eol
+
+export type MergeResult = {
+  text: string
+  addedColumns: string[]
+  removedColumns: string[]
+  newStudents: number
+  gradesSet: number
+}
+
+// base = the course as it stands, add = the file just chosen
+export function mergeTable(base: CsvTable, add: CsvTable, mode: MergeMode, eol: string): MergeResult {
+  const addAt = new Map(add.head.map((h, i) => [h, i]))
+  const baseAt = new Map(base.head.map((h, i) => [h, i]))
+  const addOnly = add.head.filter(h => !baseAt.has(h))
+  // sync drops the columns the file no longer carries; the student columns always stay
+  const keep = (h: string) => mode !== 'sync' || addAt.has(h) || isMeta(h)
+  const head = [...base.head.filter(keep), ...addOnly]
+  const gradeCols = head.filter(h => !isMeta(h) && !isIgnored(h) && addAt.has(h))
+
+  const metaOut = head.map(h => {
+    const b = baseAt.has(h) ? (base.meta?.[baseAt.get(h)!] ?? '') : ''
+    const a = addAt.has(h) ? (add.meta?.[addAt.get(h)!] ?? '') : ''
+    return b !== '' ? b : a
+  })
+
+  const addById = new Map(add.rows.map(r => [r.id, r]))
+  const seen = new Set<string>()
+  const rows: string[][] = []
+  let gradesSet = 0
+  for (const r of base.rows) {
+    const cells = head.map(h => {
+      const bi = baseAt.get(h)
+      return bi === undefined ? '' : (r.cells[bi] ?? '')
+    })
+    // replace clears the grades this course holds before the file is written, so a student the file
+    // does not carry is left in the course with no grades rather than keeping the old ones
+    if (mode === 'replace') head.forEach((h, i) => { if (gradeCols.includes(h)) cells[i] = '' })
+    const a = addById.get(r.id)
+    if (a) {
+      seen.add(r.id)
+      head.forEach((h, i) => {
+        const ai = addAt.get(h)
+        if (ai === undefined) return
+        const v = (a.cells[ai] ?? '').trim()
+        if (mode === 'replace' && gradeCols.includes(h)) { cells[i] = v; if (v !== '') gradesSet++; return }
+        if (v !== '') { if (gradeCols.includes(h) && (r.cells[baseAt.get(h)!] ?? '').trim() !== v) gradesSet++; cells[i] = v }
+      })
+    }
+    rows.push(cells)
+  }
+  let newStudents = 0
+  for (const a of add.rows) {
+    if (seen.has(a.id)) continue
+    newStudents++
+    rows.push(head.map(h => {
+      const ai = addAt.get(h)
+      const v = ai === undefined ? '' : (a.cells[ai] ?? '')
+      if (v.trim() !== '' && gradeCols.includes(h)) gradesSet++
+      return v
+    }))
+  }
+  const removedColumns = base.head.filter(h => !keep(h))
+  const lines = [head, ...(metaOut.some(v => v.trim() !== '') ? [metaOut] : []), ...rows]
+  return { text: toCsv(lines, eol), addedColumns: addOnly, removedColumns, newStudents, gradesSet }
+}
