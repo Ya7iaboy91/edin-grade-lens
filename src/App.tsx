@@ -910,7 +910,8 @@ function Frame({ sc, onHome, routeKey, onSwipeBack, children }: { sc: Screen; on
   // The rail is drawn here, once, for every framed screen: the same aside element stays in
   // place when you move between the dashboard and the generator, and only what is inside it
   // changes. The logo never leaves the page, so there is nothing to flash.
-  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} /><aside className="siden"><SideBrand gen={cfg.tool === 'generator'} /><AllCoursesBtn onClick={onHome} /><div className="railsep" role="separator" />{cfg.tool === 'generator' ? <GenRail /> : cfg.current ? <CourseItems id={cfg.current} at={cfg.at} /> : <><RailCourses current={cfg.current} />{TOOLS_SECTION && <SideTools active={cfg.tool} />}</>}</aside>{children}</div>{edge}</FrameCtx.Provider>
+  const rail = <><SideBrand gen={cfg.tool === 'generator'} /><AllCoursesBtn onClick={onHome} /><div className="railsep" role="separator" />{cfg.tool === 'generator' ? <GenRail /> : cfg.current ? <CourseItems id={cfg.current} at={cfg.at} /> : <><RailCourses current={cfg.current} />{TOOLS_SECTION && <SideTools active={cfg.tool} />}</>}</>
+  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} /><aside className="siden">{rail}</aside><PhoneRail onHome={onHome}>{cfg.tool === 'generator' ? <GenRail /> : cfg.current ? <CourseItems id={cfg.current} at={cfg.at} /> : <RailCourses current={cfg.current} />}</PhoneRail>{children}</div>{edge}</FrameCtx.Provider>
 }
 
 // One graded item on its own, in the dashboard's own cards and bars: the class's numbers for that
@@ -1102,6 +1103,41 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
   </main>
 }
 
+// The phone drawer. Below 900px the rail is hidden by the shell's own rule, so one button opens the
+// same tree over the page. The button is fixed to the bottom left corner: the header at phone width
+// already carries the logo and the Survey and Add / Remove Courses buttons, so the top left is taken,
+// and a fixed corner stays reachable however far the page is scrolled. Tapping an item navigates and
+// closes it, the backdrop and the close button close it, and the page behind cannot scroll while it
+// is open.
+function PhoneRail({ onHome, children }: { onHome: () => void; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const close = () => setOpen(false)
+    window.addEventListener('hashchange', close)
+    return () => window.removeEventListener('hashchange', close)
+  }, [])
+  useEffect(() => {
+    if (!open) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', esc)
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', esc) }
+  }, [open])
+  return <>
+    <button className="navbtn" aria-expanded={open} aria-controls="raildrawer" aria-label={open ? 'Close the course menu' : 'Open the course menu'} onClick={() => setOpen(v => !v)}>
+      <span className="navbars" aria-hidden="true"><i /><i /><i /></span>
+    </button>
+    {open && <div className="railscrim" onClick={() => setOpen(false)} />}
+    <div id="raildrawer" className={'raildrawer' + (open ? ' open' : '')} role="dialog" aria-label="Courses and items" aria-hidden={!open}>
+      <div className="rdhead"><span>Menu</span><button className="rdclose" onClick={() => setOpen(false)} aria-label="Close the course menu">✕</button></div>
+      <AllCoursesBtn onClick={() => { setOpen(false); onHome() }} />
+      <div className="railsep" role="separator" />
+      {children}
+    </div>
+  </>
+}
+
 function Shell({ onHome, onBack, narrow, home, tool, children }: { onHome: () => void; onBack?: () => void; narrow?: boolean; home?: boolean; tool?: string; children: React.ReactNode }) {
   const [who, setWho] = useState<string | null | undefined>(whoCache ?? undefined)
   useEffect(() => { whoAmI().then(setWho).catch(() => setWho(null)) }, [])
@@ -1109,7 +1145,7 @@ function Shell({ onHome, onBack, narrow, home, tool, children }: { onHome: () =>
   const fr = useContext(FrameCtx)
   if (fr) return fr.known ? <main className={'wide' + (narrow ? ' nr' : '')}>{children}</main> : <main className={narrow ? 'narrow' : undefined}>{children}</main>
   if (!known) return <><Top onHome={onHome} /><main className={narrow ? 'narrow' : undefined}>{children}</main></>
-  return <div className="themed" data-theme="6"><Top onHome={onHome} /><aside className="siden"><SideBrand /><AllCoursesBtn onClick={onHome} /><div className="railsep" role="separator" />{TOOLS_SECTION && <SideTools active={tool} />}<RailCourses /></aside><main className={'wide' + (narrow ? ' nr' : '')}>{children}</main></div>
+  return <div className="themed" data-theme="6"><Top onHome={onHome} /><aside className="siden"><SideBrand /><AllCoursesBtn onClick={onHome} /><div className="railsep" role="separator" />{TOOLS_SECTION && <SideTools active={tool} />}<RailCourses /></aside><PhoneRail onHome={onHome}><RailCourses /></PhoneRail>    <main className={'wide' + (narrow ? ' nr' : '')}>{children}</main></div>
 }
 
 // The Tools section of the side panel is hidden at the owner's request. The component, the routes
