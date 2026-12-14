@@ -614,7 +614,6 @@ function shortDate(iso: string) {
 function DueCard({ id, course, item, due }: { id: number; course: string; item: string; due: string | null }) {
   const [val, setVal] = useState(due ?? '')
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
   const inp = useRef<HTMLInputElement | null>(null)
   // read the date back out of the course's file, so it is still there after a reload
   // the file is the record, so it wins when it can be read; when it cannot (a built copy) the tile
@@ -622,21 +621,25 @@ function DueCard({ id, course, item, due }: { id: number; course: string; item: 
   // teacher from one item to the next.
   useEffect(() => {
     let live = true
-    setMsg('')
     api.itemDue(id, course, item).then(d => { if (!live) return; setVal(d === undefined ? (due ?? '') : (d ?? '')) }).catch(() => {})
     return () => { live = false }
   }, [id, course, item, due])
   // the whole tile is the control: a click anywhere on it opens the browser's own calendar
   const openPicker = () => { const el = inp.current; if (!el) return; try { el.showPicker() } catch { /* the field itself still opens on a click */ } }
   const save = async (v: string) => {
-    setBusy(true); setMsg('')
-    try { const r = await api.saveItemDue(id, course, item, v || null); setVal(v); setMsg(r.message); setTimeout(() => location.reload(), 1100) }
-    catch (x) { setMsg((x as Error).message) } finally { setBusy(false) }
+    setBusy(true)
+    try {
+      const r = await api.saveItemDue(id, course, item, v || null)
+      setVal(v)
+      // a date kept in the file is read back on reload; one kept only in this browser must not be
+      if (r.inFile) setTimeout(() => location.reload(), 1100)
+    } catch { /* the tile carries no message by his instruction */ } finally { setBusy(false) }
   }
+  // the tile carries the label, the glyph and the date or the short empty state: nothing else, in no
+  // state. The fact that a date may live only in this browser is not written anywhere on the tile.
   return <div className="kpi duekpi" onClick={openPicker}>
     <small>Due<svg className="duecal" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.6" y="3.2" width="12.8" height="11.2" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M1.6 6.8h12.8M5 1.6v3M11 1.6v3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" /></svg></small>
     <b className="dueshow">{val ? shortDate(val) : 'not in the file'}</b>
-    <em role="status" aria-live="polite">{busy ? 'Saving...' : msg || 'your date, not D2L\'s'}</em>
     <input ref={inp} className="duein" type="date" value={val} aria-label={'Due date for ' + item + ', kept in this dashboard'}
       disabled={busy}
       onClick={e => { e.stopPropagation(); try { e.currentTarget.showPicker() } catch { /* ignore */ } }}
@@ -1369,7 +1372,14 @@ function CategoryBoxes({ id, chip }: { id: number; chip: React.ReactNode }) {
 // The Groups tab: the groups the grade file carries, compared on the figures that are fair to compare
 // at this size. A group here is four or five students, so each one is drawn as its students' actual
 // scores, dot by dot, rather than a curve or a box that would imply more than five points can support.
+let openBelowGroup: string | null = null
+let setOpenBelowGroupState: ((k: string | null) => void) | null = null
+function setOpenBelowGroup(k: string | null) { openBelowGroup = k; setOpenBelowGroupState?.(k) }
+
 function GroupsPanel({ id }: { id: number }) {
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  openBelowGroup = openKey
+  setOpenBelowGroupState = setOpenKey
   const groups = api.groups(id)
   const cats = api.categoriesOf(id).names
   if (!groups.length) return <section className="panel"><h3>Groups</h3><p className="muted">This course has no clear groups on D2L. Add a group column to the grade file to compare groups here.</p></section>
@@ -1382,13 +1392,14 @@ function GroupsPanel({ id }: { id: number }) {
       <div className="grpgrid">{groups.map(g => {
         const scores = g.students.map(s => s.pct).filter((p): p is number => p !== null)
         const pass = scores.filter(p => p >= 50).length
+        const low25 = scores.filter(p => p < 25), low50 = scores.filter(p => p < 50)
         return <div key={g.name} className="grpcard">
           <div className="grphead"><h4>{g.name}</h4><span className="grpn">{scores.length} {scores.length === 1 ? 'student' : 'students'}</span></div>
           <div className="grpkpis">
             <div className="catkpi"><small>Average</small><b>{scores.length ? pct1(mean(scores) as number) : '-'}</b></div>
             <div className="catkpi"><small>Pass rate</small><b>{pctOf(scores, pass)}</b><em>{pass} of {scores.length}</em></div>
-            <div className="catkpi"><small>Below 25%</small><b>{scores.filter(p => p < 25).length}</b><em>{pctOf(scores, scores.filter(p => p < 25).length)}</em></div>
-            <div className="catkpi"><small>Below 50%</small><b>{scores.filter(p => p < 50).length}</b><em>{pctOf(scores, scores.filter(p => p < 50).length)}</em></div>
+            {belowCard(g.name, '25', low25, scores)}
+            {belowCard(g.name, '50', low50, scores)}
           </div>
           <DotPlot scores={scores} />
           <table className="keyfig grpcats"><tbody>
@@ -1399,6 +1410,27 @@ function GroupsPanel({ id }: { id: number }) {
         </div>
       })}</div>
     </section>
+  </div>
+}
+
+// The Below 25% and Below 50% cards in a group: the same card as the item page and the overview, with
+// the label plain on the pale red face, a chevron, and the students it counts opening under the card in
+// the flow, so the cards below it move down rather than being covered.
+function belowCard(group: string, cut: string, rows: number[], all: number[]) {
+  const key = group + ':' + cut
+  const open = openBelowGroup === key
+  const pct = all.length ? pct1(100 * rows.length / all.length) : '-'
+  return <div key={key} className="grpkpiwrap">
+    <button type="button" className={'kpi warn kpibtn grpkpi' + (open ? ' on' : '')} aria-expanded={open} aria-controls={'grplow-' + key}
+      title={rows.length ? 'Show the ' + rows.length + ' student' + (rows.length === 1 ? '' : 's') + ' below ' + cut + '%' : 'No student is below ' + cut + '%'}
+      onClick={() => setOpenBelowGroup(open ? null : key)}>
+      <span className="kpihead"><small>Below {cut}%</small><i className="kpi-chev" aria-hidden="true">{open ? '▴' : '▾'}</i></span>
+      <b>{rows.length}</b><em>{pct}</em>
+    </button>
+    {open && <div className="grplow" id={'grplow-' + key} role="region" aria-label={'Students below ' + cut + '%'}>
+      <p className="muted lownote">{rows.length ? 'Lowest first.' : 'No student in this group is below ' + cut + '%.'}</p>
+      {rows.length > 0 && <ul className="grplowlist">{rows.sort((a, b) => a - b).map((v, i) => <li key={i}>{pct1(v)}</li>)}</ul>}
+    </div>}
   </div>
 }
 

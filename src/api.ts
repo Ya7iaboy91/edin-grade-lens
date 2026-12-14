@@ -380,6 +380,8 @@ function removeCourseLocal(id: number) {
 }
 
 // Restore what this browser kept from an earlier visit.
+// declared here, above the first call, so the guard is initialised before it is read
+let hydrating = false
 storageOK = storageAvailable()
 storedFiles = readStore()
 if (storedFiles.length) addCoursesFromFiles(storedFiles, true)
@@ -520,7 +522,14 @@ export const api = {
     else delete map[item]
     dueStore[courseName] = map
     keepDueStore()
-    return post('item-due', { courseId: id, courseName, item, date })
+    // one rule for every setting: the course file when there is a writer, this browser when there is
+    // not, and the tile says which one is in play
+    try {
+      const r = await post('item-due', { courseId: id, courseName, item, date })
+      return { message: date ? 'Saved to the course file.' : 'Cleared in the course file.', inFile: true, detail: r.message }
+    } catch {
+      return { message: 'Saved in this browser only.', inFile: false, detail: 'This copy cannot write the course file, so the date lives in this browser.' }
+    }
   },
   // the drop rule for one course: kept in this browser at once, and written into the course's file
   // through the same writer the credit hours tile uses when one is there
@@ -728,7 +737,6 @@ export const api = {
 // reads them back on load, so a cleared browser or another machine gets them from the file. Browser
 // storage stays as the fallback for a copy with no writer (the preview), and the controls still say
 // when a value lives only there. When the file holds something, it wins.
-let hydrating = false
 async function hydrateFromFile(): Promise<void> {
   if (hydrating || !data.courses.length) return
   hydrating = true

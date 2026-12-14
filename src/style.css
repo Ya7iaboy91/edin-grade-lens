@@ -852,7 +852,7 @@ list of who over the page so nothing below it moves. */
    item page, so their red tiles cannot drift apart. The chevron stays, so the card still looks like
    something that opens. */
 .coursemain .kpis .kpihead small{max-width:calc(100% - 16px)}
-.kpis .kpi.warn .kpihead small{background:transparent;border:0;border-radius:0;padding:2px 0;color:#7a3550;font-weight:800}
+.kpi.warn .kpihead small{background:transparent;border:0;border-radius:0;padding:2px 0;color:#7a3550;font-weight:800}
 /* The Categories and items panel in course options: one row per item, the item's own name on the
    left and the category it sits in on the right, with a way to name a new one. */
 .catpanel{margin:12px 0 6px;border-top:1px solid var(--line);padding-top:10px}
@@ -872,6 +872,19 @@ list of who over the page so nothing below it moves. */
 .statcell .qdesc p:last-child{margin-bottom:0}
 .statcell .qdesc .qbands{color:var(--ink)}
 .statcell .qdesc .qsmall{color:var(--mute);font-size:12px}
+/* The Below cards inside a group: the same pale red card and the same chevron as everywhere else,
+   scaled to the group card, with the students opening in the flow under it. */
+.grpkpiwrap{min-width:0}
+.grpkpi{display:block;width:100%;text-align:left;border-radius:10px;padding:5px 7px;min-height:0}
+.grpkpi .kpihead{margin:0 0 1px}
+.grpkpi .kpihead small{font-size:9px;letter-spacing:.05em;padding:1px 0;max-width:calc(100% - 14px)}
+.grpkpi .kpihead .kpi-chev{font-size:10px}
+.grpkpi b{font-size:15px;display:block;line-height:1.2}
+.grpkpi em{font-size:10px;font-style:normal}
+.grplow{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px 8px;margin-top:6px}
+.grplow .lownote{margin:0 0 4px;font-size:11.5px}
+.grplowlist{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.grplowlist li{font-size:11.5px;font-weight:700;color:#8f0d40;background:rgba(143,13,64,.08);border-radius:999px;padding:1px 7px}
 /* The Groups tab: a card per group, the same small figures as the category boxes, and the students'
    own scores as dots rather than a curve, because four or five points cannot support a shape. */
 .grpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
