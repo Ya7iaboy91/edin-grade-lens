@@ -466,3 +466,336 @@ html[data-mode="dark"] .themepick>small{color:#9a9684}
 .kpi.kpibtn:hover{transform:translateY(-1px)}
 .kpi.kpibtn:active{transform:translateY(1px)}
 @media (prefers-reduced-motion:reduce){.coursefiles-btn,.dropz,.small,.alertbtn,.lowtier button,.kpi.kpibtn{transition:none}.coursefiles-btn:hover,.dropz:hover,.small:hover,.alertbtn:hover,.kpi.kpibtn:hover{transform:none}.coursefiles-btn:hover:after{transform:translate(-130%)}}
+
+/* ---------- Appraisal Builder (added from the dashboard build; scoped to .appr/.rpt so no Lens rule changes) ---------- */
+
+/* ---------- course report ---------- */
+.rptctlrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.rptctlrow .coptwrap{margin-left:0}
+.rptopen{padding:7px 14px;border:1px solid var(--or);border-radius:999px;background:var(--or);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.rptopen:hover{filter:brightness(1.06)}
+main.rpt{max-width:860px;margin:0 auto}
+.rpthead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rpthead h1{font-size:26px;margin:0}
+.rptcode{border:1px solid var(--line);border-radius:8px;padding:2px 8px;font-size:12.5px;font-weight:700;color:var(--mute)}
+.rpthead p{margin:6px 0 14px;flex-basis:100%}
+.rptctl{display:flex;gap:10px;align-items:center;margin:0 0 4px;flex-wrap:wrap}
+.rptctl select{width:auto;min-width:150px;margin:0}
+.rptpdf{width:auto;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:10px}
+.rpth{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+.rpth h2,.rpth h3{margin:0}
+.rptsum p{margin:0;font-size:15px}
+.figgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.rptfig{text-align:left;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.rptfig:hover{border-color:var(--or)}
+.rptfig.is-manual{background:var(--card);border-color:var(--or)}
+.rptfig-h{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute)}
+.rptpen{margin-left:auto;opacity:.55}
+.rptfig b{font-size:26px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+.rptfig b em{font-size:15px;font-style:normal;font-weight:600;margin-left:1px}
+.rptfig small{font-size:12px;color:var(--mute)}
+.rptchip{font-style:normal;font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--mute);background:var(--card)}
+.figedit{border:1px solid var(--or);border-radius:14px;padding:12px 14px;margin-top:10px}
+.figedit-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.figedit-x{margin-left:auto;border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--mute)}
+.figedit-row{display:flex;align-items:center;gap:8px}
+.figedit-row input{width:92px;margin:0}
+.figedit-u{font-weight:700;color:var(--mute)}
+.figedit-note{margin:10px 0 6px}
+.figedit-reset{background:none;border:0;padding:0;color:var(--teal);font:inherit;font-size:13px;font-weight:600;text-decoration:underline;cursor:pointer}
+.rptq{display:flex;gap:22px;margin-top:10px;font-size:13px;color:var(--mute)}
+.rptq b{color:var(--ink);margin-left:4px}
+.subs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.subs li{display:grid;grid-template-columns:150px 1fr auto;gap:10px;align-items:center;font-size:13.5px}
+.subs-n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subs-t{position:relative;height:8px;border-radius:5px;background:var(--or2);overflow:hidden}
+.subs-t i{position:absolute;inset:0 auto 0 0;background:var(--or);border-radius:5px}
+.subs em{font-style:normal;color:var(--mute);font-size:12.5px;white-space:nowrap}
+.survhead{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+.survhead h3{margin:0}
+.survdrop{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:14px;padding:16px;cursor:pointer;font-weight:400}
+.survdrop input{display:none}
+.survdrop b{font-size:15px}
+.survdrop .small{align-self:flex-start;margin-top:6px}
+.survgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.survgrid div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.survgrid small{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.survgrid b{font-size:21px}
+.survfoot{display:flex;gap:8px;margin-top:12px}
+.survq{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line)}
+.survq li{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.survq li b{white-space:nowrap;flex:0 0 auto}
+.rpttable{font-size:13.5px}
+.rpttable th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:0 8px 8px;border-bottom:1px solid var(--line);font-weight:700;white-space:nowrap}
+.rpttable td{padding:9px 8px;border-top:1px solid var(--line);vertical-align:middle}
+.rpttable td:first-child{width:auto}
+.rpttable td:last-child{text-align:right;width:60px}
+@media (max-width:640px){.subs li{grid-template-columns:1fr auto}.subs-t{grid-column:1/-1;order:3}}
+
+.rptdl{font-size:13px;margin:8px 0 0}
+.rptdl a{color:var(--or);font-weight:600}
+
+/* a course name that opens that course's report; keep it reading as a link, not a button */
+.rpttable .link.courselink{display:inline;color:inherit;padding:0;text-align:left}
+.rpttable .link.courselink:hover b{text-decoration:underline}
+
+/* one box per term on the course list, and the term warning on the upload preview */
+.termbox{margin:0 0 20px}
+.termhead{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 2px 9px;margin:0 0 14px;cursor:pointer;font:inherit;color:var(--ink);text-align:left}
+.termhead b{font-size:17px}
+.termhead small{font-size:13px}
+.termhead .chev{margin-left:auto;color:var(--mute);font-size:13px}
+.termwarn{border:1px solid #d9a441;background:#fdf6e6;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45}
+.tabs button .tabshare{margin-left:8px;opacity:.75;font-size:12px}
+
+/* ---------- appraisal page: folder cards, a bar that stays put, an editor and a preview ---------- */
+.appr .apprbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:var(--card);border-bottom:1px solid var(--line);padding:10px 2px;margin:-6px 0 14px}
+.appr .apprtitle{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}
+.appr .apprtitle h1{margin:0}
+.appr .apprsub{font-size:13px}
+.appr .apprdl{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.appr .apprnote{margin:0 0 14px;font-size:13px}
+.apprcard{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;margin:0 0 18px;padding:0 0 4px;box-shadow:0 1px 2px rgba(20,20,40,.05)}
+.apprcard .apprtab{display:inline-block;padding:8px 18px 9px;margin:-1px 0 0 -1px;border:1px solid var(--line);border-top:0;border-left:0;border-radius:14px 0 12px 0;background:var(--card);font-weight:800;font-size:13.5px;letter-spacing:.02em}
+.apprcard .apprbody{padding:12px 18px 16px}
+.appr .apprline{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline;margin:0 0 14px;font-size:13.5px;line-height:1.4}
+.appr .apprline b{font-size:14px}
+/* the separator belongs to the fact after it, so it can never sit alone at a line break */
+.appr .apprline .fx+.fx::before{content:"\00b7\00a0";color:var(--mute)}
+@media(max-width:720px){
+  .appr .apprline{display:block;line-height:1.55}
+  .appr .apprline .fx{display:block}
+  .appr .apprline .fx+.fx::before{content:none}
+}
+/* the form's own description of the section: guidance, quieter than the teacher's writing */
+.appr .apprguide{margin:0 0 16px;font-size:12.5px;line-height:1.5;color:var(--mute);opacity:.72}
+.appr .apprguide p{margin:0 0 6px}
+.appr .apprguide p:last-child{margin:0}
+.appr .apprfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:0 0 14px}
+.appr .apprfields div{background:var(--soft,#f6f3ec);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.appr .apprfields small{display:block;color:var(--mute);font-size:11.5px;margin-bottom:2px}
+.appr .apprtable{width:100%;border-collapse:collapse}
+.appr .apprtable th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);text-align:left;border-bottom:1px solid var(--line);padding:8px 6px}
+.appr .apprtable td{border-bottom:1px solid var(--line);padding:9px 6px;vertical-align:middle}
+.appr .apprtable th:nth-child(n+2),.appr .apprtable td:nth-child(n+2){text-align:right;white-space:nowrap}
+.appr .apprtable tr.termrow td{background:var(--soft,#f6f3ec);font-size:12.5px;padding:6px;text-align:left;white-space:normal}
+.appr .apprtable tr.allrow td{border-top:2px solid var(--line);font-weight:700}
+.appr .apprsmall{font-size:12.5px;margin:10px 0 0}
+.appr .apprprompt{font-size:13.5px;line-height:1.5;margin:0 0 14px}
+.appr .apprwrite,.appr .apprprev{margin:14px 0 0}
+.appr .apprwh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 6px}
+.appr .apprwh span{font-size:12px}
+.wbox{border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+.wtools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--soft,#f6f3ec)}
+.wbtn{width:28px;height:26px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;font:inherit;line-height:1}
+.wbtn.wb{font-weight:800}.wbtn.wi{font-style:italic}
+.wtools select{height:26px;border:1px solid var(--line);border-radius:6px;background:#fff;font:inherit;font-size:12px}
+.wcolours{display:flex;gap:5px;margin-left:4px}
+.wdot{width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.2);cursor:pointer;padding:0}
+.wedit{min-height:130px;padding:12px 14px;font:16px/1.55 'Times New Roman',Times,serif;color:#111;outline:none}
+.wedit:empty:before{content:attr(data-placeholder);color:#9a9384}
+/* a wide table inside the form preview scrolls sideways on a phone instead of its columns colliding */
+.docscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* at phone width the page keeps its own proportions and the reader swipes it sideways, rather than
+   squeezing five columns until the words break */
+@media(max-width:720px){.docscroll .doctable{min-width:480px}}
+.docpage{background:#fff;border:1px solid var(--line);border-radius:10px;padding:22px 26px;font:12pt/1.55 'Times New Roman',Times,serif;color:#111;box-shadow:0 2px 10px rgba(20,20,40,.06)}
+.dochead{font-weight:700;margin:0 0 10px;text-transform:uppercase;letter-spacing:.02em;font-size:12pt}
+.docline{margin:0 0 6px}
+.docprompt{margin:0 0 10px;color:#333}
+.doctable{width:100%;border-collapse:collapse;margin:8px 0;font-size:10.5pt}
+.doctable th,.doctable td{border:1px solid #808080;padding:4px 6px;text-align:left}
+.doctable th:nth-child(n+2),.doctable td:nth-child(n+2){text-align:right}
+.doctext{margin-top:10px}
+.doctext p{margin:0 0 8px}
+.docempty{color:#8a8375;font-style:italic;margin:6px 0 0}
+.doctable{table-layout:fixed}
+.doctable th:nth-child(1){width:46%}
+.doctable th:nth-child(2){width:12%}
+.doctable th:nth-child(3){width:12%}
+.doctable th:nth-child(4){width:14%}
+.doctable th:nth-child(5){width:16%}
+.docsnote{font-size:8pt;color:#444;margin:6px 0 0}
+
+/* appraisal page: the dashboard's own tab row, cards and buttons, no bespoke look */
+.rpt .apprrow{position:sticky;top:0;z-index:30;background:var(--card);padding:8px 0;margin:0 0 12px;border-bottom:1px solid var(--line)}
+.apprrow .ovtabs{display:flex;gap:6px;overflow-x:auto;min-width:0}
+.apprrow .coptbtn{margin-left:auto}
+/* the download button is the accent, filled: the one action on the page */
+html[data-edin] .apprrow .coptbtn,.appr .apprrow .coptbtn{background:var(--or)!important;border-color:var(--or)!important;color:#fff!important}
+html[data-edin] .apprrow .coptbtn:hover,.appr .apprrow .coptbtn:hover{background:var(--or);border-color:var(--or);color:#fff;filter:brightness(1.08)}
+html[data-edin] .apprrow .coptbtn:disabled{opacity:.55}
+
+.apprrow .tabshare{margin-left:8px;opacity:.7;font-size:12px}
+.filebtn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border:1px solid var(--or);border-radius:999px;background:var(--card);color:var(--or);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.filebtn.busy{opacity:.6;cursor:default}
+.cvrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);margin:10px 0 0}
+.cvrow small{display:block;color:var(--mute);font-size:12px}
+.cvacts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cvacts a,.cvacts label{display:inline-flex;align-items:center;cursor:pointer;text-decoration:none}
+.apprattach{margin:14px 0 0}
+/* the writing box toolbar: the full set of controls, compact enough to wrap on a phone */
+.appr .wtools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px}
+.appr .wtools select{padding:3px 6px;font-size:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);max-width:150px}
+.appr .wtools .wbtn{width:auto;min-width:28px;height:26px;padding:0 8px;font-size:12px;line-height:1;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.appr .wtools .wsep{width:1px;height:18px;background:var(--line);margin:0 3px}
+.appr .wtools .wcolours{display:inline-flex;gap:3px;align-items:center}
+.appr .wtools .wdot{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.2);cursor:pointer;padding:0}
+.appr .wtools .whl{border-radius:4px}
+/* attachments: one compact line per file */
+.arow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.arow:first-of-type{border-top:0}
+.arow .aname{flex:1 1 auto;min-width:0}
+.arow .aname b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arow .aname small{display:block;color:var(--mute);font-size:12px}
+.arow .alabel{flex:1 1 auto;min-width:0;color:var(--mute);font-size:13px}
+.arow .anote{flex:0 0 auto;color:var(--mute);font-size:12px}
+.arow .afile{flex:0 0 auto;cursor:pointer}
+
+/* the four tabs of the appraisal share one width, so none of them reads bigger than its siblings */
+@media (min-width:760px){
+  .apprrow .ovtabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+  .apprrow .ovtabs button{min-width:0;justify-content:center;text-align:center}
+}
+/* on a phone the strip takes the whole row and the download button drops under it */
+@media (max-width:759px){
+  .apprrow{flex-wrap:wrap;gap:8px}
+  .apprrow .ovtabs{flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:visible}
+  .apprrow .ovtabs button{width:100%;min-width:0;justify-content:center;text-align:center;padding:10px 8px}
+  .apprrow .coptbtn{margin-left:0}
+}
+.slot{margin:0 0 16px}
+.slot > small{display:block;margin:0 0 6px}
+.cvrow .cvname{flex:1 1 auto;min-width:0}
+.cvrow .pick{flex:0 0 auto;display:inline-flex;align-items:center}
+.cvrow .pick input{width:16px;height:16px;cursor:pointer}
+.cvrow .pick input:disabled{cursor:default}
+
+.appr .wbox{border-color:var(--line);background:var(--card)}
+.appr .wtools{background:var(--card)}
+.apprrow{align-items:center}
+.apprrow .ovtabs{overflow-x:auto;overflow-y:hidden;padding-bottom:2px;scrollbar-width:thin}
+.apprrow .ovtabs button{flex:0 0 auto}
+.apprfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:0 0 16px}
+.apprfields small{display:block;color:var(--mute);font-size:12px;margin-bottom:3px}
+.apprfields b{font-size:15px;line-height:1.35}
+/* Quill sits in the page's own card and keeps its own toolbar */
+.appr .quillbox{padding:0;border:0;background:transparent}
+.appr .quillbox .ql-toolbar{border:1px solid var(--line);border-radius:10px 10px 0 0;background:var(--card);font-family:inherit}
+.appr .quillbox .ql-container{border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;background:var(--card);font-family:inherit;font-size:14px}
+.appr .quillbox .ql-editor{min-height:190px;line-height:1.55}
+.appr .quillbox .ql-editor.ql-blank::before{color:var(--mute);font-style:normal}
+/* a tool in the sidebar: its name, then one plain line saying what it does */
+.scourses.stsec button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;white-space:normal;text-align:left}
+.scourses.stsec .tname{font-weight:700}
+.scourses.stsec .tdesc{display:block;font-size:11.5px;line-height:1.25;font-weight:400;letter-spacing:0;text-transform:none;color:var(--mute);white-space:normal}
+.scourses.stsec button.on .tdesc{color:rgba(255,255,255,.78)}
+/* the form's four header fields: two read from his record, two his to type */
+.supgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin:4px 0 0}
+.supcell{display:flex;flex-direction:column;gap:5px;min-width:0}
+.supcell>span{font-size:11.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--mute)}
+.supcell>b{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.supcell input{font:inherit;font-size:14px;padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-width:0}
+.supcell input:focus{outline:2px solid var(--or);outline-offset:1px}
+.suphint{margin:12px 0 0;font-size:12.5px;color:var(--mute)}
+@media(max-width:720px){.supgrid{grid-template-columns:1fr}}
+/* at phone width a card's title and its side note stack instead of sitting in one row, and the tab row
+   stops sticking so it cannot sit on top of the card it is scrolling past */
+@media(max-width:720px){
+  .rpt .rpth{flex-direction:column;align-items:flex-start;gap:3px}
+  .rpt .apprrow{position:static}
+}
+/* the writing box is the page's first block: a plain heading, the editor, no card around it */
+.ownwords{margin:0 0 20px}
+.ownwords>h3,.supblock>h3{font-size:15px;font-weight:700;margin:0 0 8px;color:var(--ink)}
+.supblock{margin:0 0 20px}
+.ownwords .ownsave{margin-left:8px;font-size:12px;font-weight:400;color:var(--mute)}
+/* the figures table keeps its columns on a phone and swipes, instead of spilling past the card */
+@media(max-width:720px){.docscroll .apprtable{min-width:520px}.appr .panel{overflow:hidden}}
+
+/* On a phone the term table keeps its five columns and swipes inside its card, instead of wrapping
+   the course name into four lines and pushing the last column off the edge. */
+@media(max-width:720px){
+  .rpt .panel{overflow-x:auto}
+  .rpt .rpttable{min-width:540px}
+  .rpt .rpttable td:first-child{white-space:nowrap}
+}
+
+/* The rail: one way back to the course list on every screen, then a divider, then the courses or
+the items of the course you are inside. */
+.siden .railall{margin:10px 0 2px}
+.siden .railsep{height:1px;background:var(--line);margin:10px 2px 6px}
+.siden .railitem{padding:7px 12px;font-size:14px;color:var(--ink);line-height:1.3}
+.siden .railempty{padding:6px 12px 8px;font-size:12.5px;line-height:1.45;color:var(--mute)}
+
+/* Inside a course the rail is one tree: the course's own code is the parent row, and its items hang
+under it as indented children so the parent-child relationship reads at a glance. */
+.siden .scourses .railpar{font-weight:700}
+.siden .railkids{display:flex;flex-direction:column;gap:2px;margin:2px 0 0 12px;padding-left:6px;border-left:1px solid var(--line)}
+
+/* The Graded card's arrow: there only while someone on the item is still ungraded, and it opens the
+list of who over the page so nothing below it moves. */
+.kpi.kpiclick{position:relative;z-index:9;cursor:pointer}
+.kpi.kpiclick:hover{background:var(--card)}
+.kpi.kpiclick:focus-visible{outline:2px solid #8f0d40;outline-offset:2px}
+.kpi.kpired b{color:#8f0d40}
+/* a points figure with its unit is longer than a percent: one step down keeps it on one line */
+.kpi.kpipoints b{font-size:18px;white-space:nowrap}
+.kpi.kpiclick .kpiwho b{color:var(--ink)}
+.kpi.kpigrade{position:relative;z-index:9}
+/* the corner arrow on the Graded card is a quiet control, not a warning: muted, like the rest of
+   the row, and never in the red the Below tiles use */
+.kpiarrow{position:absolute;top:6px;right:6px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:8px;background:#1a14280f;color:var(--mute);font-size:14px;line-height:1;cursor:pointer}
+.kpiarrow:hover{background:#1a14281f}
+.kpiarrow:focus-visible{outline:2px solid var(--mute);outline-offset:1px}
+.kpiarrow.on{transform:rotate(180deg)}
+.kpiwho{position:absolute;top:calc(100% + 6px);z-index:8;width:min(300px,calc(100vw - 32px));padding:10px 12px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px #1a142826}
+.kpiwho>b{font-size:12.5px;color:var(--ink)}
+.kpiwho ul{list-style:none;margin:6px 0 0;padding:0;max-height:220px;overflow:auto}
+.kpiwho li{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.3}
+.kpiwho li span{font-weight:600;color:var(--ink)}
+.kpiwho li small{color:var(--mute);overflow-wrap:anywhere}
+@media (max-width:700px){.kpiarrow{top:2px;right:2px;width:34px;height:34px;font-size:16px}}
+
+/* The item page's statistics: one plain cell per number, the reading under it in a sentence. */
+.statgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 0}
+.statcell{position:relative;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}
+.statcell small{display:block;font-size:10.5px;line-height:1.25;letter-spacing:.03em;text-transform:uppercase;color:var(--mute)}
+.statcell b{display:block;font-size:19px;line-height:1.2;color:var(--ink);overflow-wrap:anywhere}
+.statcell em{display:block;font-style:normal;font-size:11px;line-height:1.35;color:var(--mute)}
+.statcell p{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:var(--ink)}
+/* the reading under a figure waits behind a hover on a mouse and a tap on a phone; the label, the
+   figure and the n never hide */
+.statcell .qdesc{display:none;position:absolute;left:0;right:auto;top:calc(100% + 6px);z-index:9;width:min(280px,calc(100vw - 48px));margin:0;padding:9px 11px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px #1a142826;font-size:12.5px;line-height:1.45;color:var(--ink)}
+/* the right-hand cells open leftwards, and the last two open upwards, so the reading never runs off
+   the side of the panel or under the bottom of the screen */
+.statcell:nth-child(even) .qdesc{left:auto;right:0}
+.statcell:nth-child(n+5) .qdesc{top:auto;bottom:calc(100% + 6px)}
+.statcell .qdesc .qn{display:block;margin-top:4px;font-size:10.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--mute)}
+.statcell:hover .qdesc,.statcell:focus-visible .qdesc,.statcell.open .qdesc{display:block}
+.statcell:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+/* six across needs about 110px a cell; below that the row breaks to three, then to two on a phone */
+@media (max-width:1040px){.statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.statgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}}
+.statcell.read b{color:var(--mute)}
+.statcell .thin{display:inline-block;margin-top:6px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#8f0d40}
+/* The item's own facts, under its title: the overview's small tiles, kept quiet with a hairline
+   instead of the filled card, a smaller figure and no stretch across the row, so the class figures
+   below them stay the loudest thing on the page. */
+.metakpis{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:4px 0 14px}
+.metakpis .kpi{flex:0 0 auto;min-width:104px;padding:7px 10px;background:transparent!important;border:1px solid var(--line)!important;box-shadow:none!important;border-radius:12px}
+.metakpis .kpi small{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.metakpis .kpi b{font-size:15px;line-height:1.25;color:var(--ink)}
+@media (max-width:700px){.metakpis{gap:6px;margin-bottom:12px}.metakpis .kpi{min-width:92px;padding:6px 9px}.metakpis .kpi b{font-size:14px}}
+/* The item page puts seven tiles across one row, so the label pill and its arrow take a smaller size
+   there than on the course dashboard, where the same tiles are wider. Both labels read in full. */
+@media (min-width:901px){.coursemain .kpis{grid-template-columns:repeat(6,minmax(0,1fr))!important}}
+/* the label sits on the red card itself, in the red family, so the card reads as one surface: no
+   white pill, and no indent where the pill was. The same rule serves the course dashboard and the
+   item page, so their red tiles cannot drift apart. The chevron stays, so the card still looks like
+   something that opens. */
+.coursemain .kpis .kpihead small{font-size:9.5px;max-width:calc(100% - 16px)}
+.kpis .kpi.warn .kpihead small{background:transparent;border:0;border-radius:0;padding:2px 0;color:#7a3550;font-weight:800}
+.coursemain .kpis .kpihead .kpi-chev{font-size:11px}
+/* the quartile box sits under the two line charts at their scale rather than blown up to full width */
+.boxpanel svg.chart{display:block;max-width:560px;margin:2px auto 0}
