@@ -787,15 +787,14 @@ list of who over the page so nothing below it moves. */
 .metakpis .kpi small{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .metakpis .kpi b{font-size:15px;line-height:1.25;color:var(--ink)}
 @media (max-width:700px){.metakpis{gap:6px;margin-bottom:12px}.metakpis .kpi{min-width:92px;padding:6px 9px}.metakpis .kpi b{font-size:14px}}
-/* The item page puts seven tiles across one row, so the label pill and its arrow take a smaller size
-   there than on the course dashboard, where the same tiles are wider. Both labels read in full. */
+/* The item page puts six tiles across one row, so the label keeps the dashboard's size but is capped
+   to the tile width, with the arrow given its own room, so a long label cannot run under it. */
 @media (min-width:901px){.coursemain .kpis{grid-template-columns:repeat(6,minmax(0,1fr))!important}}
 /* the label sits on the red card itself, in the red family, so the card reads as one surface: no
    white pill, and no indent where the pill was. The same rule serves the course dashboard and the
    item page, so their red tiles cannot drift apart. The chevron stays, so the card still looks like
    something that opens. */
-.coursemain .kpis .kpihead small{font-size:9.5px;max-width:calc(100% - 16px)}
+.coursemain .kpis .kpihead small{max-width:calc(100% - 16px)}
 .kpis .kpi.warn .kpihead small{background:transparent;border:0;border-radius:0;padding:2px 0;color:#7a3550;font-weight:800}
-.coursemain .kpis .kpihead .kpi-chev{font-size:11px}
 /* the quartile box sits under the two line charts at their scale rather than blown up to full width */
 .boxpanel svg.chart{display:block;max-width:560px;margin:2px auto 0}

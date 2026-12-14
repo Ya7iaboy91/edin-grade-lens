@@ -306,7 +306,7 @@ export function HistChart({ pct, mine, xLabel, title, tall }: { pct: number[]; m
 }
 
 // Course summary charts (teacher). Class level per assessment, and the spread of everyone's percent so far.
-export function ClassTrend({ items }: { items: Assessment[] }) {
+export function ClassTrend({ items, current }: { items: Assessment[]; current?: number }) {
   const g = items.filter(a => a.graded_count > 0 && a.class_average_points !== null && a.max_points > 0)
   if (g.length === 0) return <p className="muted">No graded items yet.</p>
   const k = g.length, W = 400, L = 40, R = 18, T = 46, rot = k > 4, B = rot ? 92 : 56, H = 246 + (rot ? 30 : 0), pw = W - L - R, ph = H - T - B
@@ -346,29 +346,99 @@ export function ClassTrend({ items }: { items: Assessment[] }) {
     <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Class average on each graded assessment">
       {[0, 25, 50, 75, 100].map(t => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--cv-e4d9b4)" /><text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize={12} fill="var(--cv-6b6240)">{t}</text></g>)}
       <text x={4} y={T - 32} fontSize={12} fontWeight={700} fill="var(--cv-4b5a22)">Class average (%)</text>
+      {/* the item this page is about gets a guide down the plot, a bigger marker and a bolder label,
+          so it reads at a glance on a phone as well as on a wide screen */}
+      {g.map((a, i) => a.id === current ? <line key={'cur' + a.id} x1={x(i)} x2={x(i)} y1={T + HEAD - 12} y2={T + ph} stroke="var(--cv-e0642b)" strokeWidth={1.5} strokeDasharray="4 4" /> : null)}
       <polyline points={v.map((p, i) => `${x(i)},${y(p)}`).join(' ')} fill="none" stroke="var(--cv-4b5a22)" strokeWidth={3} />
-      {v.map((p, i) => <circle key={i} cx={x(i)} cy={y(p)} r={5} fill="var(--cv-8b1e3f)" />)}
-      {labels.map(l => <text key={l.i} x={l.cx} y={l.cy} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-8b1e3f)" stroke="var(--card)" strokeWidth={3} paintOrder="stroke">{pct1(v[l.i])}</text>)}
-      {g.map((a, i) => <text key={a.id} x={x(i)} y={T + ph + 16} fontSize={12} fill="var(--cv-4b4630)" textAnchor={rot ? 'end' : 'middle'} transform={rot ? `rotate(-35 ${x(i)} ${T + ph + 16})` : undefined}>{a.name}</text>)}
+      {v.map((p, i) => g[i].id === current
+        ? <circle key={i} cx={x(i)} cy={y(p)} r={8} fill="var(--cv-e0642b)" stroke="var(--card)" strokeWidth={2.5} />
+        : <circle key={i} cx={x(i)} cy={y(p)} r={5} fill="var(--cv-8b1e3f)" />)}
+      {labels.map(l => <text key={l.i} x={l.cx} y={l.cy} textAnchor="middle" fontSize={g[l.i].id === current ? 13 : 12} fontWeight={800} fill={g[l.i].id === current ? 'var(--cv-e0642b)' : 'var(--cv-8b1e3f)'} stroke="var(--card)" strokeWidth={3} paintOrder="stroke">{pct1(v[l.i])}</text>)}
+      {g.map((a, i) => <text key={a.id} x={x(i)} y={T + ph + 16} fontSize={12} fontWeight={a.id === current ? 800 : 400} fill={a.id === current ? 'var(--cv-e0642b)' : 'var(--cv-4b4630)'} textAnchor={rot ? 'end' : 'middle'} transform={rot ? `rotate(-35 ${x(i)} ${T + ph + 16})` : undefined}>{a.name}</text>)}
     </svg>
   )
 }
-export function BoxPlot({ pct, q1, med, q3 }: { pct: number[]; q1: number; med: number; q3: number }) {
+export function BoxPlot({ pct, q1, med, q3, max = 100, fmt = pct1 }: { pct: number[]; q1: number; med: number; q3: number; max?: number; fmt?: (v: number) => string }) {
   if (pct.length === 0) return <p className="muted">No scores yet.</p>
-  const W = 440, L = 24, R = 24, T = 40, H = 170, pw = W - L - R, x = (v: number) => L + v / 100 * pw, mid = T + 34
+  const W = 460, L = 24, R = 24, T = 48, H = 212, pw = W - L - R
+  const x = (v: number) => L + (max > 0 ? Math.min(max, Math.max(0, v)) / max : 0) * pw
+  const mid = T + 44
   const mn = Math.min(...pct), mx = Math.max(...pct), mean = pct.reduce((s, v) => s + v, 0) / pct.length
-  const lab = (v: number, dy: number, t: string, anchor: 'start' | 'middle' | 'end' = 'middle') => <text x={x(v)} y={mid + dy} textAnchor={anchor} fontSize={12} fontWeight={700} fill="var(--cv-2b2f12)">{t}</text>
+  const tight = x(q3) - x(q1) < 96 // Q1 and Q3 sit too close to label under the box
+  // every student's own mark, nudged up and down so equal scores read as a cluster rather than one
+  // heavy mark; past sixty marks it is a smear, so the box stands alone
+  const dots = pct.length <= 60
+  const jit = (i: number) => ((i * 37) % 11 - 5) * 2.4
+  const lab = (v: number, dy: number, t: string, anchor: 'start' | 'middle' | 'end' = 'middle', dx = 0) => <text x={x(v) + dx} y={mid + dy} textAnchor={anchor} fontSize={12} fontWeight={700} fill="var(--cv-2b2f12)">{t}</text>
+  const legend = (dx: number, t: string) => <text x={L + dx} y={16} fontSize={11.5} fill="var(--cv-6b6240)">{t}</text>
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Box plot of percent so far">
-      <line x1={x(mn)} x2={x(q1)} y1={mid} y2={mid} stroke="var(--cv-4b5a22)" strokeWidth={3} /><line x1={x(q3)} x2={x(mx)} y1={mid} y2={mid} stroke="var(--cv-4b5a22)" strokeWidth={3} />
-      <line x1={x(mn)} x2={x(mn)} y1={mid - 10} y2={mid + 10} stroke="var(--cv-4b5a22)" strokeWidth={3} /><line x1={x(mx)} x2={x(mx)} y1={mid - 10} y2={mid + 10} stroke="var(--cv-4b5a22)" strokeWidth={3} />
-      <rect x={x(q1)} y={mid - 22} width={Math.max(2, x(q3) - x(q1))} height={44} rx={4} fill="var(--cv-e8d48a)" stroke="var(--cv-4b5a22)" strokeWidth={2.5} />
-      <line x1={x(med)} x2={x(med)} y1={mid - 22} y2={mid + 22} stroke="var(--cv-8b1e3f)" strokeWidth={4} />
-      <path d={`M${x(mean)},${mid - 8} l7,8 l-7,8 l-7,-8 z`} fill="var(--cv-fffdf5)" stroke="var(--cv-2b2f12)" strokeWidth={2} />
-      {lab(mn, -16, pct1(mn), 'middle')}{lab(mx, -16, pct1(mx), 'middle')}
-      {lab(q1, 40, 'Q1 ' + pct1(q1))}{lab(med, 56, 'Median ' + pct1(med))}{lab(q3, 40, 'Q3 ' + pct1(q3))}
-      <line x1={L} x2={W - R} y1={H - 22} y2={H - 22} stroke="var(--cv-cdbf8a)" />
-      {[0, 25, 50, 75, 100].map(t => <text key={t} x={x(t)} y={H - 8} textAnchor="middle" fontSize={12} fill="var(--cv-6b6240)">{t}</text>)}
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={`Box plot: lowest ${fmt(mn)}, lower quartile ${fmt(q1)}, median ${fmt(med)}, upper quartile ${fmt(q3)}, highest ${fmt(mx)}, mean ${fmt(mean)}`}>
+      <g>
+        <line x1={L} x2={L + 16} y1={11} y2={11} stroke="var(--cv-4b5a22)" strokeWidth={5} strokeLinecap="round" />{legend(22, 'median')}
+        <path d={`M${L + 100},4 l6,7 l-6,7 l-6,-7 z`} fill="var(--cv-fffdf5)" stroke="var(--cv-e0642b)" strokeWidth={2} strokeLinejoin="round" />{legend(112, 'mean')}
+        <rect x={L + 152} y={5} width={16} height={12} rx={3} fill="var(--cv-cbc450)" stroke="var(--cv-4b5a22)" strokeWidth={2} />{legend(174, 'middle half')}
+        <line x1={L + 252} x2={L + 272} y1={11} y2={11} stroke="var(--cv-8a7a68)" strokeWidth={2} strokeDasharray="5 3" />{legend(278, 'lowest to highest')}
+      </g>
+      {/* the band holds the middle half of the class; the whiskers are thin and dashed so they never
+          read as part of it, and the median is the one heavy mark on the chart */}
+      <rect x={x(q1)} y={mid - 30} width={Math.max(3, x(q3) - x(q1))} height={60} rx={5} fill="var(--cv-cbc450)" stroke="var(--cv-4b5a22)" strokeWidth={2.5} />
+      <line x1={x(mn)} x2={x(q1)} y1={mid} y2={mid} stroke="var(--cv-8a7a68)" strokeWidth={2} strokeDasharray="5 3" />
+      <line x1={x(q3)} x2={x(mx)} y1={mid} y2={mid} stroke="var(--cv-8a7a68)" strokeWidth={2} strokeDasharray="5 3" />
+      <line x1={x(mn)} x2={x(mn)} y1={mid - 12} y2={mid + 12} stroke="var(--cv-8a7a68)" strokeWidth={2.5} />
+      <line x1={x(mx)} x2={x(mx)} y1={mid - 12} y2={mid + 12} stroke="var(--cv-8a7a68)" strokeWidth={2.5} />
+      {dots && pct.map((v, i) => <circle key={i} cx={x(v)} cy={mid + jit(i)} r={3.1} fill="var(--cv-4b5a22)" fillOpacity={0.5} />)}
+      <line x1={x(med)} x2={x(med)} y1={mid - 34} y2={mid + 34} stroke="var(--cv-4b5a22)" strokeWidth={5} strokeLinecap="round" />
+      <path d={`M${x(mean)},${mid - 9} l9,9 l-9,9 l-9,-9 z`} fill="var(--cv-fffdf5)" stroke="var(--cv-e0642b)" strokeWidth={2.5} strokeLinejoin="round" />
+      {lab(mn, -40, fmt(mn))}{lab(mx, Math.abs(x(mx) - x(mn)) < 70 ? -58 : -40, fmt(mx))}
+      {tight
+        ? <>{lab(q1, 52, 'Q1 ' + fmt(q1), 'end', Math.max(76, x(q1) - 6) - x(q1))}{lab(q3, 52, 'Q3 ' + fmt(q3), 'start', Math.min(W - 76, x(q3) + 6) - x(q3))}</>
+        : <>{lab(q1, 52, 'Q1 ' + fmt(q1))}{lab(q3, 52, 'Q3 ' + fmt(q3))}</>}
+      {lab(med, 72, 'Median ' + fmt(med))}
+      <line x1={L} x2={W - R} y1={H - 30} y2={H - 30} stroke="var(--cv-cdbf8a)" />
+      {axisTicks(max).map(t => <text key={t} x={x(t)} y={H - 10} textAnchor="middle" fontSize={12} fill="var(--cv-6b6240)">{t}</text>)}
+    </svg>
+  )
+}
+
+// The class on one item as a plain histogram in the item's own points: the same ten-bin histogram the
+// student page draws, with the counts on the bars. The density curve sits on top of it once there are
+// ten students, and is left out below that: over eight marks a curve is the bandwidth drawn, not the
+// class. The four quartile values sit under the axis so they stay readable without being drawn on it.
+export function HistDensity({ pts, q1, med, q3, max, fmt }: { pts: number[]; q1: number; med: number; q3: number; max: number; fmt: (v: number) => string }) {
+  const n = pts.length
+  if (n === 0) return <p className="muted">No scores yet.</p>
+  const W = 460, H = 250, L = 36, R = 16, T = 30, B = 62
+  const pw = W - L - R, ph = H - T - B
+  const x = (v: number) => L + (max > 0 ? Math.min(max, Math.max(0, v)) / max : 0) * pw
+  const nb = 10, bw = max > 0 ? max / nb : 1
+  const bins = new Array(nb).fill(0) as number[]
+  pts.forEach(v => bins[Math.min(nb - 1, Math.max(0, Math.floor(v / bw)))]++)
+  const ymax = Math.max(1, ...bins)
+  const y = (c: number) => T + ph - (c / ymax) * ph
+  const mean = pts.reduce((s, v) => s + v, 0) / n
+  const sd = Math.sqrt(pts.reduce((s, v) => s + (v - mean) ** 2, 0) / Math.max(1, n - 1))
+  const h = sd > 0 ? 1.06 * sd * Math.pow(n, -0.2) : bw // Silverman's rule
+  const dens = (v: number) => (1 / (n * h * Math.sqrt(2 * Math.PI))) * pts.reduce((t, p) => t + Math.exp(-0.5 * ((v - p) / h) ** 2), 0)
+  const curve = sd > 0 ? Array.from({ length: 121 }, (_, i) => { const v = i / 120 * max; return `${x(v)},${y(dens(v) * n * bw)}` }).join(' ') : ''
+  const showCurve = n >= 10
+  const mx = Math.max(...pts)
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={`Histogram of ${n} scores on the item's points scale`}>
+      {[0, Math.ceil(ymax / 2), ymax].filter((v, i, a) => a.indexOf(v) === i).map(c => <g key={c}>
+        <line x1={L} x2={W - R} y1={y(c)} y2={y(c)} stroke="var(--cv-e4d9b4)" />
+        <text x={L - 6} y={y(c) + 4} textAnchor="end" fontSize={11} fill="var(--cv-6b6240)">{c}</text>
+      </g>)}
+      {bins.map((c, i) => c === 0 ? null : <g key={i}>
+        <rect x={x(i * bw) + 1} y={y(c)} width={Math.max(2, x((i + 1) * bw) - x(i * bw) - 2)} height={T + ph - y(c)} rx={2} fill="var(--cv-cbc450)" stroke="var(--cv-4b5a22)" strokeWidth={1.5} />
+        <text x={x((i + 0.5) * bw)} y={y(c) - 5} textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--cv-2b2f12)">{c}</text>
+      </g>)}
+      {curve && showCurve && <polyline points={curve} fill="none" stroke="var(--cv-e0642b)" strokeWidth={2.5} strokeLinejoin="round" />}
+      <line x1={L} x2={W - R} y1={T + ph} y2={T + ph} stroke="var(--cv-cdbf8a)" />
+      {axisTicks(max).map(t => <text key={t} x={x(t)} y={T + ph + 16} textAnchor="middle" fontSize={12} fill="var(--cv-6b6240)">{t}</text>)}
+      <text x={L + pw / 2} y={T + ph + 34} textAnchor="middle" fontSize={11} fill="var(--cv-6b6240)">Score on this item (pts)</text>
+      <text x={L + pw / 2} y={H - 6} textAnchor="middle" fontSize={11.5} fill="var(--cv-6b6240)">
+        {'Q1 ' + fmt(q1) + '  ·  Q2 ' + fmt(med) + '  ·  Q3 ' + fmt(q3) + '  ·  Q4 ' + fmt(mx) + ' pts'}
+      </text>
     </svg>
   )
 }
@@ -433,4 +503,113 @@ export function SegQuart({ parts, center, label, hl }: { parts: { v: number; c: 
     const on = hl === undefined || hl < 0 || pi === hl, am = (a0 + a1) / 2, tr = hl !== undefined && hl >= 0 && pi === hl ? `translate(${(4 * Math.cos(am)).toFixed(2)} ${(4 * Math.sin(am)).toFixed(2)})` : undefined
     return p ? <g key={i} opacity={on ? 1 : 0.8} transform={tr} stroke={tr ? 'var(--cv-33400f)' : undefined} strokeWidth={tr ? 1.4 : undefined}><g className="sweep" style={{ '--i': i } as React.CSSProperties}><path d={arc(55, 68, a0, a1)} fill={p.c} /><path d={arc(46, 54, a0, a1)} fill={p.d} /><title>{`${p.name}: ${p.v} (${pct1(100 * p.v / tot)})` + (p.tip ? '\n' + p.tip : '')}</title></g></g> : <g key={i}><path d={arc(55, 68, a0, a1)} fill="var(--cv-e6dfc4)" /><path d={arc(46, 54, a0, a1)} fill="var(--cv-d3cba8)" /></g>
   })}<text x="70" y="76" textAnchor="middle" fontSize="28" fontWeight="800" fill="var(--cv-33400f)">{center}</text></svg>
+}
+
+// The two charts on an item page, drawn in the same language as the class-average trend above:
+// gridlines, a bold label carrying the unit at the top left, one line through the points, a marker on
+// each point, and the value written beside it.
+type Pt = { x: number; y: number; t: string }
+
+// Put a value label on every point it fits on: above the marker first, then below it, and drop it
+// rather than let two labels collide or a label cover a marker.
+function valueLabels(pts: Pt[], lo: number, hi: number, top: number, bottom: number) {
+  const hit = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  const placed: { x: number; y: number; w: number; h: number }[] = []
+  const out: Pt[] = []
+  for (const p of pts) {
+    const w = tw(p.t) * 1.06 + 6
+    for (const dy of [-11, 23]) {
+      const r = { x: Math.min(Math.max(p.x - w / 2, lo), Math.max(lo, hi - w)), y: p.y + dy - 11, w, h: 13 }
+      if (r.y < top || r.y + r.h > bottom) continue
+      if (placed.some(q => hit(r, q))) continue
+      placed.push(r); out.push({ x: r.x + r.w / 2, y: p.y + dy, t: p.t }); break
+    }
+  }
+  return out
+}
+
+// Ticks that fit the axis: a round step giving about five of them, plus the end of the scale when
+// the item's maximum is not already on the grid. A 20-point item gets 0, 5, 10, 15, 20 and a
+// 90-point one gets 0, 20, 40, 60, 80, 90.
+export function axisTicks(max: number): number[] {
+  if (!(max > 0)) return [0]
+  // a step that lands exactly on the item's maximum, giving two to six intervals, so 20 gets 5s and
+  // 90 gets 30s instead of a crowded grid with a lone extra tick at the end
+  const cands: number[] = []
+  for (const pow of [0.01, 0.1, 1, 10, 100, 1000]) for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 10]) cands.push(Math.round(m * pow * 1000) / 1000)
+  cands.sort((a, b) => a - b)
+  const exact = cands.find(s => {
+    const n = max / s
+    return s > 0 && n >= 2 - 1e-9 && n <= 6 + 1e-9 && Math.abs(n - Math.round(n)) < 1e-9
+  })
+  const out: number[] = []
+  if (exact) { for (let v = 0; v <= max + 1e-9; v += exact) out.push(Math.round(v * 1000) / 1000); return out }
+  const raw = max / 5
+  const pow = Math.pow(10, Math.floor(Math.log10(raw)))
+  const step = [1, 2, 2.5, 5, 10].map(m => m * pow).find(x => x >= raw - 1e-9) ?? 10 * pow
+  for (let v = 0; v <= max + 1e-9; v += step) out.push(Math.round(v * 1000) / 1000)
+  if (Math.abs(out[out.length - 1] - max) > 1e-9) out.push(max)
+  return out
+}
+
+// How many students got each score. Only scores someone actually got are plotted and joined, so a
+// score nobody reached leaves the line running across it instead of dipping to a zero count.
+export function ItemSpread({ pts, max }: { pts: number[]; max: number }) {
+  const W = 440, H = 250, L = 42, R = 18, T = 46, B = 60, HEAD = 26, FOOT = 10
+  const pw = W - L - R, ph = H - T - B
+  const counts = new Map<number, number>()
+  for (const p of pts) { const k = Math.round(Math.min(max, Math.max(0, p)) * 100) / 100; counts.set(k, (counts.get(k) ?? 0) + 1) }
+  const points = [...counts.entries()].sort((a, b) => a[0] - b[0]).map(([v, c]) => ({ v, c }))
+  const ymax = Math.max(2, ...points.map(p => p.c))
+  const x = (v: number) => L + (max > 0 ? Math.min(max, Math.max(0, v)) / max : 0) * pw
+  const y = (c: number) => T + HEAD + (ph - HEAD - FOOT) * (1 - c / ymax)
+  const marks: Pt[] = points.map(p => ({ x: x(p.v), y: y(p.c), t: String(p.c) }))
+  const labels = valueLabels(marks, L - 6, W - R + 6, T - 4, T + ph + 2)
+  const yt = Array.from({ length: ymax + 1 }, (_, i) => i).filter(i => ymax <= 6 || i % 2 === 0)
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="How many students got each score on this item">
+      {yt.map(i => <g key={i}><line x1={L} x2={W - R} y1={y(i)} y2={y(i)} stroke="var(--cv-e4d9b4)" /><text x={L - 6} y={y(i) + 4} textAnchor="end" fontSize={12} fill="var(--cv-6b6240)">{i}</text></g>)}
+      <text x={4} y={T - 32} fontSize={12} fontWeight={700} fill="var(--cv-4b5a22)">Students per score (pts)</text>
+      {marks.length > 1 && <polyline points={marks.map(p => `${p.x},${p.y}`).join(' ')} fill="none" stroke="var(--cv-4b5a22)" strokeWidth={3} />}
+      {marks.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={5} fill="var(--cv-8b1e3f)" />)}
+      {labels.map((l, i) => <text key={i} x={l.x} y={l.y} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-8b1e3f)" stroke="var(--card)" strokeWidth={3} paintOrder="stroke">{l.t}</text>)}
+      <line x1={L} x2={W - R} y1={T + ph} y2={T + ph} stroke="var(--cv-cdbf8a)" />
+      {axisTicks(max).map(v => <text key={v} x={x(v)} y={T + ph + 15} textAnchor="middle" fontSize={12} fill="var(--cv-6b6240)">{v}</text>)}
+      <text x={L + pw / 2} y={T + ph + 33} textAnchor="middle" fontSize={12} fill="var(--cv-6b6240)">Score on this item</text>
+    </svg>
+  )
+}
+
+// Each student's position on the item: rank on one axis, score on the other. Tied scores share a
+// rank, the same rule the rest of the app ranks by: a rank is one more than the number of students
+// strictly above that score, so two on 70% are both 3rd and the next is 5th.
+export function ItemRanks({ pts, max }: { pts: number[]; max: number }) {
+  const W = 440, H = 250, L = 42, R = 18, T = 46, B = 60, HEAD = 26, FOOT = 10
+  const pw = W - L - R, ph = H - T - B
+  const sorted = pts.map(p => Math.min(max, Math.max(0, p))).sort((a, b) => b - a)
+  const groups: { rank: number; pct: number; n: number }[] = []
+  sorted.forEach((p, i) => {
+    const last = groups[groups.length - 1]
+    if (last && Math.abs(last.pct - p) < 1e-9) last.n++
+    else groups.push({ rank: i + 1, pct: p, n: 1 })
+  })
+  const n = sorted.length
+  const x = (r: number) => n <= 1 ? L + pw / 2 : L + 24 + (r - 1) * (pw - 48) / (n - 1)
+  const y = (p: number) => T + HEAD + (ph - HEAD - FOOT) * (1 - (max > 0 ? p / max : 0))
+  const marks: Pt[] = groups.map(g => ({ x: x(g.rank), y: y(g.pct), t: String(Math.round(g.pct * 100) / 100) }))
+  const labels = valueLabels(marks, L - 6, W - R + 6, T - 4, T + ph + 2)
+  const ticks = groups.length <= 10 ? groups.map(g => g.rank) : [1, ...Array.from({ length: 4 }, (_, i) => Math.round((i + 1) * (n - 1) / 4)), n]
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Score by rank on this item">
+      {axisTicks(max).map(t => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--cv-e4d9b4)" /><text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize={12} fill="var(--cv-6b6240)">{t}</text></g>)}
+      <text x={4} y={T - 32} fontSize={12} fontWeight={700} fill="var(--cv-4b5a22)">Score by rank (pts)</text>
+      {marks.length > 1 && <polyline points={marks.map(p => `${p.x},${p.y}`).join(' ')} fill="none" stroke="var(--cv-4b5a22)" strokeWidth={3} />}
+      {groups.map((g, i) => <circle key={i} cx={x(g.rank)} cy={y(g.pct)} r={5} fill="var(--cv-8b1e3f)"><title>{`Rank ${g.rank} of ${n}: ${Math.round(g.pct * 100) / 100} of ${max} pts (${pct1(max > 0 ? 100 * g.pct / max : 0)})` + (g.n > 1 ? ` (${g.n} students tied)` : '')}</title></circle>)}
+      {labels.map((l, i) => <text key={i} x={l.x} y={l.y} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-8b1e3f)" stroke="var(--card)" strokeWidth={3} paintOrder="stroke">{l.t}</text>)}
+      <line x1={L} x2={W - R} y1={T + ph} y2={T + ph} stroke="var(--cv-cdbf8a)" />
+      {ticks.map(r => <text key={r} x={x(r)} y={T + ph + 15} textAnchor="middle" fontSize={12} fill="var(--cv-6b6240)">{r}</text>)}
+      <text x={L + pw / 2} y={T + ph + 33} textAnchor="middle" fontSize={12} fill="var(--cv-6b6240)">Rank</text>
+    </svg>
+  )
 }

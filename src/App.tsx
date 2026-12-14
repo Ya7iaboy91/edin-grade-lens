@@ -8,10 +8,15 @@ import { flushSync } from 'react-dom'
 import { reduced } from './motion'
 import { mountGenerator, type GenStatus } from './genhost'
 import { WhatIf, HowItWorks, GradeDonut } from './whatif'
+import { AppraisalTool } from './appraisalview'
+import { SEASONS, parseTerm, termYears, type Season } from './terms'
+import { setTermOverride } from './supa'
+import { courseNameFromFile } from './csv'
+import { CourseReport, SemesterReport } from './report'
 import { FacultyBody, SiteVisits, Overview as FacultyOverview, AssessmentLines, Legend, Table, Kpi, Hist, MIN, type FacultyData, type Series } from './faculty'
 import { teacherOverallData, type TeacherOverall } from './overall'
-import { Donut, SegRing, SegQuart, ClassTrend, DistChart, Bar, ItemPolygon, ItemsChart, ScoreLines, VBar, ItemRankDots, CourseDots, ItemHist, HistChart, TrendSpark } from './charts'
-import type { Assessment, CourseScores, ItemBins, ItemRank, CourseRow, CourseView, Overview, Role, TeacherRow } from './types'
+import { Donut, SegRing, SegQuart, ClassTrend, DistChart, ItemSpread, ItemRanks, HistDensity, BoxPlot, Bar, ItemPolygon, ItemsChart, ScoreLines, VBar, ItemRankDots, CourseDots, ItemHist, HistChart, TrendSpark } from './charts'
+import type { Assessment, CourseScores, ItemBins, ItemMissing, ItemScored, ItemRank, ItemStats, CourseRow, CourseView, Overview, Role, TeacherRow } from './types'
 // The crest is imported so the build can inline it: the single-file copy then shows it with no file
 // next to it, and the dev server still serves it the same way.
 import edinLogo from './assets/edin-logo.svg'
@@ -21,7 +26,7 @@ let whoCache: 'instructor' | 'ta' | 'student' | null = 'instructor'
 let coursesCache: CourseRow[] | null = null
 const statsCache = new Map<number, any>(); const ptsCache = new Map<number, string>(); let overallCache: TeacherOverall | null = null
 const whoAmI = (): Promise<'instructor' | 'ta' | 'student' | null> => Promise.resolve('instructor')
-type Screen = { s: 'generator' } | { s: 'appraisal' } | { s: 'planner'; course?: number } | { s: 'load' } | { s: 'picker'; role: Role } | { s: 'course'; role: Role; id: number; viewAs?: TeacherRow; fromProfile?: string; tab?: number; fromTab?: 'perf' | 'all' | 'res' } | { s: 'overview'; id: number; tab?: 'perf' | 'all' | 'res' }
+type Screen = { s: 'generator' } | { s: 'item'; course: number; at: number } | { s: 'appraisal' } | { s: 'semester' } | { s: 'report'; id: number } | { s: 'planner'; course?: number } | { s: 'load' } | { s: 'picker'; role: Role } | { s: 'course'; role: Role; id: number; viewAs?: TeacherRow; fromProfile?: string; tab?: number; fromTab?: 'perf' | 'all' | 'res' } | { s: 'overview'; id: number; tab?: 'perf' | 'all' | 'res' }
 
 // A stable key per screen so the content transition can tell one route from the next.
 const routeKey = (sc: Screen) => {
@@ -43,6 +48,9 @@ const toHash = (s: Screen): string => {
     case 'planner': return '#/planner' + (s.course ? '/' + s.course : '')
     case 'load': return '#/load'
     case 'appraisal': return '#/appraisal'
+    case 'semester': return '#/semester'
+    case 'report': return '#/report/' + s.id
+    case 'item': return '#/item/' + s.course + '/' + s.at
     case 'overview': return '#/overview/' + s.id + (s.tab ? '/tab/' + s.tab : '')
     case 'course': {
       const t = s.tab ? '/tab/' + s.tab : ''
@@ -63,6 +71,9 @@ const parseHash = (h: string): Screen => {
   if (k === 'generator') return { s: 'generator' }
   if (k === 'load') return { s: 'load' }
   if (k === 'appraisal') return { s: 'appraisal' }
+  if (k === 'semester') return { s: 'semester' }
+  if (k === 'report' && num(p[1])) return { s: 'report', id: num(p[1])! }
+  if (k === 'item' && num(p[1]) && p[2] !== undefined && /^\d+$/.test(p[2])) return { s: 'item', course: num(p[1])!, at: Number(p[2]) }
   if (k === 'planner') return { s: 'planner', course: num(p[1]) ?? undefined }
   const vi = p.indexOf('view'); const ph = (sid: string): TeacherRow => ({ student_id: sid, name: '', email: '', group: null, points: 0, percent_so_far: null, rank: 0, bucket: 'no scores' })
   if (k === 'overview' && num(p[1]) && vi === 2 && p[3]) return { s: 'course', role: 'teacher', id: num(p[1])!, viewAs: ph(p[3]), tab: tabOf(p) || undefined }
@@ -147,8 +158,11 @@ function AppInner() {
   if (sc.s === 'generator') return <GeneratorScreen />
   if (sc.s === 'planner') return <PlannerScreen course={sc.course} onHome={home} />
   if (sc.s === 'load') return <Shell onHome={home} tool="load"><h2>Load Analysis</h2><section className="panel resempty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg><h3>Load Analysis</h3><p className="muted">Coming soon. This is where Load Analysis will live.</p></section></Shell>
-  if (sc.s === 'appraisal') return <Shell onHome={home} tool="appraisal"><h2>Appraisal Builder</h2><section className="panel resempty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg><h3>Appraisal Builder</h3><p>Your appraisal KPIs, built across the academic year.</p></section></Shell>
-  if (sc.s === 'picker') return <Picker onHome={home} onPick={id => setSc({ s: 'overview', id })} />
+  if (sc.s === 'item') return <ItemScreen course={sc.course} at={sc.at} onBack={() => setSc({ s: 'overview', id: sc.course })} />
+  if (sc.s === 'appraisal') return <Shell onHome={home} tool="appraisal"><AppraisalTool onCourse={id => setSc({ s: 'overview', id })} /></Shell>
+  if (sc.s === 'semester') return <Shell onHome={home} tool=""><SemesterReport onBack={() => setSc({ s: 'picker', role: 'teacher' })} onCourse={id => setSc({ s: 'report', id })} /></Shell>
+  if (sc.s === 'report') return <Shell onHome={home} tool=""><CourseReport id={sc.id} onBack={() => setSc({ s: 'semester' })} /></Shell>
+  if (sc.s === 'picker') return <Picker onHome={home} onPick={id => setSc({ s: 'overview', id })} onSemester={() => setSc({ s: 'semester' })} />
   if (sc.s === 'overview') return <TeacherOverview id={sc.id} tab={sc.tab} onTab={t => setSc({ s: 'overview', id: sc.id, tab: t })} onHome={home} onBack={() => setSc({ s: 'picker', role: 'teacher' })} onView={st => setSc({ s: 'course', role: 'teacher', id: sc.id, viewAs: st, fromTab: sc.tab })} />
   return <CourseScreen sc={sc} onTab={i => setSc({ ...sc, tab: i })} onHome={home} onBack={() => setSc({ s: 'overview', id: sc.id, tab: sc.fromTab })} />
   }
@@ -159,6 +173,8 @@ function AppInner() {
 // browser, parsed by ./csv and kept in memory for this tab: nothing is sent anywhere.
 function CourseUpload() {
   const [over, setOver] = useState(false)
+  const [addSeason, setAddSeason] = useState<Season | ''>('')
+  const [addYear, setAddYear] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [failed, setFailed] = useState<{ file: string; error: string }[]>([])
@@ -167,15 +183,30 @@ function CourseUpload() {
     if (!fl || !fl.length) return
     setBusy(true); setMsg(''); setFailed([])
     try {
-      const files = await Promise.all(Array.from(fl).filter(f => /\.csv$/i.test(f.name)).map(async f => ({ name: f.name, text: decodeCsvBytes(await f.arrayBuffer()) })))
+      const picked = Array.from(fl).filter(f => /\.csv$/i.test(f.name))
+      const files = await Promise.all(picked.map(async f => ({ name: f.name, text: decodeCsvBytes(await f.arrayBuffer()) })))
       if (!files.length) { setFailed([{ file: 'Those files', error: 'Only .csv grade files can be added.' }]); return }
       const r = await api.addCourses(files)
+      // the term picked here is the course's term, the same field Course options offers later
+      if (addSeason && addYear) for (const f of picked) setTermOverride(courseNameFromFile(f.name), addSeason + ' ' + addYear)
       setMsg(r.message); setFailed(r.failed ?? [])
+      if (addSeason && addYear) setTimeout(() => location.reload(), 900)
     } catch (x) { setFailed([{ file: 'That file', error: (x as Error).message }]) } finally { setBusy(false); if (inputRef.current) inputRef.current.value = '' }
   }
   const pick = () => inputRef.current?.click()
   return <section className="panel" style={{ marginTop: 18 }}>
     <h2>Add your course files</h2>
+    <div className="rptctl" style={{ marginBottom: 10 }}>
+      <span className="muted">Term for the files added here</span>
+      <select aria-label="Term season" value={addSeason} onChange={e => setAddSeason(e.target.value as Season | '')}>
+        <option value="">Choose term</option>
+        {SEASONS.map(x => <option key={x} value={x}>{x}</option>)}
+      </select>
+      <select aria-label="Term year" value={addYear} onChange={e => setAddYear(e.target.value)}>
+        <option value="">Year</option>
+        {termYears().map(y => <option key={y} value={String(y)}>{y}</option>)}
+      </select>
+    </div>
     <p className="muted">Drop the CSV grade files exported from Brightspace (D2L), or choose them. One file is one course. Everything is read in this browser: nothing is sent anywhere and nothing has to be installed.</p>
     <p className="muted" style={{ fontSize: 12 }}>{api.storageMode() === 'saved' ? 'The courses you add are kept in this browser on this device, so they are still here when you come back.' : 'This browser will not let the page keep files, so the courses you add last until you reload the page.'}</p>
     <div role="button" tabIndex={0} aria-label="Choose CSV files" className="dropz" onClick={pick}
@@ -193,11 +224,11 @@ function CourseUpload() {
   </section>
 }
 
-function Picker({ onHome, onPick }: { onHome: () => void; onPick: (id: number) => void }) {
+function Picker({ onHome, onPick, onSemester }: { onHome: () => void; onPick: (id: number) => void; onSemester: () => void }) {
   const [cs, setCs] = useState<CourseRow[] | null>(coursesCache)
   const [listErr, setListErr] = useState(false); const [listTry, setListTry] = useState(0)
   useEffect(() => { setListErr(false); api.teacherCourses().then(c => { coursesCache = c; setCs(c) }).catch(() => { coursesCache = null; setCs(null); setListErr(true) }) }, [listTry])
-  return <><Shell onHome={onHome} home><h1>Courses</h1>
+  return <><Shell onHome={onHome} home><div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h1 style={{ margin: 0 }}>Courses</h1><button className="small" onClick={onSemester}>Semester Report</button></div>
     {listErr && <p className="err" role="status">Could not load your courses. <button className="small" onClick={() => { setCs(null); setListTry(t => t + 1) }}>Try again</button></p>}
     <div className="grid">{cs?.map(c => <button key={c.id} className="card course" onClick={() => onPick(c.id)}><small>{courseCode(c.name, c.code)}{c.term ? ' · ' + c.term : ''}</small><h2>{c.name}</h2>
       <CourseStats id={c.id} /></button>)}</div>
@@ -286,7 +317,8 @@ function CourseScreen({ sc, onHome, onBack, onTab }: { sc: Extract<Screen, { s: 
       <aside className="siden"><SideBrand />
         {tabs.map((t, i) => <button key={t} className={i === tab ? 'on' : ''} onClick={() => setTab(i)}>{t}</button>)}{!sc.viewAs && <SideCourses />}</aside>
       <div className="cbody" ref={bodyRef}><button className="link" onClick={onBack}>← Back</button>
-      <small className="muted">{courseCode(v.course.name, v.course.code)} · {v.course.term} · {v.course.instructor}</small><h1>{v.course.name}</h1>
+      <small className="muted">{courseCode(v.course.name, v.course.code)} · {v.course.term} · {v.course.instructor}</small>
+      <h1>{v.course.name}</h1>
       <nav className="tabs">{tabs.map((t, i) => <button key={t} className={i === tab ? 'on' : ''} onClick={() => setTab(i)}>{t}</button>)}</nav>
       <div key={tab} className="tabfade">{tab === 0 ? <>
         {(() => {
@@ -350,7 +382,7 @@ function CourseScreen({ sc, onHome, onBack, onTab }: { sc: Extract<Screen, { s: 
               <div className="stat"><small>Your score</small><b>{a.my_points === null ? '-' : n2(a.my_points)} <span>of {n2(a.max_points)} pts</span></b>{mp !== null && <em>{pct1(mp)}</em>}</div>
               <div className="stat teal"><small>Class average</small><b>{meanPts === null ? '-' : <>{n2(meanPts)} <span>of {n2(a.max_points)} pts</span></>}</b>{a.my_points !== null && meanPts !== null && <em>you: {d(a.my_points - meanPts)} pts</em>}</div>
               <div className="stat"><small>Highest · lowest</small><b>{hiPts === null || loPts === null ? '-' : <>{n2(hiPts)} · {n2(loPts)} <span>of {n2(a.max_points)} pts</span></>}</b>{r && <em>{r.n} graded</em>}</div>
-              <div className="stat"><small>Weight in course</small><b>{a.is_bonus ? 'Bonus' : <>{n2(a.max_points)} <span>of {n2(tmAll)} pts</span></>}</b>{a.is_bonus ? <em>+{n2(a.max_points)} pts on top</em> : wPct !== null && <em>{pct1(wPct)} of course</em>}</div>
+              <div className="stat"><small>Weight in course</small><b>{a.is_bonus ? 'Bonus' : <>{n2(a.max_points)} <span>of {n2(tmAll)} pts</span></>}</b>{a.is_bonus ? <em>+{n2(a.max_points)} pts on top</em> : a.weight !== null ? <em>{pct1(a.weight)} of the course weight</em> : wPct !== null && <em>{pct1(wPct)} of the items</em>}</div>
               <div className="stat"><small>Impact on your total</small><b>{impact === null ? '-' : d(impact) + ' pts'}</b>{impact !== null && <em>vs average</em>}</div>
             </div>
             {r ? <div className="itemrow"><VBar a={a} /><ItemRankDots a={a} r={r} /><ItemHist a={a} r={r} /></div> : <><div className="itemrow"><VBar a={a} /></div><p className="muted">{a.my_points === null ? 'Not graded for you yet.' : 'The class distribution appears when 3 or more students are graded on this item.'}</p></>}
@@ -364,8 +396,11 @@ const QCOL: Record<string, string> = { 'above Q3': 'var(--rq1)', 'Q2 to Q3': 'va
 const QNAME: Record<string, string> = { 'above Q3': 'Top group', 'Q2 to Q3': 'Upper-middle', 'Q1 to Q2': 'Lower-middle', 'below Q1': 'Bottom group' }
 const qpts = (b: string, o: { q1: number; median: number; q3: number }, gm: number) => { const f = (p: number) => n2(p * gm / 100); return gm <= 0 ? '' : b === 'above Q3' ? 'above ' + f(o.q3) + ' pts' : b === 'Q2 to Q3' ? f(o.median) + ' to ' + f(o.q3) + ' pts' : b === 'Q1 to Q2' ? f(o.q1) + ' to ' + f(o.median) + ' pts' : 'below ' + f(o.q1) + ' pts' }
 const order = ['above Q3', 'Q2 to Q3', 'Q1 to Q2', 'below Q1', 'no scores'] as const
-// Summary thresholds: pass = 60% or more of the graded work so far; "low" = under 25% of the graded work so far.
+// Summary thresholds: pass = 50% or more of the graded work so far; "low" = under 25% of the graded work so far.
 const PASS_PCT = 50, LOW_PCT = 25
+// Below this many students a skewness, a discrimination index or a correlation is two or three marks
+// against two or three others, so the item page shows the number but says it is too thin to read.
+const READ_N = 10
 const BellIcon = () => <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M12 2.75a5.25 5.25 0 0 0-5.25 5.25v3.3l-1.5 2.7a1 1 0 0 0 .87 1.5h11.76a1 1 0 0 0 .87-1.5l-1.5-2.7V8A5.25 5.25 0 0 0 12 2.75Zm0 18.5a2.75 2.75 0 0 0 2.63-1.95H9.37A2.75 2.75 0 0 0 12 21.25Z" fill="currentColor" /></svg>
 // The alert email: written, addressed and ready in the teacher's own mail app. Nothing is sent from the page.
 function lowGradeMailto(o: { email: string; name: string | null; percent: number; points: number; gradedMax: number; courseName: string; courseCode: string; term?: string; instructor?: string; threshold?: number }) {
@@ -454,8 +489,8 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
     <section className="summary"><h2>Course Summary</h2>
     <div className="kpis">
       <div className="kpi"><small>Average</small><b>{avg === null ? '-' : pct1(avg)}</b><em>{avg !== null && gm > 0 ? n2(avg * gm / 100) + ' of ' + n2(gm) + ' pts' : 'class mean so far'}</em></div>
-      <div className="kpi"><small>Lowest</small><b>{f1(mn)}</b><em>{lo && gm > 0 ? n2(lo.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
-      <div className="kpi"><small>Highest</small><b>{f1(mx)}</b><em>{hi && gm > 0 ? n2(hi.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
+      <div className="kpi kpipoints"><small>Lowest</small><b>{f1(mn)}</b><em>{lo && gm > 0 ? n2(lo.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
+      <div className="kpi kpipoints"><small>Highest</small><b>{f1(mx)}</b><em>{hi && gm > 0 ? n2(hi.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
       <div className="kpi"><small>Pass rate</small><b>{pcts.length ? pct1(100 * passN / pcts.length) : '-'}</b><em>{passN} of {pcts.length} at {PASS_PCT}% or more</em></div>
       <button type="button" className={'kpi warn kpibtn' + (lowTier === LOW_PCT ? ' on' : '')} aria-expanded={lowTier === LOW_PCT} aria-controls="lowlist" title={under(LOW_PCT).length ? 'Show the ' + under(LOW_PCT).length + ' student' + (under(LOW_PCT).length === 1 ? '' : 's') + ' below ' + LOW_PCT + '%' : 'No student is below ' + LOW_PCT + '%'} onClick={() => setLowTier(t => t === LOW_PCT ? null : LOW_PCT)}><span className="kpihead"><small>Below {LOW_PCT}%</small><i className="kpi-chev" aria-hidden="true">{lowTier === LOW_PCT ? '\u25B4' : '\u25BE'}</i></span><b>{lowN}</b><em>{pcts.length ? pct1(100 * lowN / pcts.length) : pct1(0)} of {pcts.length} students</em></button>
       {lowTier === LOW_PCT && lowPanel}
@@ -561,9 +596,25 @@ function CourseOptions({ id }: { id: number }) {
   const [name, setName] = useState(''); const [code, setCode] = useState('')
   const [orig, setOrig] = useState<{ name: string; code: string } | null>(null)
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [err, setErr] = useState('')
+  // the term, the field the dashboard's dialog has and this one did not: kept against the course
+  // so the appraisal and the term reports have a real period to work with
+  const [term, setTerm] = useState('')
+  const [season, setSeason] = useState<Season | ''>('')
+  const [year, setYear] = useState<number | ''>('')
+  const saveTerm = () => {
+    if (!season || !year) { setErr('Choose a season and a year.'); return }
+    setTermOverride(name.trim() || orig?.name || '', season + ' ' + year)
+    location.reload()
+  }
   useClose(open, () => setOpen(false), '.coptwrap')
   useEffect(() => {
-    api.teacherCourses().then(l => { const c = l.find(x => x.id === id); if (!c) return; setOrig({ name: c.name, code: c.code }); setName(c.name); setCode(c.code) }).catch(() => {})
+    api.teacherCourses().then(l => {
+      const c = l.find(x => x.id === id); if (!c) return
+      setOrig({ name: c.name, code: c.code }); setName(c.name); setCode(c.code)
+      setTerm(c.term)
+      const p = parseTerm(c.term)
+      setSeason(p?.season ?? ''); setYear(p?.year ?? '')
+    }).catch(() => {})
   }, [id])
   const save = async () => {
     setBusy(true); setErr(''); setMsg('')
@@ -577,6 +628,19 @@ function CourseOptions({ id }: { id: number }) {
       <div className="copthead"><h3>Course options</h3><button className="small ghost" onClick={() => setOpen(false)}>Close</button></div>
       <label className="coptf">Course name<input value={name} onChange={e => { setName(e.target.value); setMsg(''); setErr('') }} /></label>
       <label className="coptf">Short code<input value={code} maxLength={12} onChange={e => { setCode(e.target.value); setMsg(''); setErr('') }} /></label>
+      <div className="coptf"><span>Term</span>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <select aria-label="Term season" value={season} onChange={e => { setSeason(e.target.value as Season | ''); setErr('') }}>
+            <option value="">Choose term</option>
+            {SEASONS.map(x => <option key={x} value={x}>{x}</option>)}
+          </select>
+          <select aria-label="Term year" value={String(year)} onChange={e => { setYear(e.target.value ? Number(e.target.value) : ''); setErr('') }}>
+            <option value="">Year</option>
+            {termYears().map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+          <button className="small" onClick={saveTerm}>Save term</button>
+        </div>
+      </div>
       <div className="coptrow"><button className="small" disabled={busy || !changed} onClick={() => void save()}>{busy ? 'Saving...' : 'Save'}</button><button className="small ghost" disabled={busy || !orig} onClick={() => { if (orig) { setName(orig.name); setCode(orig.code); setErr(''); setMsg('') } }}>Reset</button></div>
       {msg && <p className="small" role="status">{msg}</p>}
       {err && <p className="err small" role="alert">{err}</p>}
@@ -712,7 +776,7 @@ function PlannerScreen({ course, onHome }: { course?: number; onHome: () => void
   </Shell>
 }
 
-function frameCfg(sc: Screen): { theme: string; home?: boolean; current?: number; tool?: string } | null {
+function frameCfg(sc: Screen): { theme: string; home?: boolean; current?: number; tool?: string; at?: number } | null {
   switch (sc.s) {
     case 'picker': return { theme: '6', home: true }
     case 'planner': return { theme: '6', home: true }
@@ -720,6 +784,7 @@ function frameCfg(sc: Screen): { theme: string; home?: boolean; current?: number
     case 'appraisal': return { theme: '6', tool: 'appraisal' }
     case 'generator': return { theme: '6', tool: 'generator' }
     case 'overview': return { theme: themeOf(sc.id), current: sc.id }
+    case 'item': return { theme: themeOf(sc.course), current: sc.course, at: sc.at }
     default: return null
   }
 }
@@ -754,7 +819,186 @@ function Frame({ sc, onHome, routeKey, onSwipeBack, children }: { sc: Screen; on
   // The rail is drawn here, once, for every framed screen: the same aside element stays in
   // place when you move between the dashboard and the generator, and only what is inside it
   // changes. The logo never leaves the page, so there is nothing to flash.
-  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} /><aside className="siden"><SideBrand gen={cfg.tool === 'generator'} />{cfg.tool === 'generator' ? <GenRail /> : <>{!cfg.home && <HomeBtn onClick={onHome} />}<SideCourses current={cfg.current} /><SideTools active={cfg.tool} /></>}</aside>{children}</div>{edge}</FrameCtx.Provider>
+  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} /><aside className="siden"><SideBrand gen={cfg.tool === 'generator'} /><AllCoursesBtn onClick={onHome} /><div className="railsep" role="separator" />{cfg.tool === 'generator' ? <GenRail /> : cfg.current ? <CourseItems id={cfg.current} at={cfg.at} /> : <><RailCourses current={cfg.current} />{TOOLS_SECTION && <SideTools active={cfg.tool} />}</>}</aside>{children}</div>{edge}</FrameCtx.Provider>
+}
+
+// One graded item on its own, in the dashboard's own cards and bars: the class's numbers for that
+// item only. Same data the course page already reads, nothing new behind it.
+function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack: () => void }) {
+  const [v, setV] = useState<CourseView | null>(null)
+  const [ov, setOv] = useState<Overview | null>(null)
+  const [scores, setScores] = useState<number[] | null>(null)
+  const [missing, setMissing] = useState<ItemMissing[]>([])
+  const [scored, setScored] = useState<ItemScored[]>([])
+  const [quart, setQuart] = useState<{ p25: number | null; p50: number | null; p75: number | null }>({ p25: null, p50: null, p75: null })
+  const [st, setSt] = useState<ItemStats | null>(null)
+  const [openMiss, setOpenMiss] = useState(false)
+  // The reading under a quality figure is behind a hover on a mouse and behind a tap on a phone.
+  // One cell open at a time; a tap anywhere off the cells closes it.
+  const [openStat, setOpenStat] = useState<string | null>(null)
+  useClose(openStat !== null, () => setOpenStat(null), '.statcell')
+  // The Below 25% and Below 50% cards open the students they count, one at a time, by click or tap.
+  const [openBelow, setOpenBelow] = useState<'25' | '50' | null>(null)
+  // The list is pinned to the window, not to the card, and its place is worked out from the card's
+  // position before the list exists: a list hanging off a card near the right edge would otherwise
+  // widen the page on a phone and then be placed against that widened width.
+  useClose(openBelow !== null, () => setOpenBelow(null), '.kpi')
+  const [shift, setShift] = useState(0)
+  const missCard = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    let live = true
+    void (async () => {
+      try {
+        const o = await api.teacherOverview(course)
+        if (!live) return
+        setOv(o)
+        const first = o.students[0]
+        const view = first ? await api.teacherViewAs(course, first.student_id) : null
+        const item = view?.assessments[at]
+        const sc = item ? await api.itemScores(item.id) : []
+        const ms = item ? await api.itemMissing(course, item.id) : []
+        const sc2 = item ? await api.itemScored(item.id) : []
+        const qt = item ? await api.itemQuantiles(item.id) : { p25: null, p50: null, p75: null }
+        const stats = item ? await api.itemStats(course, item.id) : null
+        if (!live) return
+        setV(view); setScores(sc); setMissing(ms); setScored(sc2); setQuart(qt); setSt(stats)
+      } catch { if (live) { setV(null); setScores([]) } }
+    })()
+    return () => { live = false }
+  }, [course, at])
+  // the ungraded list opens over the page, so nothing below it moves; it is nudged sideways when the
+  // card sits near an edge, which is what happens at phone width
+  useClose(openMiss, () => setOpenMiss(false), '.kpigrade')
+  useEffect(() => {
+    if (!openMiss) return
+    const el = missCard.current
+    if (!el) return
+    const r = el.getBoundingClientRect(), w = Math.min(300, window.innerWidth - 32)
+    setShift(Math.round(Math.max(12, Math.min(r.left, window.innerWidth - w - 12)) - r.left))
+  }, [openMiss, scores])
+  const a = v?.assessments[at]
+  if (!v || !a) return <main className="wide coursemain"><button className="link" onClick={onBack}>← Course</button><p className="muted">{scores === null ? 'Loading...' : 'That item is no longer in this course.'}</p></main>
+  const max = a.max_points || 0
+  const all = scores ?? []
+  const pcts = max ? all.map(x => 100 * x / max) : []
+  const graded = a.graded_count || all.length
+  const classSize = ov?.students.length ?? 0
+  const mean = pcts.length ? pcts.reduce((t, x) => t + x, 0) / pcts.length : (a.class_average_points !== null && max ? 100 * a.class_average_points / max : null)
+  const hi = pcts.length ? Math.max(...pcts) : null
+  const lo = pcts.length ? Math.min(...pcts) : null
+  // the same two scores in the gradebook's own points, for the line under each card
+  const meanPts = all.length ? all.reduce((t, x) => t + x, 0) / all.length : null
+  // the weight: the course total counts as COURSE_TOTAL points, so an item's own maximum is its share
+  // of it; a Weight row in the file wins where there is one
+  const COURSE_TOTAL = 100
+  const hiPts = all.length ? Math.max(...all) : null
+  const loPts = all.length ? Math.min(...all) : null
+  // the two percentiles come back in points; show them the same way as every other score card
+  // How many students fell under 25% and under 50% of this item's maximum: the count is the figure,
+  // the share of the students with a score is the line under it. A blank is not a zero, so a student
+  // without a score is in neither count.
+  const below25 = pcts.filter(x => x < 25).length
+  const below50 = pcts.filter(x => x < 50).length
+  const belowRows = (cut: number) => max > 0 ? scored.filter(r => 100 * r.points / max < cut) : []
+  const belowEm = (c: number) => pcts.length === 0 ? 'no scores yet'
+    : pct1(100 * c / pcts.length) + (pcts.length === classSize ? ' of the class' : ' of those with a score')
+  // the box chart reads the same three numbers the percentile cards read, in points, so the two
+  // cannot disagree
+  // a chart needs at least two scores to draw a line: say which case this is instead of leaving a frame
+  const emptyWhy = graded === 0 ? 'No scores on this item yet.'
+    : pcts.length === 1 ? 'Only one student has a score on this item, so there is nothing to compare yet.'
+    : 'Fewer than three students have a score on this item yet, so there is nothing to chart.'
+  return <main className="wide coursemain">
+    <button className="link" onClick={onBack}>← {v.course.code}</button>
+    <div className="rpthead"><h1>{a.name}</h1><span className="rptcode">{v.course.code}</span></div>
+    {/* What the gradebook says about the item itself: the same small tiles the overview uses for its
+        own row, kept quiet with a hairline and a smaller figure so they sit under the item's name
+        without competing with the class figures below them. */}
+    <div className="kpis metakpis" aria-label="What the gradebook says about this item">
+      <div className="kpi"><small>Max points</small><b>{max ? n2(max) : 'not set'}</b></div>
+      {a.is_bonus
+        ? <div className="kpi"><small>Bonus</small><b>outside the total</b></div>
+        : <div className="kpi"><small>Weight</small><b>{n2(a.weight !== null ? a.weight : 100 * max / COURSE_TOTAL)}%</b></div>}
+    </div>
+    <div className="kpis">
+      <div className="kpi kpipoints"><small>Average</small><b>{meanPts === null ? '-' : n2(meanPts) + ' pts'}</b><em>{mean === null ? 'no scores yet' : pct1(mean)}</em></div>
+      <div className="kpi kpigrade" ref={missCard}>
+        {missing.length > 0 && <button className={'kpiarrow' + (openMiss ? ' on' : '')} aria-expanded={openMiss} aria-label={'Show the ' + missing.length + ' student' + (missing.length === 1 ? '' : 's') + ' without a score'} onClick={() => setOpenMiss(v => !v)}>▾</button>}
+        <small>Graded</small><b>{graded}</b><em>of {classSize} students</em>
+        {openMiss && missing.length > 0 && <div className="kpiwho" role="dialog" aria-label="Ungraded students" style={{ left: shift }}>
+          <b>{missing.length} without a score</b>
+          <ul>{missing.map(m => <li key={m.student_id}><span>{m.name}</span><small>{m.email}</small></li>)}</ul>
+        </div>}
+      </div>
+      <div className="kpi kpipoints"><small>Lowest</small><b>{loPts === null ? '-' : n2(loPts) + ' pts'}</b><em>{lo === null ? 'no scores yet' : pct1(lo)}</em></div>
+      <div className="kpi kpipoints"><small>Highest</small><b>{hiPts === null ? '-' : n2(hiPts) + ' pts'}</b><em>{hi === null ? 'no scores yet' : pct1(hi)}</em></div>
+      {(['25', '50'] as const).map(k => {
+        const cut = k === '25' ? 25 : 50, count = k === '25' ? below25 : below50
+        const rows = belowRows(cut), open = openBelow === k
+        // The same tile and the same list as the course dashboard: a light red tile, and the students
+        // it counts opening under the row in the flow, not floating over the cards.
+        return [
+          <button key={k} type="button" className={'kpi warn kpibtn' + (open ? ' on' : '')} aria-expanded={open} aria-controls="lowlist"
+            title={count ? 'Show the ' + count + ' student' + (count === 1 ? '' : 's') + ' below ' + cut + '%' : 'No student is below ' + cut + '%'}
+            onClick={() => setOpenBelow(v => v === k ? null : k)}>
+            <span className="kpihead"><small>Below {cut}%</small><i className="kpi-chev" aria-hidden="true">{open ? '\u25B4' : '\u25BE'}</i></span>
+            <b>{count}</b><em>{belowEm(count)}</em>
+          </button>,
+          open ? <section key={k + 'list'} className="panel lowlist" id="lowlist" aria-label={'Students below ' + cut + '%'}>
+            <div className="lowhead">
+              <h3>Students below {cut}% <span className="lowcount">{rows.length}</span></h3>
+              <button className="small ghost" onClick={() => setOpenBelow(null)}>Close</button>
+            </div>
+            <p className="muted lownote">Lowest first. Under {n2(cut / 100 * max)} of {n2(max)} pts on this item.</p>
+            {rows.length === 0 ? <p className="muted">No student is below {cut}%.</p>
+              : <ul className="lowrows">{rows.map(r => <li key={r.student_id} className="lowrow">
+                <div className="lowname"><b>{r.name || r.email}</b><small>{r.email}</small></div>
+                <span className="lowpct">{n2(r.points)} pts</span>
+              </li>)}</ul>}
+          </section> : null,
+        ]
+      })}
+    </div>
+    <div className="sumcharts">
+      <section className="panel"><div className="rpth"><h3>Distribution of scores</h3><span className="muted">{pcts.length} {pcts.length === 1 ? 'student' : 'students'} with a score</span></div>
+        {pcts.length >= 2 ? <ItemSpread pts={all} max={max} /> : <p className="muted">{emptyWhy}</p>}
+      </section>
+      <section className="panel"><div className="rpth"><h3>Ranking</h3><span className="muted">Tied scores share a rank</span></div>
+        {pcts.length >= 2 ? <ItemRanks pts={all} max={max} /> : <p className="muted">{emptyWhy}</p>}
+      </section>
+    </div>
+    <div className="sumcharts">
+      <section className="panel boxpanel"><div className="rpth"><h3>Spread of scores</h3><span className="muted">{pcts.length} {pcts.length === 1 ? 'student' : 'students'} with a score</span></div>
+        {pcts.length >= 2 && quart.p25 !== null && quart.p50 !== null && quart.p75 !== null
+          ? <HistDensity pts={all} q1={quart.p25} med={quart.p50} q3={quart.p75} max={max} fmt={v => n2(v)} />
+          : <p className="muted">{emptyWhy}</p>}
+      </section>
+      <section className="panel boxpanel"><div className="rpth"><h3>Class average by item</h3><span className="muted">This item in red</span></div>
+        <ClassTrend items={v.assessments} current={a.id} />
+      </section>
+    </div>
+    <section className="panel"><div className="rpth"><h3>The class on this item</h3><span className="muted">{st ? st.n : 0} students with a score</span></div>
+      {st && st.n > 0 ? <div className="statgrid">
+        {(() => {
+          const cell = (k: string, read: boolean, body: React.ReactNode) => <div key={k}
+            className={'statcell qc' + (read ? ' read' : '') + (openStat === k ? ' open' : '')}
+            role="button" tabIndex={0} aria-expanded={openStat === k} aria-label={k + ', show the reading'}
+            onClick={e => { e.stopPropagation(); setOpenStat(v => v === k ? null : k) }}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setOpenStat(v => v === k ? null : k) } }}>
+            {body}
+          </div>
+          const thin = st.n < READ_N ? <span className="thin">Too few students to read</span> : null
+          const qn = (k: number) => <span className="qn">from {k} scores</span>
+          return <>
+            {cell('Mode', false, <><small>Mode</small><b>{st.mode === null ? 'No repeat' : n2(st.mode.value) + ' pts'}</b><p className="qdesc">{st.mode === null ? (st.n === 1 ? 'One score on the item, so there is no mode.' : 'No score was repeated: every student landed on a different mark.') : <>{'The score more than one student got.' + (st.mode.ways > 1 ? ' Two scores tie for it.' : '')}{qn(st.n)}</>}</p></>)}
+            {cell('Skewness', st.n < READ_N, <><small>Skewness</small><b>{st.skew === null ? '-' : n2(st.skew)}</b><p className="qdesc">{st.skew === null ? 'Needs three scores to mean anything.' : <>Bunched low suggests a hard item; bunched high, an easy one.{qn(st.n)}</>}</p>{thin}</>)}
+            {cell('Discrimination', st.n < READ_N, <><small>Discrimination</small><b>{st.disc === null ? '-' : n2(st.disc)}</b><em>top {st.discK} vs bottom {st.discK}</em><p className="qdesc">{st.disc === null ? 'Needs a score on each side of the class.' : <>How far the item separated the strong students from the weak.{qn(st.n)}</>}</p>{thin}</>)}
+            {cell('Item-total correlation', st.n < READ_N, <><small>Item-total correlation</small><b>{st.corr === null ? '-' : n2(st.corr)}</b><p className="qdesc">{st.corr === null ? 'Needs three students with a score here and elsewhere.' : <>Positive: strong students did well here. Low or negative: look, not judge.{qn(st.corrN)}</>}</p>{thin}</>)}
+          </>
+        })()}
+      </div> : <p className="muted">{emptyWhy}</p>}
+    </section>
+  </main>
 }
 
 function Shell({ onHome, onBack, narrow, home, tool, children }: { onHome: () => void; onBack?: () => void; narrow?: boolean; home?: boolean; tool?: string; children: React.ReactNode }) {
@@ -764,14 +1008,76 @@ function Shell({ onHome, onBack, narrow, home, tool, children }: { onHome: () =>
   const fr = useContext(FrameCtx)
   if (fr) return fr.known ? <main className={'wide' + (narrow ? ' nr' : '')}>{children}</main> : <main className={narrow ? 'narrow' : undefined}>{children}</main>
   if (!known) return <><Top onHome={onHome} /><main className={narrow ? 'narrow' : undefined}>{children}</main></>
-  return <div className="themed" data-theme="6"><Top onHome={onHome} /><aside className="siden"><SideBrand />{!home && <HomeBtn onClick={onHome} />}<SideCourses /><SideTools active={tool} /></aside><main className={'wide' + (narrow ? ' nr' : '')}>{children}</main></div>
+  return <div className="themed" data-theme="6"><Top onHome={onHome} /><aside className="siden"><SideBrand /><AllCoursesBtn onClick={onHome} /><div className="railsep" role="separator" />{TOOLS_SECTION && <SideTools active={tool} />}<RailCourses /></aside><main className={'wide' + (narrow ? ' nr' : '')}>{children}</main></div>
+}
+
+// The Tools section of the side panel is hidden at the owner's request. The component, the routes
+// and the screens behind it are all still here: set this to true and the section is back.
+const TOOLS_SECTION = false
+
+// The rail the owner asked for: brand, then one way back to the course list on every screen,
+// then a divider, then either the courses or the items of the course you are inside.
+function AllCoursesBtn({ onClick }: { onClick: () => void }) {
+  return <button className="railall" onClick={onClick}>All Courses</button>
+}
+
+function RailCourses({ current }: { current?: number }) {
+  const [cs, setCs] = useState<CourseRow[] | null>(coursesCache)
+  useEffect(() => { api.teacherCourses().then(c => { coursesCache = c; setCs(c) }).catch(() => setCs([])) }, [])
+  if (cs === null) return <div className="scourses"><small>Courses</small><div className="railempty">Loading...</div></div>
+  if (!cs.length) return <div className="scourses"><small>Courses</small><div className="railempty">No courses yet. Add a grade file from the courses page.</div></div>
+  return <div className="scourses"><small>Courses</small>{cs.map(c => <button key={c.id} className={c.id === current ? 'on' : ''} onClick={() => { location.hash = 'course-' + c.id }}>{courseCode(c.name, c.code)}</button>)}</div>
+}
+
+// What the course you are inside is made of: its assignments and exams, as a plain list, not a
+// second copy of the grades table. The course's own code (the same label the course list shows) is the
+// parent row and the items hang under it as children, so the rail reads as one tree, not a flat group.
+function CourseItems({ id, at }: { id: number; at?: number }) {
+  const [items, setItems] = useState<string[] | null>(null)
+  const [label, setLabel] = useState<string | null>(() => {
+    const c = coursesCache?.find(x => x.id === id)
+    return c ? courseCode(c.name, c.code) : null
+  })
+  useEffect(() => {
+    let live = true
+    void (async () => {
+      try {
+        const cs = await api.teacherCourses()
+        coursesCache = cs
+        const c = cs.find(x => x.id === id)
+        if (live && c) setLabel(courseCode(c.name, c.code))
+        const ov = await api.teacherOverview(id)
+        const first = ov.students[0]
+        const v = first ? await api.teacherViewAs(id, first.student_id) : null
+        if (live) setItems((v?.assessments ?? []).map(a => a.name))
+      } catch { if (live) setItems([]) }
+    })()
+    return () => { live = false }
+  }, [id])
+  return <div className="scourses">
+    <button className={'railpar' + (at === undefined ? ' on' : '')} onClick={() => { location.hash = '/overview/' + id }}>{label ?? ''}</button>
+    <div className="railkids">
+      {items === null ? <div className="railempty">Loading...</div>
+        : !items.length ? <div className="railempty">No items yet. They appear here once the course's grade file carries assessments.</div>
+        : items.map((n, i) => <button key={n + i} className={i === at ? 'on' : ''} onClick={() => { location.hash = '/item/' + id + '/' + i }}>{n}</button>)}
+    </div>
+  </div>
 }
 
 function SideTools({ active }: { active?: string }) {
   const [w, setW] = useState<string>(whoCache ?? '')
   useEffect(() => { whoAmI().then(r => setW(String(r))).catch(() => setW('')) }, [])
   if (w !== 'instructor' && w !== 'ta') return null
-  return <div className="scourses stsec"><small>Tools</small><button className={active === 'generator' ? 'on' : ''} onClick={() => { location.hash = '/generator' }}>Course Outline Generator</button><button className={active === 'load' ? 'on' : ''} onClick={() => { location.hash = '/load' }}>Load Analysis</button><button className={active === 'appraisal' ? 'on' : ''} onClick={() => { location.hash = '/appraisal' }}>Appraisal Builder</button></div>
+  // the pill is the generator's own Experimental badge, ported as-is; it sits under the tool's name
+  const tools: [string, string, boolean][] = [
+    ['generator', 'Course Outline Generator', false],
+    ['load', 'Load Analysis', true],
+    ['appraisal', 'Appraisal Builder', true],
+  ]
+  return <div className="scourses stsec"><small>Tools</small>{tools.map(([key, name, exp]) =>
+    <button key={key} className={active === key ? 'on' : ''} onClick={() => { location.hash = '/' + key }}>
+      <span className="tname">{name}</span>{exp ? <span className="expbadge">Experimental</span> : null}
+    </button>)}</div>
 }
 function SideCourses({ current }: { current?: number }) {
   const [cs, setCs] = useState<CourseRow[]>(coursesCache ?? [])
@@ -797,7 +1103,7 @@ function PerfDetails({ o, items, views }: { o: Overview; items: Assessment[] | n
   const d = (x: number) => x.toFixed(1)
   return <div className="perf">
     <section className="panel"><h3>Spread of total scores</h3><p className="muted">Percent so far, all {t.n} students with scores.</p>
-      <div className="kpis kpis4"><div className="kpi"><small>Mean</small><b>{pct1(t.mean)}</b><em>median {pct1(t.med)}</em></div><div className="kpi"><small>Standard deviation</small><b>{d(t.sd)}</b><em>percentage points</em></div><div className="kpi"><small>Variance</small><b>{d(t.varc)}</b><em>square of the standard deviation</em></div><div className="kpi"><small>Range</small><b>{d(t.max - t.min)}</b><em>{pct1(t.min)} to {pct1(t.max)} · IQR {d(t.q3 - t.q1)}</em></div></div>
+      <div className="kpis"><div className="kpi"><small>Mean</small><b>{pct1(t.mean)}</b><em>median {pct1(t.med)}</em></div><div className="kpi"><small>Standard deviation</small><b>{d(t.sd)}</b><em>percentage points</em></div><div className="kpi"><small>Variance</small><b>{d(t.varc)}</b><em>square of the standard deviation</em></div><div className="kpi"><small>Range</small><b>{d(t.max - t.min)}</b><em>{pct1(t.min)} to {pct1(t.max)} · IQR {d(t.q3 - t.q1)}</em></div></div>
       <div className="pair"><div><DistChart pct={pcts} title="Distribution of total scores" xLabel="Percent so far" curve /></div><div className="avwrap"><h4>Average of each assessment</h4><div className="avgbars">{g.map(a => { const p = a.class_average_points === null ? null : 100 * a.class_average_points / a.max_points; return <div key={a.id} className="avrow"><span className="avn">{a.name}</span><div className="avtrack"><div className="avfill" style={{ width: (p ?? 0) + '%' }} /></div><b>{p === null ? '-' : pct1(p)}</b><small className="muted">{a.class_average_points === null ? '' : n2(a.class_average_points) + ' of ' + n2(a.max_points) + ' pts'}</small></div> })}</div></div></div></section>
     <section className="panel"><h3>Score distribution by category</h3><p className="muted"></p>
       <div className="catgrid">{cats.map(c => { const v = catPct(c); const s = stats(v); return <div key={c} className="catcard"><h4>{c}</h4>{s ? <><DistChart pct={v} title="" xLabel="Percent in category" mean={s.mean} median={s.med} />

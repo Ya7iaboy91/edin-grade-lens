@@ -96,6 +96,25 @@ function parseCsv(text: string, file: string) {
   return rows.filter(r => r.cells.some(c => c.trim() !== ''))
 }
 
+// The course name a grade file produces: the parser and the add flow both use this, so a term set
+// while adding is stored against the same name the course will carry.
+export function courseNameFromFile(file: string): string {
+  const stem = file.replace(/\.csv$/i, '')
+  return (stem.split(/_LEC_/i)[0] || stem).replace(/[_-]+/g, ' ').trim()
+}
+
+// The term lives in the file name, exactly as the dashboard build reads it: a season word, with the
+// year either joined to it ("Fall2026") or the next word ("Fall 2026"). No term word, no term.
+const TERM_WORD = /^(fall|winter|spring|summer)(\d{4})?$/i
+function termFromFileName(stem: string): string {
+  const words = stem.replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
+  const at = words.findIndex(w => TERM_WORD.test(w))
+  if (at < 0) return ''
+  const m = TERM_WORD.exec(words[at])!
+  const year = m[2] ?? (/^\d{4}$/.test(words[at + 1] ?? '') ? words[at + 1] : '')
+  return m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() + (year ? ' ' + year : '')
+}
+
 function guessCategory(name: string): string | null {
   const n = name.toLowerCase()
   for (const [k, v] of [['quiz', 'Quizzes'], ['assignment', 'Assignments'], ['midterm', 'Exams'], ['final', 'Exams'], ['exam', 'Exams'], ['project', 'Project'], ['participation', 'Participation'], ['lab', 'Labs'], ['reflection', 'Class work'], ['attendance', 'Class work']] as [string, string][]) if (n.includes(k)) return v
@@ -279,12 +298,12 @@ export function parseCourseFile(file: string, text: string): ParsedCourse {
 
   // course metadata from the file name, the same way the data build derives it
   const stem = file.replace(/\.csv$/i, '')
-  const derivedName = (stem.split(/_LEC_/i)[0] || stem).replace(/[_-]+/g, ' ').trim()
+  const derivedName = courseNameFromFile(file)
   return {
     file,
     name: derivedName,
     code: derivedName.split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 4),
-    term: '',
+    term: termFromFileName(stem),
     instructor: '',
     max_total: total,
     cap_total: true,

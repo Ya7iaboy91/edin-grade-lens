@@ -17,7 +17,7 @@
 //     assessment's percentage, renormalised over the assessments that have a score yet.
 import { parseCourseFile } from './csv'
 import { gradeOf } from './data/grade-scale'
-import type { Assessment, CourseRow, CourseScores, CourseView, ItemBins, ItemRank, Overview, TeacherRow } from './types'
+import type { Assessment, CourseRow, CourseScores, CourseView, ItemBins, ItemRank, ItemScored, Overview, TeacherRow } from './types'
 
 type Course = { id: number; file: string; code: string; name: string; term: string; instructor: string; max_total: number; cap_total: boolean; credit_hours: number | null; weighted: boolean }
 type Item = { id: number; course_id: number; name: string; category: string | null; max_points: number; is_bonus: boolean; weight: number | null; sort_order: number }
@@ -103,6 +103,7 @@ function courseView(courseId: number, studentId: string): CourseView {
       my_points: mine === undefined ? null : mine,
       class_average_points: vals.length >= 3 ? round(vals.reduce((t, s) => t + s.points, 0) / vals.length) : null,
       graded_count: vals.length,
+      weight: it.weight,
     }
   })
   return {
@@ -287,8 +288,12 @@ if (storedFiles.length) addCoursesFromFiles(storedFiles, true)
 // ---------- what the pages call ----------
 export const api = {
   teacherCourses(): Promise<CourseRow[]> {
+    // a term the teacher set by hand on the course page wins over whatever the file name gave,
+    // so the course list, the reports and the appraisal all read the same term
+    let over: Record<string, string> = {}
+    try { over = JSON.parse(localStorage.getItem('sd-course-term-v1') || '{}') as Record<string, string> } catch { over = {} }
     return Promise.resolve(data.courses.map(c => ({
-      id: c.id, code: c.code, name: c.name, term: c.term,
+      id: c.id, code: c.code, name: c.name, term: over[c.name] || c.term,
       percent_so_far: null, rank: 0, class_size: (enrolled.get(c.id) ?? []).length,
     })))
   },
@@ -297,6 +302,77 @@ export const api = {
   courseScores: (id: number, student?: string) => Promise.resolve(student ? courseScores(id, student) : null),
   itemRank: (id: number, student?: string) => Promise.resolve(student ? itemRank(id, student) : []),
   itemBins: (id: number, student?: string) => Promise.resolve(student ? itemBins(id, student) : []),
+  // Every student's points on one item, highest first: what the item page's two charts read. Unlike
+  // itemRank it needs no reference student and does not apply the three-student display rule.
+  itemScores: (assessment: number) => Promise.resolve(scoresFor(assessment).map(s => s.points).sort((a, b) => b - a)),
+  // Who is still ungraded on one item: the students enrolled in the course with no score on it, by
+  // the name and email the course's own gradebook carries.
+  itemMissing: (course: number, assessment: number) => Promise.resolve(
+    (enrolled.get(course) ?? [])
+      .filter(id => scoreOf.get(assessment + ':' + id) === undefined)
+      .map(id => ({ student_id: id, name: byId.get(id)?.full_name ?? '', email: byId.get(id)?.email ?? '' })),
+  ),
+  // Everyone with a score on one item, lowest first: what the Below 25% and Below 50% cards list.
+  itemScored: (assessment: number) => Promise.resolve(
+    scoresFor(assessment)
+      .map(s => ({ student_id: s.student_id, name: byId.get(s.student_id)?.full_name ?? '', email: byId.get(s.student_id)?.email ?? '', points: s.points }))
+      .sort((a, b) => a.points - b.points),
+  ),
+  // The item's 25th and 50th percentile, in the gradebook's points. Same rule as the course
+  // quartiles above: percentile_cont, linear interpolation between the two closest ranks.
+  itemQuantiles: (assessment: number) => Promise.resolve((() => {
+    const pts = scoresFor(assessment).map(s => s.points).sort((a, b) => a - b)
+    return { p25: percentile(pts, 0.25), p50: percentile(pts, 0.5), p75: percentile(pts, 0.75) }
+  })()),
+  // Everything the item page's statistics panel reads, computed once from the item's own scores.
+  itemStats: (course: number, assessment: number) => Promise.resolve((() => {
+    const it = data.assessments.find(a => a.id === assessment)
+    const max = it?.max_points ?? 0
+    const pts = scoresFor(assessment).map(s => s.points)
+    const n = pts.length
+    const mean = n ? pts.reduce((t, v) => t + v, 0) / n : null
+    // sample standard deviation: the spread of these students, not of a population that includes them
+    const sd = n > 1 && mean !== null ? Math.sqrt(pts.reduce((t, v) => t + (v - mean) ** 2, 0) / (n - 1)) : null
+    // the score more than one student got; with per-item percentages that is often no score at all
+    const counts = new Map<number, number>()
+    for (const p of pts) counts.set(p, (counts.get(p) ?? 0) + 1)
+    let mode: number | null = null, modeN = 0, modeWays = 0
+    for (const [v, c] of counts) {
+      if (c > modeN) { modeN = c; mode = v; modeWays = 1 } else if (c === modeN && c > 1) modeWays++
+    }
+    if (modeN < 2) { mode = null; modeN = 0; modeWays = 0 }
+    // skewness: adjusted Fisher-Pearson, which is the safe one on a small class; needs three scores
+    let skew: number | null = null
+    if (n >= 3 && sd !== null && sd > 0 && mean !== null) {
+      const g1 = pts.reduce((t, v) => t + ((v - mean) / sd) ** 3, 0) * n / ((n - 1) * (n - 2))
+      skew = round(g1, 4)
+    }
+    // discrimination: the top and bottom 27% of the class, at least one student each side, over the max
+    const desc = [...pts].sort((a, b) => b - a)
+    const k = Math.max(1, Math.round(n * 0.27))
+    const disc = n >= 2 * k && max > 0
+      ? round((desc.slice(0, k).reduce((t, v) => t + v, 0) / k - desc.slice(-k).reduce((t, v) => t + v, 0) / k) / max, 4)
+      : null
+    // item-total correlation against the REST of the course, so the item is not correlated with itself
+    const items = (itemsOf.get(course) ?? []).filter(x => x.id !== assessment && !x.is_bonus)
+    const pairs = (enrolled.get(course) ?? []).flatMap(id => {
+      const v = scoreOf.get(assessment + ':' + id)
+      if (v === undefined) return []
+      let got = 0, of = 0
+      for (const x of items) { const q = scoreOf.get(x.id + ':' + id); if (q === undefined) continue; got += q; of += x.max_points }
+      if (of <= 0) return []
+      return [{ item: max > 0 ? 100 * v / max : 0, rest: 100 * got / of }]
+    })
+    let corr: number | null = null
+    if (pairs.length >= 3) {
+      const m1 = pairs.reduce((t, p) => t + p.item, 0) / pairs.length
+      const m2 = pairs.reduce((t, p) => t + p.rest, 0) / pairs.length
+      let sxy = 0, sxx = 0, syy = 0
+      for (const p of pairs) { sxy += (p.item - m1) * (p.rest - m2); sxx += (p.item - m1) ** 2; syy += (p.rest - m2) ** 2 }
+      if (sxx > 0 && syy > 0) corr = round(sxy / Math.sqrt(sxx * syy), 4)
+    }
+    return { n, mean: mean === null ? null : round(mean, 4), sd: sd === null ? null : round(sd, 4), mode: mode === null ? null : { value: mode, count: modeN, ways: modeWays }, skew, disc, discK: k, corr, corrN: pairs.length, max }
+  })()),
   // the course record's own fields (credit hours), as set in its meta file
   courseMeta: (id: number) => {
     const c = data.courses.find(x => x.id === id)
