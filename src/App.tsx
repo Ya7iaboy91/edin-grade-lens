@@ -1364,6 +1364,8 @@ function PerfDetails({ o, items, views, id }: { o: Overview; items: Assessment[]
 // Below 25%, Below 50%) computed inside the category, its distribution, the rule control, and the marks
 // that say whether its numbers can still move. A category nobody has a score in gets no box at all.
 function CategoryBoxes({ id, chip }: { id: number; chip: React.ReactNode }) {
+  // one Below tile open at a time across the boxes, closed by default, like the Groups tab
+  const [openKey, setOpenKey] = useState<string | null>(null)
   const rows = api.categoryStats(id)
   const infos = api.categoryInfo(id)
   const shown = rows.filter(r => r.pcts.length > 0)
@@ -1377,15 +1379,30 @@ function CategoryBoxes({ id, chip }: { id: number; chip: React.ReactNode }) {
       const low25 = r.pcts.filter(p => p < 25).length
       const low50 = r.pcts.filter(p => p < 50).length
       const pctOf = (k: number) => r.pcts.length ? pct1(100 * k / r.pcts.length) : '-'
+      // the students each Below tile counts, by the category percentage the tile reports
+      const under = (cut: number) => r.rows.filter(x => x.pct < cut)
+      const belowTile = (cut: '25' | '50') => {
+        const key = r.name + ':' + cut
+        const open = openKey === key
+        const n = cut === '25' ? low25 : low50
+        return <button type="button" className={'catkpi catkpibtn' + (open ? ' on' : '')} aria-expanded={open} aria-controls={'grplow-' + key}
+          title={n ? 'Show the ' + n + ' student' + (n === 1 ? '' : 's') + ' below ' + cut + '%' : 'No student is below ' + cut + '%'}
+          onClick={() => setOpenKey(k => k === key ? null : key)}>
+          <span className="kpihead"><small>Below {cut}%</small><i className="kpi-chev" aria-hidden="true">{open ? '\u25B4' : '\u25BE'}</i></span>
+          <b>{n}</b><em>{pctOf(n)}</em>
+        </button>
+      }
       return <div key={r.name} className="catbox">
         <div className="catboxhead"><h4>{r.name}</h4><span className="catboxn">{r.scored} of {r.items} items scored</span></div>
         {info && <DropControl id={id} cat={r.name} />}
         <div className="catkpis">
           <div className="catkpi"><small>Average</small><b>{s ? pct1(s.mean) : '-'}</b></div>
           <div className="catkpi"><small>Pass rate</small><b>{pctOf(passN)}</b><em>{passN} of {r.pcts.length}</em></div>
-          <div className="catkpi"><small>Below 25%</small><b>{low25}</b><em>{pctOf(low25)}</em></div>
-          <div className="catkpi"><small>Below 50%</small><b>{low50}</b><em>{pctOf(low50)}</em></div>
+          {belowTile('25')}
+          {belowTile('50')}
         </div>
+        {openKey === r.name + ':25' && belowList(r.name + ':25', '25', under(25), 'No student is below 25% in this category.')}
+        {openKey === r.name + ':50' && belowList(r.name + ':50', '50', under(50), 'No student is below 50% in this category.')}
         <DistChart pct={r.pcts} title="" xLabel="Percent in category" mean={s ? s.mean : undefined} median={s ? s.med : undefined} />
       </div>
     })}</div>
@@ -1438,8 +1455,8 @@ function GroupsPanel({ id }: { id: number }) {
             {belowTile(g.name, '25', low25, scores)}
             {belowTile(g.name, '50', low50, scores)}
           </div>
-          {belowList(g.name, '25', low25)}
-          {belowList(g.name, '50', low50)}
+          {openBelowGroup === g.name + ':25' && belowList(g.name + ':25', '25', low25, 'No student in this group is below 25%.')}
+          {openBelowGroup === g.name + ':50' && belowList(g.name + ':50', '50', low50, 'No student in this group is below 50%.')}
           <DotPlot scores={scores} />
           <table className="keyfig grpcats"><tbody>
             <tr><td>Category</td><td>Group average</td></tr>
@@ -1469,13 +1486,11 @@ function belowTile(group: string, cut: string, rows: { name: string; pct: number
 // The students a Below tile counts, opened under the card's row of tiles rather than inside it: the
 // list then has the whole card's width to name each student and set their percentage against the right
 // edge, and the card grows taller in place instead of the tile moving out of its column.
-function belowList(group: string, cut: string, rows: { name: string; pct: number }[]) {
-  const key = group + ':' + cut
-  if (openBelowGroup !== key) return null
+function belowList(key: string, cut: string, rows: { name: string; pct: number }[], empty: string) {
   const sorted = [...rows].sort((a, b) => a.pct - b.pct)
   return <div className="grplow" id={'grplow-' + key} role="region" aria-label={'Students below ' + cut + '%'}>
     {sorted.length === 0
-      ? <p className="grplowempty">No student in this group is below {cut}%.</p>
+      ? <p className="grplowempty">{empty}</p>
       : <ul className="grplowlist">{sorted.map(r => <li key={r.name}><span>{r.name}</span><b>{pct1(r.pct)}</b></li>)}</ul>}
   </div>
 }

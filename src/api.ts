@@ -649,6 +649,8 @@ export const api = {
     return names.map(name => {
       const mine = items.filter(it => !it.is_bonus && (it.category ?? '') === name)
       const pcts: number[] = []
+      // the same figures with the student's name, for the Below tiles that list who they count
+      const rows: { name: string; pct: number }[] = []
       for (const sid of students) {
         const dropped = droppedFor(course, items, sid)
         let pts = 0, kept = 0
@@ -657,9 +659,14 @@ export const api = {
           if (v === undefined || dropped.has(it.id)) continue
           pts += v; kept += it.max_points
         }
-        if (kept > 0) pcts.push(round(Math.min(100, 100 * pts / kept), 2))
+        if (kept > 0) {
+          const p = round(Math.min(100, 100 * pts / kept), 2)
+          pcts.push(p)
+          rows.push({ name: byId.get(sid)?.full_name || byId.get(sid)?.email || String(sid), pct: p })
+        }
       }
-      return { name, items: mine.length, scored: mine.filter(it => scoresFor(it.id).length > 0).length, pcts }
+      rows.sort((a, b) => a.pct - b.pct)
+      return { name, items: mine.length, scored: mine.filter(it => scoresFor(it.id).length > 0).length, pcts, rows }
     })
   },
   // the categories as they stand for this course, in the order they first appear, and the items in each
