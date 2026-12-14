@@ -140,15 +140,55 @@ function StudentSearch({ id, onPick }: { id: number; onPick: (st: TeacherRow) =>
   </span>
 }
 
+// The two themes this build offers: EDIN (the default navy) and Coral, the palette from the reel.
+// The choice lives in localStorage under the same 'dmode' key the old switch used, and each theme is
+// one html attribute, so switching is one dataset write and a reload-free repaint.
+type ThemeChoice = 'edin' | 'reel'
+const THEMES: { key: ThemeChoice; label: string; note: string; sw: string[] }[] = [
+  { key: 'edin', label: 'EDIN', note: 'Burgundy and navy', sw: ['#EFEEFF', '#FFFFFF', '#8F0D40'] },
+  { key: 'reel', label: 'Coral', note: 'Coral on cream, from the reel', sw: ['#FDFDF9', '#FFFFFF', '#C54825'] },
+]
+function currentTheme(): ThemeChoice {
+  try { return localStorage.getItem('dmode') === 'reel' ? 'reel' : 'edin' } catch { return 'edin' }
+}
+function applyTheme(t: ThemeChoice) {
+  const d = document.documentElement.dataset
+  delete d.edin; delete d.reel
+  if (t === 'reel') d.reel = '1'
+  else d.edin = '1'
+  try { localStorage.setItem('dmode', t) } catch { /* ignore */ }
+}
+// The picker: one entry in the gear menu, this dialog on tap. A native <dialog> so it opens in the top
+// layer, and it is built from the app's own tokens, so it follows whichever theme is active.
+function ThemePicker({ theme, onPick, onClose }: { theme: ThemeChoice; onPick: (t: ThemeChoice) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement | null>(null)
+  useEffect(() => { const d = ref.current; if (!d) return; if (!d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '') } }, [])
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose])
+  return <dialog ref={ref} className="tpdialog" aria-label="Theme" onCancel={e => { e.preventDefault(); onClose() }} onClick={e => { if (e.target === ref.current) onClose() }}>
+    <div className="tpick">
+      <div className="tphead"><b>Theme</b><button className="tpx" aria-label="Close" onClick={onClose}>×</button></div>
+      <div className="tpgrid">{THEMES.map(t => <button key={t.key} className={'tpcard' + (theme === t.key ? ' on' : '')} aria-pressed={theme === t.key} onClick={() => onPick(t.key)}>
+        <span className="tpsw" aria-hidden="true">{t.sw.map((c, i) => <i key={i} style={{ background: c }} />)}</span>
+        <span className="tplab"><b>{t.label}</b><small>{t.note}</small></span>
+        <i className="tptick" aria-hidden="true">{theme === t.key ? '\u2713' : ''}</i>
+      </button>)}</div>
+    </div>
+  </dialog>
+}
+
 function Top({ onHome, extra, actions }: { onHome: () => void; extra?: React.ReactNode; actions?: React.ReactNode }) {
   const [menu, setMenu] = useState(false)
+  const [theme, setTheme] = useState<ThemeChoice>(currentTheme())
+  const [picker, setPicker] = useState(false)
+  const pickTheme = (t: ThemeChoice) => { setTheme(t); applyTheme(t); setPicker(false); setMenu(false) }
   useClose(menu, () => setMenu(false), '.gearwrap')
   const [railOpen, openRail] = useRailOpen()
   return <header className="top"><button className="navbtn" aria-expanded={railOpen} aria-controls="raildrawer" aria-label={railOpen ? 'Close the course menu' : 'Open the course menu'} onClick={() => openRail(!railOpen)}>
     <span className="navbars" aria-hidden="true"><i /><i /><i /></span>
   </button><button className="brand" onClick={onHome}><img className="bcrest" src={edinLogo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons">{actions}<button className="coursefiles-btn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = '/survey' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
     <button role="menuitem" onClick={() => { setMenu(false); location.hash = '/planner' }}>GPA Planner</button>
-    </div>}</span></span></header>
+    <button role="menuitem" onClick={e => { e.stopPropagation(); setMenu(false); setPicker(true) }}>Change theme</button>
+    </div>}{picker && <ThemePicker theme={theme} onPick={pickTheme} onClose={() => setPicker(false)} />}</span></span></header>
 }
 
 function AppInner() {
@@ -276,7 +316,7 @@ function Picker({ onHome, onPick, onSemester }: { onHome: () => void; onPick: (i
     {listErr && <p className="err" role="status">Could not load your courses. <button className="small" onClick={() => { setCs(null); setListTry(t => t + 1) }}>Try again</button></p>}
     {terms.map(t => <section key={t} className="termblock">
       <h2 className="termname">{t}</h2>
-      <div className="grid termgrid">{byTerm(t).map(c => <button key={c.id} className={'card course' + (byTerm(t).length === 1 ? ' lone' : '')} onClick={() => onPick(c.id)}><small>{courseCode(c.name, c.code)}</small><h2>{c.name}</h2>
+      <div className="grid termgrid">{byTerm(t).map(c => <button key={c.id} className="card course" onClick={() => onPick(c.id)}><small>{courseCode(c.name, c.code)}</small><h2>{c.name}</h2>
         <CourseStats id={c.id} /></button>)}</div>
     </section>)}
     {cs && cs.length === 0 && <CourseUpload />}
@@ -538,7 +578,7 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
   return <main className="wide" ref={mainRef}><button className="link" onClick={onBack}>← Courses</button><div className="tabrow"><SlideTabs tab={tab} onTab={onTab} /><CourseOptions id={id} /></div>
     {tab === undefined ? <div className="ovgrid"><div className="ovmain">
     <section className="summary"><h2>Course Summary</h2>
-    <div className="kpis">
+    <div className="kpis sumkpis">
       <div className="kpi"><small>Average {chip}</small><b>{avg === null ? '-' : pct1(avg)}</b><em>{avg !== null && gm > 0 ? n2(avg * gm / 100) + ' of ' + n2(gm) + ' pts' : 'class average so far'}</em></div>
       <div className="kpi kpipoints"><small>Lowest {chip}</small><b>{f1(mn)}</b><em>{lo && gm > 0 ? n2(lo.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
       <div className="kpi kpipoints"><small>Highest {chip}</small><b>{f1(mx)}</b><em>{hi && gm > 0 ? n2(hi.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
@@ -641,7 +681,11 @@ function CreditCard({ id, name }: { id: number; name: string }) {
     try { const r = await api.saveCreditHours(id, n); setVal(n); setMsg(r.message); setTimeout(() => location.reload(), 1200) }
     catch (x) { setMsg((x as Error).message) } finally { setBusy(false) }
   }
-  return <div className="kpi"><small>Credit hours</small><b className="chedit"><input inputMode="decimal" aria-label="Credit hours" value={txt} placeholder="3" onChange={e => { setTxt(e.target.value); setMsg('') }} /><button className="small" disabled={busy || val === undefined || String(val ?? '') === txt.trim()} onClick={() => void save()}>{busy ? 'Saving...' : 'Save'}</button></b><em role="status" aria-live="polite">{msg || (val === null ? 'not set yet' : 'from the course file')}</em></div>
+  return <div className="kpi"><small>Credit hours</small>{/* no Save button in this tile: the value saves itself when the field is left or Enter is pressed */}
+    <b className="chedit"><input inputMode="decimal" aria-label="Credit hours" value={txt} placeholder="3"
+      onChange={e => { setTxt(e.target.value); setMsg('') }}
+      onBlur={() => { if (!busy && val !== undefined && String(val ?? '') !== txt.trim()) void save() }}
+      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} /><button className="small credsave" disabled={busy || val === undefined || String(val ?? '') === txt.trim()} onClick={() => void save()}>{busy ? 'Saving...' : 'Save'}</button></b><em role="status" aria-live="polite">{msg || (val === null ? 'not set yet' : 'from the course file')}</em></div>
 }
 
 // The item's due date, as this dashboard keeps it: the teacher picks a date and it lands in the
