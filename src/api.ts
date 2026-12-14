@@ -691,6 +691,12 @@ export const api = {
   },
   // The groups the file carries, with each student's own figures, so the Groups tab can compare them
   // without inventing anything: the group comes from the grade file's group column.
+  // The class's own course average, in percent: the figure a group's course average is compared with
+  // on the Groups tab. Every student with a standing counts, in a group or not.
+  classCourseMean: (id: number) => {
+    const p = standing(id).map(s => s.pct).filter((x): x is number => x !== null)
+    return p.length ? p.reduce((a, b) => a + b, 0) / p.length : null
+  },
   groups: (id: number) => {
     const course = data.courses.find(c => c.id === id)
     if (!course) return []

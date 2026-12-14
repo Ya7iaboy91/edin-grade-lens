@@ -923,16 +923,28 @@ list of who over the page so nothing below it moves. */
 .grpkpi{display:block;width:100%;text-align:left;border-radius:10px;padding:5px 7px;min-height:0}
 .grpkpi .kpihead{margin:0 0 1px}
 .grpkpi .kpihead small{font-size:9px;letter-spacing:.05em;padding:1px 0;max-width:calc(100% - 14px)}
+/* Three tiles across a group card at phone width leave the Below label about forty pixels, and a label
+   cut to "Below 2..." is not a label. At that width the label takes a second line instead of an
+   ellipsis, so the tile says what it counts. */
+@media (max-width:900px){.grpkpis .grpkpi .kpihead small{white-space:normal;overflow:visible;text-overflow:clip;max-width:none;line-height:1.2}}
 .grpkpi .kpihead .kpi-chev{font-size:10px}
 .grpkpi b{font-size:15px;display:block;line-height:1.2}
 .grpkpi em{font-size:10px;font-style:normal}
-.grplow{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px 8px;margin-top:6px}
-.grplow .lownote{margin:0 0 4px;font-size:11.5px}
-.grplowlist{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-.grplowlist li{font-size:11.5px;font-weight:700;color:#8f0d40;background:rgba(143,13,64,.08);border-radius:999px;padding:1px 7px}
+/* The open list sits under the card's row of tiles, not inside it, so it has the whole card's width to
+   set a name and a percentage against each other while the tile above keeps its own column. One row
+   per student: name left, that student's course percentage hard right, lowest first. */
+.grplow{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:7px 9px;margin:2px 0 6px}
+.grplowlist{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.grplowlist li{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:11.5px;font-weight:400;color:var(--ink);background:none;padding:0}
+.grplowlist li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grplowlist li b{flex:none;font-weight:700;color:#8f0d40;font-variant-numeric:tabular-nums;white-space:nowrap}
+.grplowempty{margin:0;font-size:11.5px;color:var(--mute)}
 /* The Groups tab: a card per group, the same small figures as the category boxes, and the students'
    own scores as dots rather than a curve, because four or five points cannot support a shape. */
 .grpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}
+/* Two group cards across at desktop, never three: three squeeze the figure tiles until a caption or a
+   name has nowhere to sit. Below that the cards fall to one per row. */
+@media (min-width:901px){.grpgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .grpcard{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
 .grphead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .grphead h4{margin:0}
@@ -950,7 +962,7 @@ list of who over the page so nothing below it moves. */
 .grproster li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .grproster li b{flex:none;font-weight:700;color:#0e156b;font-variant-numeric:tabular-nums;white-space:nowrap}
 .grpn{font-size:10.5px;color:var(--mute)}
-.grpkpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 6px}
+.grpkpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 6px}
 .dotplot{display:block;width:100%;max-width:300px;height:auto;margin:2px 0 6px}
 .grpcats{margin-top:4px}
 

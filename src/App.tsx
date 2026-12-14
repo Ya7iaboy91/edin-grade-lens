@@ -1083,11 +1083,10 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
               <h3>Students below {cut}% <span className="lowcount">{rows.length}</span></h3>
               <button className="small ghost" onClick={() => setOpenBelow(null)}>Close</button>
             </div>
-            <p className="muted lownote">Lowest first. Under {n2(cut / 100 * max)} of {n2(max)} pts on this item.</p>
-            {rows.length === 0 ? <p className="muted">No student is below {cut}%.</p>
+            {rows.length === 0 ? <p className="muted">No student is below {cut}% on this item.</p>
               : <ul className="lowrows">{rows.map(r => <li key={r.student_id} className="lowrow">
                 <div className="lowname"><b>{r.name || r.email}</b><small>{r.email}</small></div>
-                <span className="lowpct">{n2(r.points)} pts</span>
+                <span className="lowpct">{max ? n2(r.points) + ' / ' + n2(max) + ' \u00b7 ' + pct1(100 * r.points / max) : n2(r.points)}</span>
               </li>)}</ul>}
           </section> : null,
         ]
@@ -1409,6 +1408,8 @@ function GroupsPanel({ id }: { id: number }) {
   if (!groups.length) return <section className="panel"><h3>Groups</h3><p className="muted">This course has no clear groups on D2L. Add a group column to the grade file to compare groups here.</p></section>
   const mean = (v: number[]) => v.length ? v.reduce((t, x) => t + x, 0) / v.length : null
   const pctOf = (v: number[], k: number) => v.length ? pct1(100 * k / v.length) : '-'
+  // the class's own course average, the figure each group's average is measured against on this tab
+  const classMean = api.classCourseMean(id)
   return <div className="perf">
     <section className="panel">
       <h3>Groups</h3>
@@ -1416,16 +1417,29 @@ function GroupsPanel({ id }: { id: number }) {
       <div className="grpgrid">{groups.map(g => {
         const scores = g.students.map(s => s.pct).filter((p): p is number => p !== null)
         const pass = scores.filter(p => p >= 50).length
-        const low25 = scores.filter(p => p < 25), low50 = scores.filter(p => p < 50)
+        // the Below cards name the students they count, so they take the students themselves, not just
+        // their scores: a row is a name and that student's course percentage, lowest first
+        const low25 = g.students.filter((s): s is { name: string; pct: number; cats: Record<string, number | null> } => s.pct !== null && s.pct < 25)
+        const low50 = g.students.filter((s): s is { name: string; pct: number; cats: Record<string, number | null> } => s.pct !== null && s.pct < 50)
         // this card is course-level, so the roster carries each student's course percentage
         const roster = g.students.map(x => ({ name: x.name, fig: x.pct === null ? '-' : pct1(x.pct) }))
         return <GroupCard key={g.name} name={g.name} size={g.students.length} roster={roster}>
           <div className="grpkpis">
             <div className="catkpi"><small>Average</small><b>{scores.length ? pct1(mean(scores) as number) : '-'}</b><em>{scores.length} of {g.students.length} graded</em></div>
             <div className="catkpi"><small>Pass rate</small><b>{pctOf(scores, pass)}</b><em>{pass} of {scores.length}</em></div>
-            {belowCard(g.name, '25', low25, scores)}
-            {belowCard(g.name, '50', low50, scores)}
+            {/* the same VS CLASS tile the item page carries: this group's course average against the
+                class's course average, in percentage points, with the class figure under it */}
+            <div className="catkpi"><small>Vs class</small><b>{(() => {
+              const m = mean(scores)
+              if (m === null || classMean === null) return '-'
+              const d = m - classMean
+              return (d > 0 ? '+' : d < 0 ? '-' : '') + Math.abs(Math.round(d * 10) / 10) + ' pts'
+            })()}</b><em>{classMean === null ? '-' : 'class ' + pct1(classMean)}</em></div>
+            {belowTile(g.name, '25', low25, scores)}
+            {belowTile(g.name, '50', low50, scores)}
           </div>
+          {belowList(g.name, '25', low25)}
+          {belowList(g.name, '50', low50)}
           <DotPlot scores={scores} />
           <table className="keyfig grpcats"><tbody>
             <tr><td>Category</td><td>Group average</td></tr>
@@ -1438,24 +1452,31 @@ function GroupsPanel({ id }: { id: number }) {
   </div>
 }
 
-// The Below 25% and Below 50% cards in a group: the same card as the item page and the overview, with
-// the label plain on the pale red face, a chevron, and the students it counts opening under the card in
-// the flow, so the cards below it move down rather than being covered.
-function belowCard(group: string, cut: string, rows: number[], all: number[]) {
+// The Below 25% and Below 50% tiles in a group card: the same tile as the item page and the overview,
+// with the label plain on the pale red face and a chevron that opens the students it counts.
+function belowTile(group: string, cut: string, rows: { name: string; pct: number }[], all: number[]) {
   const key = group + ':' + cut
   const open = openBelowGroup === key
   const pct = all.length ? pct1(100 * rows.length / all.length) : '-'
-  return <div key={key} className="grpkpiwrap">
-    <button type="button" className={'kpi warn kpibtn grpkpi' + (open ? ' on' : '')} aria-expanded={open} aria-controls={'grplow-' + key}
-      title={rows.length ? 'Show the ' + rows.length + ' student' + (rows.length === 1 ? '' : 's') + ' below ' + cut + '%' : 'No student is below ' + cut + '%'}
-      onClick={() => setOpenBelowGroup(open ? null : key)}>
-      <span className="kpihead"><small>Below {cut}%</small><i className="kpi-chev" aria-hidden="true">{open ? '▴' : '▾'}</i></span>
-      <b>{rows.length}</b><em>{pct}</em>
-    </button>
-    {open && <div className="grplow" id={'grplow-' + key} role="region" aria-label={'Students below ' + cut + '%'}>
-      <p className="muted lownote">{rows.length ? 'Lowest first.' : 'No student in this group is below ' + cut + '%.'}</p>
-      {rows.length > 0 && <ul className="grplowlist">{rows.sort((a, b) => a - b).map((v, i) => <li key={i}>{pct1(v)}</li>)}</ul>}
-    </div>}
+  return <button key={key} type="button" className={'kpi warn kpibtn grpkpi' + (open ? ' on' : '')} aria-expanded={open} aria-controls={'grplow-' + key}
+    title={rows.length ? 'Show the ' + rows.length + ' student' + (rows.length === 1 ? '' : 's') + ' below ' + cut + '%' : 'No student is below ' + cut + '%'}
+    onClick={() => setOpenBelowGroup(open ? null : key)}>
+    <span className="kpihead"><small>Below {cut}%</small><i className="kpi-chev" aria-hidden="true">{open ? '▴' : '▾'}</i></span>
+    <b>{rows.length}</b><em>{pct}</em>
+  </button>
+}
+
+// The students a Below tile counts, opened under the card's row of tiles rather than inside it: the
+// list then has the whole card's width to name each student and set their percentage against the right
+// edge, and the card grows taller in place instead of the tile moving out of its column.
+function belowList(group: string, cut: string, rows: { name: string; pct: number }[]) {
+  const key = group + ':' + cut
+  if (openBelowGroup !== key) return null
+  const sorted = [...rows].sort((a, b) => a.pct - b.pct)
+  return <div className="grplow" id={'grplow-' + key} role="region" aria-label={'Students below ' + cut + '%'}>
+    {sorted.length === 0
+      ? <p className="grplowempty">No student in this group is below {cut}%.</p>
+      : <ul className="grplowlist">{sorted.map(r => <li key={r.name}><span>{r.name}</span><b>{pct1(r.pct)}</b></li>)}</ul>}
   </div>
 }
 
