@@ -109,7 +109,10 @@ const SearchIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" s
 function Top({ onHome, extra }: { onHome: () => void; extra?: React.ReactNode }) {
   const [menu, setMenu] = useState(false)
   useClose(menu, () => setMenu(false), '.gearwrap')
-  return <header className="top"><button className="brand" onClick={onHome}><img className="bcrest" src={edinLogo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons"><button className="coursefiles-btn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = '/survey' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
+  const [railOpen, openRail] = useRailOpen()
+  return <header className="top"><button className="navbtn" aria-expanded={railOpen} aria-controls="raildrawer" aria-label={railOpen ? 'Close the course menu' : 'Open the course menu'} onClick={() => openRail(!railOpen)}>
+    <span className="navbars" aria-hidden="true"><i /><i /><i /></span>
+  </button><button className="brand" onClick={onHome}><img className="bcrest" src={edinLogo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons"><button className="coursefiles-btn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = '/survey' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
     <button role="menuitem" onClick={() => { setMenu(false); location.hash = '/planner' }}>GPA Planner</button>
     </div>}</span></span></header>
 }
@@ -1094,7 +1097,12 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
           return <>
             {cell('Mode', false, <><small>Mode</small><b>{st.mode === null ? 'No repeat' : n2(st.mode.value) + ' pts'}</b><p className="qdesc">{st.mode === null ? (st.n === 1 ? 'One score on the item, so there is no mode.' : 'No score was repeated: every student landed on a different mark.') : <>{'The score more than one student got.' + (st.mode.ways > 1 ? ' Two scores tie for it.' : '')}{qn(st.n)}</>}</p></>)}
             {cell('Skewness', st.n < READ_N, <><small>Skewness</small><b>{st.skew === null ? '-' : n2(st.skew)}</b><p className="qdesc">{st.skew === null ? 'Needs three scores to mean anything.' : <>Bunched low suggests a hard item; bunched high, an easy one.{qn(st.n)}</>}</p>{thin}</>)}
-            {cell('Discrimination', st.n < READ_N, <><small>Discrimination</small><b>{st.disc === null ? '-' : n2(st.disc)}</b><em>top {st.discK} vs bottom {st.discK}</em><p className="qdesc">{st.disc === null ? 'Needs a score on each side of the class.' : <>How far the item separated the strong students from the weak.{qn(st.n)}</>}</p>{thin}</>)}
+            {cell('Discrimination', st.n < READ_N, <><small>Discrimination</small><b>{st.disc === null ? '-' : n2(st.disc)}</b><em>top {st.discK} vs bottom {st.discK}</em>
+              <div className="qdesc">{st.disc === null ? <p>Needs a score on each side of the class.</p> : <>
+                <p>The upper and lower group difference: the top {st.discK} students' average on this item minus the bottom {st.discK}, over the item's maximum.{qn(st.n)}</p>
+                <p className="qbands">0.40 and above: strong, it separates students well.<br />0.30 to 0.39: good.<br />0.20 to 0.29: weak, needs revision.<br />Below 0.20: a poor item, review or drop it.<br />Negative: the stronger students got it wrong more often than the weaker ones, which is a warning sign rather than a weak item.</p>
+                <p className="qsmall">With {st.n} students this figure is not stable, so an item near a boundary should not be judged on one reading.</p>
+              </>}</div>{thin}</>)}
             {cell('Item-total correlation', st.n < READ_N, <><small>Item-total correlation</small><b>{st.corr === null ? '-' : n2(st.corr)}</b><p className="qdesc">{st.corr === null ? 'Needs three students with a score here and elsewhere.' : <>Positive: strong students did well here. Low or negative: look, not judge.{qn(st.corrN)}</>}</p>{thin}</>)}
           </>
         })()}
@@ -1109,8 +1117,18 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
 // and a fixed corner stays reachable however far the page is scrolled. Tapping an item navigates and
 // closes it, the backdrop and the close button close it, and the page behind cannot scroll while it
 // is open.
-function PhoneRail({ onHome, children }: { onHome: () => void; children: React.ReactNode }) {
+// The drawer is opened from a button in the header and drawn further down the tree, so the two share
+// one piece of state through this small subscription rather than through props across screens.
+const railSubs = new Set<(v: boolean) => void>()
+function setRailOpen(v: boolean) { railSubs.forEach(f => f(v)) }
+function useRailOpen(): [boolean, (v: boolean) => void] {
   const [open, setOpen] = useState(false)
+  useEffect(() => { railSubs.add(setOpen); return () => { railSubs.delete(setOpen) } }, [])
+  return [open, setRailOpen]
+}
+
+function PhoneRail({ onHome, children }: { onHome: () => void; children: React.ReactNode }) {
+  const [open, setOpen] = useRailOpen()
   useEffect(() => {
     const close = () => setOpen(false)
     window.addEventListener('hashchange', close)
@@ -1125,9 +1143,6 @@ function PhoneRail({ onHome, children }: { onHome: () => void; children: React.R
     return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', esc) }
   }, [open])
   return <>
-    <button className="navbtn" aria-expanded={open} aria-controls="raildrawer" aria-label={open ? 'Close the course menu' : 'Open the course menu'} onClick={() => setOpen(v => !v)}>
-      <span className="navbars" aria-hidden="true"><i /><i /><i /></span>
-    </button>
     {open && <div className="railscrim" onClick={() => setOpen(false)} />}
     <div id="raildrawer" className={'raildrawer' + (open ? ' open' : '')} role="dialog" aria-label="Courses and items" aria-hidden={!open}>
       <div className="rdhead"><span>Menu</span><button className="rdclose" onClick={() => setOpen(false)} aria-label="Close the course menu">✕</button></div>
