@@ -18,7 +18,11 @@ export type FacultyData = { courses: FCourse[]; letters: Record<string, number>;
 const LET = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F']
 const GCOL = ['var(--rg1)', 'var(--rg2)', 'var(--rg3)', 'var(--rg4)', 'var(--rg5)', 'var(--rg6)', 'var(--rg7)', 'var(--rg8)', 'var(--rg9)', 'var(--rg10)', 'var(--rg11)', 'var(--rg12)', 'var(--rg13)']
 const QD = [['Q4 (top)', 'var(--rq1)', 'var(--rq2)'], ['Q3', 'var(--rq3)', 'var(--rq4)'], ['Q2', 'var(--rq5)', 'var(--rq6)'], ['Q1 (bottom)', 'var(--rq7)', 'var(--rq8)']] as const
-const CC = ['var(--cv-4b5a1f)', 'var(--cv-e6b93c)', 'var(--cv-a8345a)', 'var(--cv-3f7d8c)', 'var(--cv-b4691f)']
+// One colour per course, and the same colour for that course everywhere it is drawn. The eight hues are
+// picked to sit apart from each other at line weight and to hold up on both themes' pale grounds; the slot
+// comes from the course's own id, so hiding a course (fewer than the minimum) never shifts the others.
+const CS = ['var(--cs1)', 'var(--cs2)', 'var(--cs3)', 'var(--cs4)', 'var(--cs5)', 'var(--cs6)', 'var(--cs7)', 'var(--cs8)']
+const courseColor = (id: number) => CS[Math.abs(Math.trunc(id) - 1) % CS.length]
 const f1 = (x: number) => (Math.round(x * 10) / 10).toFixed(1)
 const pc = (a: number, b: number) => (b ? Math.round(1000 * a / b) / 10 : 0)
 const ok = (c: FCourse) => c.n >= MIN
@@ -47,7 +51,7 @@ function Box({ cs }: { cs: FCourse[] }) {
   const W = 560, H = 36 * cs.length + 34, L = 96, x = (v: number) => L + (v / 100) * (W - L - 28)
   return <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Distribution of percent so far for each course" className="fchart">
     {[0, 25, 50, 75, 100].map(t => <g key={t}><line x1={x(t)} x2={x(t)} y1={4} y2={H - 24} stroke="var(--cv-e6dfc4)" /><text x={x(t)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--cv-6f6a50)">{t}%</text></g>)}
-    {cs.map((c, i) => { const y = 14 + i * 36, col = CC[i % CC.length]; return <g key={c.id}><text x={L - 8} y={y + 4} textAnchor="end" fontSize="12" fontWeight="700" fill="var(--cv-33400f)">{c.code.replace('SAMPLE-', 'C')}</text>
+    {cs.map((c, i) => { const y = 14 + i * 36, col = courseColor(c.id); return <g key={c.id}><text x={L - 8} y={y + 4} textAnchor="end" fontSize="12" fontWeight="700" fill="var(--cv-33400f)">{c.code.replace('SAMPLE-', 'C')}</text>
       {ok(c) ? <><line x1={x(c.min)} x2={x(c.max)} y1={y} y2={y} stroke={col} strokeWidth="2" /><rect x={x(c.q1)} y={y - 11} width={x(c.q3) - x(c.q1)} height={22} rx="4" fill={col} fillOpacity=".25" stroke={col} strokeWidth="2" /><line x1={x(c.median)} x2={x(c.median)} y1={y - 11} y2={y + 11} stroke="var(--cv-33400f)" strokeWidth="3" /></> : <text x={L} y={y + 4} fontSize="11" fill="var(--cv-6f6a50)">Hidden (fewer than 3 students)</text>}</g> })}</svg>
 }
 
@@ -61,13 +65,13 @@ function Lines({ cs }: { cs: FCourse[] }) {
   const W = 560, H = 190, L = 34, R = 10, T = 10, B = 30, mx = Math.max(...cs.map(c => c.levels.length), 2), x = (i: number) => L + (i / (mx - 1)) * (W - L - R), y = (v: number) => T + (1 - v / 100) * (H - T - B)
   return <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Class average on each graded assessment, per course" className="fchart">
     {[0, 25, 50, 75, 100].map(t => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--cv-e6dfc4)" /><text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill="var(--cv-6f6a50)">{t}</text></g>)}
-    {cs.filter(ok).map((c, k) => <g key={c.id}><polyline fill="none" stroke={CC[k % CC.length]} strokeWidth="2.5" points={c.levels.map((l, i) => `${x(i)},${y(l.avg)}`).join(' ')} />{c.levels.map((l, i) => <circle key={i} cx={x(i)} cy={y(l.avg)} r="3.5" fill={CC[k % CC.length]}><title>{`${c.code} ${l.name}: ${pct1(l.avg)}`}</title></circle>)}</g>)}
+    {cs.filter(ok).map((c, k) => <g key={c.id}><polyline fill="none" stroke={courseColor(c.id)} strokeWidth="2.5" points={c.levels.map((l, i) => `${x(i)},${y(l.avg)}`).join(' ')} />{c.levels.map((l, i) => <circle key={i} cx={x(i)} cy={y(l.avg)} r="3.5" fill={courseColor(c.id)}><title>{`${c.code} ${l.name}: ${pct1(l.avg)}`}</title></circle>)}</g>)}
     {Array.from({ length: mx }, (_, i) => <text key={i} x={x(i)} y={H - 10} textAnchor="middle" fontSize="10" fill="var(--cv-6f6a50)">{'#' + (i + 1)}</text>)}</svg>
 }
 
 export function Legend({ cs, compact }: { cs: FCourse[]; compact?: boolean }) {
-  if (compact) return <ul className="flegend row">{cs.filter(ok).map((c, i) => <li key={c.id}><i style={{ background: CC[i % CC.length] }} /><b>{c.code.replace('SAMPLE-', 'C')}</b></li>)}</ul>
-  return <ul className="flegend">{cs.filter(ok).map((c, i) => <li key={c.id}><i style={{ background: CC[i % CC.length] }} />{c.code.replace('SAMPLE-', 'C')} <small>{c.name}</small></li>)}</ul>
+  if (compact) return <ul className="flegend row">{cs.filter(ok).map((c, i) => <li key={c.id}><i style={{ background: courseColor(c.id) }} /><b>{c.code.replace('SAMPLE-', 'C')}</b></li>)}</ul>
+  return <ul className="flegend">{cs.filter(ok).map((c, i) => <li key={c.id}><i style={{ background: courseColor(c.id) }} />{c.code.replace('SAMPLE-', 'C')} <small>{c.name}</small></li>)}</ul>
 }
 
 function Donuts({ d, title, mine, extra }: { d: FacultyData; title?: string; mine?: boolean; extra?: React.ReactNode }) {
@@ -95,7 +99,7 @@ function ProgressPanel({ d }: { d: FacultyData }) {
 }
 
 // One line per course over a shared axis of graded assessments, like the course page's class-average chart.
-export type Series = { code: string; name: string; points: { name: string; avg: number }[] }
+export type Series = { id?: number; code: string; name: string; points: { name: string; avg: number }[] }
 const normName = (s: string) => s.toLowerCase().replace(/[#():]/g, ' ').replace(/\s+/g, ' ').trim()
 const numOf = (s: string) => { const m = normName(s).match(/\d+/); return m ? Number(m[0]) : 0 }
 const groupOf = (s: string) => { const n = normName(s); if (/^assignment/.test(n)) return 0; if (/^(quiz|test)/.test(n)) return 1; if (/particip|class work/.test(n)) return 2; if (/project|phase/.test(n)) return 3; if (/midterm/.test(n)) return 4; if (/final/.test(n)) return 5; return 6 }
@@ -114,7 +118,7 @@ export function AssessmentLines({ series }: { series: Series[] }) {
     {[0, 25, 50, 75, 100].map(t => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--cv-e6dfc4)" /><text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill="var(--cv-6f6a50)">{t}</text></g>)}
     {series.map((s, k) => {
       const pts = s.points.map(p => ({ i: keys.indexOf(normName(p.name)), p })).filter(q => q.i >= 0).sort((a, b) => a.i - b.i)
-      const col = CC[k % CC.length]
+      const col = courseColor(s.id ?? k + 1)
       return <g key={s.code}>
         {pts.length > 1 && <polyline fill="none" stroke={col} strokeWidth="2.5" points={pts.map(q => `${x(q.i)},${y(q.p.avg)}`).join(' ')} />}
         {pts.map((q, j) => <circle key={j} cx={x(q.i)} cy={y(q.p.avg)} r="4" fill={col}><title>{`${s.code} ${q.p.name}: ${pct1(q.p.avg)}`}</title></circle>)}

@@ -341,7 +341,7 @@ function OverallAnalysis() {
   const wmean = n ? vis.reduce((a, c) => a + c.mean * c.n, 0) / n : 0
   const it = (id: number) => d.items[id] ?? { graded: 0, total: 0 }
   const gradedAll = vis.reduce((a, c) => a + it(c.id).graded, 0), totalAll = vis.reduce((a, c) => a + it(c.id).total, 0)
-  const series: Series[] = vis.map(c => ({ code: c.code, name: c.name, points: c.levels }))
+  const series: Series[] = vis.map(c => ({ id: c.id, code: c.code, name: c.name, points: c.levels }))
   const head = ['Course', 'Students', 'Average', 'Lowest', 'Highest', 'Pass %', '<25%', '<50%', 'Items', '% done']
   const rows = [...vis.map(c => [c.code, c.n, pct1(c.mean), pct1(c.min), pct1(c.max), share(c.pass_n, c.n), share(c.below25_n, c.n), share(c.below50_n, c.n), it(c.id).graded + ' of ' + it(c.id).total, pct1(c.graded_pct)]),
     ['All courses', d.enrolled, pct1(wmean), pct1(Math.min(...vis.map(c => c.min))), pct1(Math.max(...vis.map(c => c.max))), share(pass, n), share(b25, n), share(b50, n), gradedAll + ' of ' + totalAll, pct1(vis.reduce((a, c) => a + c.graded_pct * c.n, 0) / n)]]
