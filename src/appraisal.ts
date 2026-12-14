@@ -195,7 +195,7 @@ function cell(text: string, widthPct: number, opts: { bold?: boolean; align?: 'l
 }
 
 function evaluationTable(d: AppraisalData) {
-  const cols: [string, number][] = [['Course', 46], ['Students', 12], ['Mean', 12], ['Pass rate', 14], ['Evaluation', 16]]
+  const cols: [string, number][] = [['Course', 46], ['Students', 12], ['Average', 12], ['Pass rate', 14], ['Evaluation', 16]]
   const head = '<w:tr><w:trPr><w:tblHeader/></w:trPr>' + cols.map(([h, w]) => cell(h, w, { bold: true, align: w <= 12 ? 'right' : 'left' })).join('') + '</w:tr>'
   // the term is a group row of its own, so it is not repeated down the table
   const body = d.terms.flatMap(t =>
@@ -241,7 +241,7 @@ function teachingBlock(d: AppraisalData) {
   const students = d.terms.reduce((a, t) => a + t.students, 0)
   const evals = d.terms.flatMap(t => t.courses).filter(c => c.evaluation !== null)
   const lead = 'Courses taught in ' + d.period + ': ' + courseCount + (courseCount === 1 ? ' course' : ' courses')
-    + ', ' + students + ' students. The table below gives, for each course, the number of students, the class mean, the share passing at 50% or above, and the overall student-evaluation score.'
+    + ', ' + students + ' students. The table below gives, for each course, the number of students, the class average, the share passing at 50% or above, and the overall student-evaluation score.'
   const notes: string[] = []
   if (!evals.length) {
     notes.push('No student evaluation form is on file for these courses, so the evaluation column is blank; the course reports print the same blank.')

@@ -99,7 +99,7 @@ export function ItemsChart({ items, stats }: { items: Assessment[]; stats: ItemB
   }
   return (
     <div>
-      <div className="tickswitch" role="group" aria-label="Tick shows">{(['median', 'mean'] as const).map(k => <button key={k} className={k === tick ? 'on' : ''} onClick={() => setTick(k)}>{k === 'median' ? 'Median' : 'Mean'}</button>)}<small>tick = class {tick}. Every bar is the full mark for that item and the orange fill is the score. Numbers beside each column (points): <b style={{ color: 'var(--cv-e0642b)' }}>you</b> / points left to full mark / <b style={{ color: '#4EB494' }}>class {tick}</b></small></div>
+      <div className="tickswitch" role="group" aria-label="Tick shows">{(['median', 'mean'] as const).map(k => <button key={k} className={k === tick ? 'on' : ''} onClick={() => setTick(k)}>{k === 'median' ? 'Median' : 'Average'}</button>)}<small>tick = class {tick === 'mean' ? 'average' : tick}. Every bar is the full mark for that item and the orange fill is the score. Numbers beside each column (points): <b style={{ color: 'var(--cv-e0642b)' }}>you</b> / points left to full mark / <b style={{ color: '#4EB494' }}>class {tick === 'mean' ? 'average' : tick}</b></small></div>
       <div className="itemschart">
         <svg width={36} height={H} className="yaxis" aria-hidden="true">{[0, 25, 50, 75, 100].map(v => <text key={v} x={30} y={yp(v) + 4} textAnchor="end" fill="var(--cv-8a7a68)" fontSize={12}>{v}</text>)}</svg>
         <div className="scroll" ref={box}><svg width={W} height={H} role="img" aria-label="Your points on each item, drawn to the largest item, with the class tick" onClick={() => setSel(null)}>
@@ -133,7 +133,7 @@ export function ItemsChart({ items, stats }: { items: Assessment[]; stats: ItemB
             const a = items[sel], s = stats.find(z => z.assessment_id === a.id), mine = a.my_points === null ? null : a.my_points / a.max_points * 100
             const w = 176, h = s ? 84 : 58, x0 = Math.min(Math.max(12 + sel * colW + colW / 2 - w / 2, 2), Math.max(2, W - w - 2)), y0 = T + 6
             const lines2 = [a.name + (a.is_bonus ? ' (bonus)' : ''), a.my_points === null ? 'Not graded for you yet' : `You: ${f(a.my_points, 2)} / ${a.max_points} (${pct1(mine!)})`]
-            if (s) { lines2.push(`Class mean: ${f(s.mean, 2)} (${pct1(s.mean / a.max_points * 100)})`, `Class median: ${f(s.median, 2)} (${pct1(s.median / a.max_points * 100)})`) }
+            if (s) { lines2.push(`Class average: ${f(s.mean, 2)} (${pct1(s.mean / a.max_points * 100)})`, `Class median: ${f(s.median, 2)} (${pct1(s.median / a.max_points * 100)})`) }
             return <g pointerEvents="none"><rect x={x0} y={y0} width={w} height={h} rx={10} fill="var(--cv-fffdf9)" stroke="var(--cv-d9cbb7)" style={{ filter: 'drop-shadow(0 4px 8px rgba(0,0,0,.18))' }} />
               {lines2.map((t, k) => <text key={k} x={x0 + 10} y={y0 + 18 + k * 17} fontSize={k === 0 ? 12 : 11} fontWeight={k <= 1 ? 700 : 400} fill={k === 1 ? 'var(--cv-e0642b)' : 'var(--cv-2b2118)'}>{t}</text>)}</g>
           })()}
@@ -372,7 +372,7 @@ export function BoxPlot({ pct, q1, med, q3, max = 100, fmt = pct1 }: { pct: numb
   const lab = (v: number, dy: number, t: string, anchor: 'start' | 'middle' | 'end' = 'middle', dx = 0) => <text x={x(v) + dx} y={mid + dy} textAnchor={anchor} fontSize={12} fontWeight={700} fill="var(--cv-2b2f12)">{t}</text>
   const legend = (dx: number, t: string) => <text x={L + dx} y={16} fontSize={11.5} fill="var(--cv-6b6240)">{t}</text>
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={`Box plot: lowest ${fmt(mn)}, lower quartile ${fmt(q1)}, median ${fmt(med)}, upper quartile ${fmt(q3)}, highest ${fmt(mx)}, mean ${fmt(mean)}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={`Box plot: lowest ${fmt(mn)}, lower quartile ${fmt(q1)}, median ${fmt(med)}, upper quartile ${fmt(q3)}, highest ${fmt(mx)}, average ${fmt(mean)}`}>
       <g>
         <line x1={L} x2={L + 16} y1={11} y2={11} stroke="var(--cv-4b5a22)" strokeWidth={5} strokeLinecap="round" />{legend(22, 'median')}
         <path d={`M${L + 100},4 l6,7 l-6,7 l-6,-7 z`} fill="var(--cv-fffdf5)" stroke="var(--cv-e0642b)" strokeWidth={2} strokeLinejoin="round" />{legend(112, 'mean')}

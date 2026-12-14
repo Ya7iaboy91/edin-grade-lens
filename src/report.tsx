@@ -375,7 +375,7 @@ function keyFigures(r: ReportRow, pal: Palette) {
   const gradedW = (r.items ?? []).filter(i => i.graded > 0).reduce((a, i) => a + (i.weight || 0), 0)
   const cells: [string, string][] = [
     ['Students', String(r.students)],
-    ['Mean', pctTxt(r.mean)],
+    ['Average', pctTxt(r.mean)],
     ['Median', q ? one(q.med) + '%' : '-'],
     ['Std deviation', sd === null ? '-' : one(sd)],
     ['Pass rate', pctTxt(r.pass)],
@@ -437,7 +437,7 @@ function distributionTable(r: ReportRow, pal: Palette, labelSize = 8.6) {
 
 function itemsTable(r: ReportRow, pal: Palette) {
   const items = r.items ?? []
-  const head = ['Item', 'Weight', 'Submitted', 'Rate', 'Mean'].map((t, i) => ({
+  const head = ['Item', 'Weight', 'Submitted', 'Rate', 'Average'].map((t, i) => ({
     text: t.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute,
     alignment: i === 0 ? 'left' as const : 'right' as const, characterSpacing: 0.5,
   }))
@@ -539,7 +539,7 @@ function contentAndSurvey(r: ReportRow, pal: Palette) {
         widths: ['*', '*'],
         body: [[
           card('Instructor questions', evalTxt(s.instructorMean, s.scale)),
-          card('Course mean', evalTxt(s.courseMean, s.scale)),
+          card('Course average', evalTxt(s.courseMean, s.scale)),
         ]],
       },
       layout: {
@@ -752,7 +752,7 @@ function SurveyCard({ survey, onParsed, onClear }: { survey: Survey | null; onPa
       <div className="survgrid">
         <div><small>Overall instructor</small><b>{evalTxt(survey.overall, survey.scale)}</b></div>
         <div><small>Instructor questions</small><b>{evalTxt(survey.instructorMean, survey.scale)}</b></div>
-        <div><small>Course mean</small><b>{evalTxt(survey.courseMean, survey.scale)}</b></div>
+        <div><small>Course average</small><b>{evalTxt(survey.courseMean, survey.scale)}</b></div>
         <div><small>Responses</small><b>{survey.responses ?? '-'}</b></div>
       </div>
       <div className="survfoot">
@@ -842,7 +842,7 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
     catch (e) { setMsg((e as Error).message); setPdfLink(null) } finally { setPdfBusy(false) }
   }
 
-  const label: Record<FigureKey, string> = { mean: 'Mean', pass: 'Pass rate', attendance: 'Attendance', lectures: 'Lectures held' }
+  const label: Record<FigureKey, string> = { mean: 'Average', pass: 'Pass rate', attendance: 'Attendance', lectures: 'Lectures held' }
   const unit = (k: FigureKey) => k === 'lectures' ? '' : '%'
   const editingTitle = editing ? label[editing] : ''
 
@@ -1000,7 +1000,7 @@ export function TermReports({ onBack }: { onBack: () => void }) {
     {pdfLink && <p className="rptdl muted">The PDF is ready ({pdfLink.kb} KB). If your phone did not save it, <a href={pdfLink.url} download={pdfLink.name} target="_blank" rel="noopener">open the PDF</a> and save it from there.</p>}
     {courses === null ? <p className="muted">Loading...</p> : inTerm.length === 0 ? <p className="muted">No courses in this term.</p> :
       <section className="panel"><table className="rpttable">
-        <thead><tr><th>Course</th><th>Students</th><th>Mean</th><th>Pass rate</th><th>Attendance</th><th>Lectures</th><th /></tr></thead>
+        <thead><tr><th>Course</th><th>Students</th><th>Average</th><th>Pass rate</th><th>Attendance</th><th>Lectures</th><th /></tr></thead>
         <tbody>{inTerm.map(c => {
           const f = data[c.id] ?? figuresOf(null)
           const saved = readSaved(c.id, term)
@@ -1144,7 +1144,7 @@ function semesterPage(d: SemData, prev: SemData | null, pal: Palette): unknown[]
   })
 
   // courses
-  const head = ['Course', 'Students', 'Mean', 'Pass rate', 'Evaluation'].map((t, i) => ({
+  const head = ['Course', 'Students', 'Average', 'Pass rate', 'Evaluation'].map((t, i) => ({
     text: t.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute, alignment: i === 0 ? 'left' as const : 'right' as const, characterSpacing: 0.5,
   }))
   const rows = d.courses.map(c => [
@@ -1293,7 +1293,7 @@ export function SemesterReport({ onBack, onCourse }: { onBack: () => void; onCou
       <section className="panel">
         <div className="rpth"><h3>Courses</h3><span className="muted">{d.term}</span></div>
         <table className="rpttable">
-          <thead><tr><th>Course</th><th>Students</th><th>Mean</th><th>Pass rate</th><th>Evaluation</th></tr></thead>
+          <thead><tr><th>Course</th><th>Students</th><th>Average</th><th>Pass rate</th><th>Evaluation</th></tr></thead>
           <tbody>
             {d.courses.map(c => <tr key={c.id}>
               <td><b>{c.code}</b> <span className="muted">{c.name}</span></td>

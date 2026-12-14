@@ -424,7 +424,7 @@ export function AppraisalTool({ onCourse }: { onCourse: (id: number) => void }) 
       {tab === 'Teaching' && <section className="panel">
         <div className="rpth"><h3>Quality and effectiveness as a teacher</h3><span className="muted">{allCourses} courses · {allStudents} students</span></div>
         <div className="docscroll"><table className="rpttable apprtable">
-          <thead><tr><th>Course</th><th>Students</th><th>Mean</th><th>Pass rate</th><th>Evaluation</th></tr></thead>
+          <thead><tr><th>Course</th><th>Students</th><th>Average</th><th>Pass rate</th><th>Evaluation</th></tr></thead>
           <tbody>
             {d.terms.flatMap(t => [
               <tr key={'term-' + t.term} className="termrow"><td colSpan={5}><b>{t.term}</b></td></tr>,
@@ -474,7 +474,7 @@ export function AppraisalTool({ onCourse }: { onCourse: (id: number) => void }) 
             {tab === 'Teaching' && <>
               <p className="docline">Period Covered by this Report: <b>{d.period}</b></p>
               <div className="docscroll"><table className="doctable">
-                <thead><tr><th>Course</th><th>Students</th><th>Mean</th><th>Pass rate</th><th>Evaluation</th></tr></thead>
+                <thead><tr><th>Course</th><th>Students</th><th>Average</th><th>Pass rate</th><th>Evaluation</th></tr></thead>
                 <tbody>
                   {d.terms.flatMap(t => [
                     <tr key={'p-' + t.term}><td colSpan={5}><b>{t.term}</b></td></tr>,

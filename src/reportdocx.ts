@@ -127,7 +127,7 @@ export function semesterReportBlock(d: SemData, prev: SemData | null, pal: Palet
   const cells: string[] = [
     cell(5040, head('Course', false), { bottom: { color: pal.accent, size: 5 } }),
     cell(1080, head('Students'), { bottom: { color: pal.accent, size: 5 } }),
-    cell(920, head('Mean'), { bottom: { color: pal.accent, size: 5 } }),
+    cell(920, head('Average'), { bottom: { color: pal.accent, size: 5 } }),
     cell(1080, head('Pass rate'), { bottom: { color: pal.accent, size: 5 } }),
     cell(1240, head('Evaluation'), { bottom: { color: pal.accent, size: 5 } }),
   ]
@@ -160,7 +160,7 @@ export function semesterReportBlock(d: SemData, prev: SemData | null, pal: Palet
   const closing: string[] = []
   if (withMean.length) {
     const hi = withMean[0], lo = withMean[withMean.length - 1]
-    closing.push('Highest mean: ' + hi.code + ' ' + hi.name + ' at ' + pctTxt(hi.mean) + '.')
+    closing.push('Highest average: ' + hi.code + ' ' + hi.name + ' at ' + pctTxt(hi.mean) + '.')
     if (withMean.length > 1) closing.push('Lowest: ' + lo.code + ' ' + lo.name + ' at ' + pctTxt(lo.mean) + '.')
   }
   const dm = delta(d.mean, prev?.mean ?? null)
@@ -233,7 +233,7 @@ export function courseReportBlock(r: ReportRow, pal: Palette): string {
 
   const figs: [string, string][] = [
     ['Students', String(r.students)],
-    ['Mean', pctTxt(r.mean)],
+    ['Average', pctTxt(r.mean)],
     ['Median', q ? one(q.med) + '%' : '-'],
     ['Std deviation', sd === null ? '-' : one(sd)],
     ['Pass rate', pctTxt(r.pass)],
@@ -295,7 +295,7 @@ export function courseReportBlock(r: ReportRow, pal: Palette): string {
         + cell(1400, para(run(evalTxt(qq.mean, sv.scale ?? 5), { size: 8.4, color: pal.ink }), { align: 'right', before: 1, after: 1 }), { bottom: { color: pal.line, size: 2 } }),
       )).join('')
       out.push(tableOpen([7960, 1400], NO_BORDERS)
-        + row(cell(7960, head('Question', false), { bottom: { color: pal.accent, size: 5 } }) + cell(1400, head('Mean'), { bottom: { color: pal.accent, size: 5 } }), { header: true })
+        + row(cell(7960, head('Question', false), { bottom: { color: pal.accent, size: 5 } }) + cell(1400, head('Average'), { bottom: { color: pal.accent, size: 5 } }), { header: true })
         + rows + '</w:tbl>')
     }
   }
