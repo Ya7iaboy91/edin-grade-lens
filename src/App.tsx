@@ -948,7 +948,7 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
   const [missing, setMissing] = useState<ItemMissing[]>([])
   const [scored, setScored] = useState<ItemScored[]>([])
   const [quart, setQuart] = useState<{ p25: number | null; p50: number | null; p75: number | null }>({ p25: null, p50: null, p75: null })
-  const [grp, setGrp] = useState<{ name: string; size: number; scores: number[]; names: string[] }[]>([])
+  const [grp, setGrp] = useState<{ name: string; size: number; scores: number[]; names: string[]; rows: { name: string; points: number | null }[] }[]>([])
   const [st, setSt] = useState<ItemStats | null>(null)
   const [openMiss, setOpenMiss] = useState(false)
   // The reading under a quality figure is behind a hover on a mouse and behind a tap on a phone.
@@ -1141,7 +1141,10 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
         const avg = g.scores.length ? g.scores.reduce((t, x) => t + x, 0) / g.scores.length : null
         // the group's average against the class's average on the same item, in percentage points
         const delta = avg === null || !max || mean === null ? null : 100 * avg / max - mean
-        return <GroupCard key={g.name} name={g.name} size={g.size} names={g.names}>
+        // the roster carries each student's own score on this item: points against the item's maximum,
+        // then the percentage, the same two figures the item's own tiles show. No score is a dash.
+        const roster = g.rows.map(r => ({ name: r.name, fig: r.points === null || !max ? (r.points === null ? '-' : n2(r.points)) : n2(r.points) + ' / ' + n2(max) + ' \u00b7 ' + pct1(100 * r.points / max) }))
+        return <GroupCard key={g.name} name={g.name} size={g.size} roster={roster}>
           <div className="grpkpis itgrpkpis">
             <div className="catkpi"><small>Average</small><b>{avg === null ? '-' : n2(avg)}</b><em>{avg === null || !max ? '-' : 'of ' + n2(max) + ' \u00b7 ' + pct1(100 * avg / max)}</em><em>{g.scores.length} of {g.size} graded</em></div>
             <div className="catkpi"><small>Vs class</small><b>{delta === null ? '-' : (delta > 0 ? '+' : delta < 0 ? '-' : '') + Math.abs(Math.round(delta * 10) / 10) + ' pts'}</b><em>{mean === null ? '-' : 'class ' + pct1(mean)}</em></div>
@@ -1414,7 +1417,9 @@ function GroupsPanel({ id }: { id: number }) {
         const scores = g.students.map(s => s.pct).filter((p): p is number => p !== null)
         const pass = scores.filter(p => p >= 50).length
         const low25 = scores.filter(p => p < 25), low50 = scores.filter(p => p < 50)
-        return <GroupCard key={g.name} name={g.name} size={g.students.length} names={g.students.map(x => x.name)}>
+        // this card is course-level, so the roster carries each student's course percentage
+        const roster = g.students.map(x => ({ name: x.name, fig: x.pct === null ? '-' : pct1(x.pct) }))
+        return <GroupCard key={g.name} name={g.name} size={g.students.length} roster={roster}>
           <div className="grpkpis">
             <div className="catkpi"><small>Average</small><b>{scores.length ? pct1(mean(scores) as number) : '-'}</b><em>{scores.length} of {g.students.length} graded</em></div>
             <div className="catkpi"><small>Pass rate</small><b>{pctOf(scores, pass)}</b><em>{pass} of {scores.length}</em></div>
@@ -1459,7 +1464,7 @@ function belowCard(group: string, cut: string, rows: number[], all: number[]) {
 // A group card, shared by the Groups tab and the comparison at the foot of an item page. The student
 // count in its head is the handle for the roster: a chevron that opens the names in the flow, so the
 // card grows in place rather than opening anything over the page.
-function GroupCard({ name, size, names, children }: { name: string; size: number; names: string[]; children: React.ReactNode }) {
+function GroupCard({ name, size, roster, children }: { name: string; size: number; roster: { name: string; fig: string }[]; children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   return <div className="grpcard">
     <div className="grphead"><h4>{name}</h4>
@@ -1469,7 +1474,7 @@ function GroupCard({ name, size, names, children }: { name: string; size: number
         {size} {size === 1 ? 'student' : 'students'}<i className="kpi-chev" aria-hidden="true">{open ? '\u25b4' : '\u25be'}</i>
       </button>
     </div>
-    {open && <ul className="grproster">{names.map(n => <li key={n}>{n}</li>)}</ul>}
+    {open && <ul className="grproster">{roster.map(r => <li key={r.name}><span>{r.name}</span><b>{r.fig}</b></li>)}</ul>}
     {children}
   </div>
 }

@@ -425,13 +425,18 @@ export const api = {
   // the file carries, how many students sit in it, and the points of the ones who have a score on this
   // item. A group with nobody graded keeps its size and an empty list, and the page draws no card for it.
   itemGroupScores: (course: number, assessment: number) => {
-    const byGroup = new Map<string, { name: string; size: number; scores: number[]; names: string[] }>()
+    const byGroup = new Map<string, { name: string; size: number; scores: number[]; names: string[]; rows: { name: string; points: number | null }[] }>()
+    // one lookup for the item's own scores, so a student without one is a null and never a zero
+    const pts = new Map<string, number>()
+    for (const sc of scoresFor(assessment)) pts.set(sc.student_id, sc.points)
     for (const id of enrolled.get(course) ?? []) {
       const g = (groupOf.get(course + ':' + id) ?? '').trim()
       if (!g) continue
-      const cur = byGroup.get(g) ?? { name: g, size: 0, scores: [], names: [] }
+      const cur = byGroup.get(g) ?? { name: g, size: 0, scores: [], names: [], rows: [] }
       cur.size += 1
-      cur.names.push(byId.get(id)?.full_name || byId.get(id)?.email || id)
+      const name = byId.get(id)?.full_name || byId.get(id)?.email || String(id)
+      cur.names.push(name)
+      cur.rows.push({ name, points: pts.has(id) ? (pts.get(id) as number) : null })
       byGroup.set(g, cur)
     }
     for (const sc of scoresFor(assessment)) {
@@ -439,7 +444,11 @@ export const api = {
       const cur = g ? byGroup.get(g) : undefined
       if (cur) cur.scores.push(sc.points)
     }
-    for (const g of byGroup.values()) { g.scores.sort((a, b) => a - b); g.names.sort((a, b) => a.localeCompare(b)) }
+    for (const g of byGroup.values()) {
+      g.scores.sort((a, b) => a - b)
+      g.names.sort((a, b) => a.localeCompare(b))
+      g.rows.sort((a, b) => a.name.localeCompare(b.name))
+    }
     return [...byGroup.values()].sort((a, b) => a.name.localeCompare(b.name))
   },
   // The item's 25th and 50th percentile, in the gradebook's points. Same rule as the course

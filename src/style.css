@@ -901,7 +901,7 @@ list of who over the page so nothing below it moves. */
    neighbour stepping up or down. The label block keeps room for two lines on every tile, so a long
    label (item-total correlation) does not push its value below the values beside it. */
 .coursemain .kpis.metakpis,
-.coursemain .kpis.perfs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:10px;align-items:stretch}
+.coursemain .kpis.perfs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px;align-items:stretch}
 .coursemain .kpis.metakpis .kpi{flex:none;min-width:0}
 .coursemain .kpis.perfs > .kpi,
 .coursemain .kpis.perfs > .statcell{height:100%}
@@ -943,6 +943,12 @@ list of who over the page so nothing below it moves. */
 .grphead .grpnbtn:hover,.grphead .grpnbtn.on{color:var(--ink)}
 .grphead .grpnbtn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
 .grproster{list-style:none;margin:7px 0 2px;padding:7px 0 0;border-top:1px solid var(--line);display:grid;gap:2px;font-size:11.5px;line-height:1.35;color:var(--ink)}
+/* A roster line is a name and that student's figure: the name on the left, the figure hard against the
+   right edge on the same baseline, in the same navy as every other value, with the digits the same
+   width so the column reads straight down. A long name gives way, never the figure. */
+.grproster li{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.grproster li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grproster li b{flex:none;font-weight:700;color:#0e156b;font-variant-numeric:tabular-nums;white-space:nowrap}
 .grpn{font-size:10.5px;color:var(--mute)}
 .grpkpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 6px}
 .dotplot{display:block;width:100%;max-width:300px;height:auto;margin:2px 0 6px}
