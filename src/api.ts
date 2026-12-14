@@ -188,7 +188,7 @@ function courseView(courseId: number, studentId: string): CourseView {
     }
   })
   return {
-    course: { id: course.id, name: course.name, code: course.code, term: course.term, instructor: course.instructor, max_total: course.max_total, credit_hours: course.credit_hours },
+    course: { id: course.id, name: shownName(course), code: shownCode(course), term: course.term, instructor: course.instructor, max_total: course.max_total, credit_hours: course.credit_hours },
     points: me.points, graded_max: me.graded_max, percent_so_far: me.pct, rank: me.rank, class_size: st.length,
     grade: gradeOf(me.pct),
     class_average_percent: avg, class_average_rank_position: avgPos,
@@ -396,7 +396,7 @@ export const api = {
     let over: Record<string, string> = {}
     try { over = JSON.parse(localStorage.getItem('sd-course-term-v1') || '{}') as Record<string, string> } catch { over = {} }
     return Promise.resolve(data.courses.map(c => ({
-      id: c.id, code: c.code, name: c.name, term: over[c.name] || c.term,
+      id: c.id, code: shownCode(c), name: shownName(c), term: over[c.name] || over[shownName(c)] || c.term,
       percent_so_far: null, rank: 0, class_size: (enrolled.get(c.id) ?? []).length,
     })))
   },
@@ -510,7 +510,7 @@ export const api = {
   // what the course's own file says about the credit hours, so the tile shows the saved value after a
   // reload instead of falling back to "not set yet"
   courseMetaFromFile: async (id: number, courseName: string): Promise<{ read: boolean; credit_hours: number | null }> => {
-    const meta = await readMeta(id, courseName)
+    const meta = await readMeta(id, canonName(courseName))
     return { read: meta.read, credit_hours: meta.credit_hours }
   },
   courseMeta: (id: number) => {
@@ -540,6 +540,7 @@ export const api = {
   // so the answer is null and the tile says the date is not in the file.
   // undefined means the file could not be read at all (a built copy), so the caller keeps what it has
   itemDue: async (id: number, courseName: string, item: string): Promise<string | null | undefined> => {
+    courseName = canonName(courseName)
     const meta = await readMeta(id, courseName)
     if (meta.read && meta.item_due[item] !== undefined) return meta.item_due[item]
     const held = dueStore[courseName]?.[item]
@@ -547,6 +548,7 @@ export const api = {
     return meta.read ? null : undefined
   },
   saveItemDue: async (id: number, courseName: string, item: string, date: string | null) => {
+    courseName = canonName(courseName)
     const map = { ...(dueStore[courseName] ?? {}) }
     if (date) map[item] = date
     else delete map[item]
@@ -763,7 +765,21 @@ export const api = {
     const items = itemsOf.get(id) ?? []
     return (enrolled.get(id) ?? []).filter(sid => droppedFor(course, items, sid).has(assessmentId)).length
   },
-  saveCourseName: (id: number, name: string, code: string) => post('course-rename', { courseId: id, name, code }),
+  saveCourseName: async (id: number, name: string, code: string) => {
+    const course = data.courses.find(c => c.id === id)
+    if (!course) throw new Error('That course is not loaded any more.')
+    const next = { name: name.trim() || course.name, code: (code.trim() || course.code).slice(0, 12) }
+    nameStore = { ...nameStore, [course.name]: next }
+    keepNameStore()
+    // the file is the record when a writer exists; otherwise the name is still kept here, and the
+    // message says so rather than failing and leaving the page on the old name
+    try {
+      const r = await post('course-rename', { courseId: id, name: next.name, code: next.code })
+      return { ...r, message: r.message || 'Saved to the course file.' }
+    } catch {
+      return { ok: true, message: 'Saved in this browser.', inFile: false }
+    }
+  },
   addStudent: (id: number, name: string, email?: string, group?: string) => post('enroll', { courseId: id, name, email, group }),
   removeStudents: (id: number, students: string[]) => post('unenroll', { courseId: id, students }),
   // read in this browser: the file never leaves the tab
@@ -837,6 +853,27 @@ async function readMeta(id: number, courseName: string): Promise<{ read: boolean
     return { read: true, item_due: map, item_category: cats, credit_hours: json.credit_hours ?? null, drop_lowest: drops, drop_highest: high }
   } catch { return empty }
 }
+// The teacher's own name and code for a course, kept in this browser the same way the term, the drop
+// rules, the due dates and the categories are kept. Without a writer the rename had nowhere to go: the
+// dialog posted to a route this copy does not have, the post threw, and the course came back from the
+// file with its old name on the next load. Keyed by the name the file gave, so a second rename keeps
+// updating the same entry and every name-keyed setting (due dates, rules) still finds its course.
+const NAME_KEY = 'sd-course-name-v1'
+type NameOverride = { name: string; code: string }
+function readNameStore(): Record<string, NameOverride> {
+  try { const v = JSON.parse(localStorage.getItem(NAME_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, NameOverride> : {} } catch { return {} }
+}
+function keepNameStore() { try { localStorage.setItem(NAME_KEY, JSON.stringify(nameStore)) } catch { /* the course file is still the record */ } }
+let nameStore: Record<string, NameOverride> = readNameStore()
+// what the page shows for a course, and the name the settings under it are filed against
+function shownName(c: { name: string }) { return nameStore[c.name]?.name || c.name }
+function shownCode(c: { name: string; code: string }) { return nameStore[c.name]?.code || c.code }
+// a display name back to the name the file gave, so a due date or a rule still lands on its course
+function canonName(name: string) {
+  for (const k of Object.keys(nameStore)) if (nameStore[k].name === name) return k
+  return name
+}
+
 async function post(route: string, body: unknown): Promise<any> {
   let res: Response
   try {

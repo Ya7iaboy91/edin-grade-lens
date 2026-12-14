@@ -101,8 +101,19 @@ function parseCsv(text: string, file: string) {
 // The course name a grade file produces: the parser and the add flow both use this, so a term set
 // while adding is stored against the same name the course will carry.
 export function courseNameFromFile(file: string): string {
-  const stem = file.replace(/\.csv$/i, '')
-  return (stem.split(/_LEC_/i)[0] || stem).replace(/[_-]+/g, ' ').trim()
+  let s = file.replace(/\.csv$/i, '')
+  // the course's own name, not the export's file name: drop the term ("Fall2026", "Fall 2026"), the
+  // export's word ("GradesExport", "Grades"), and the stamp it puts at the end ("2026 12 13 12 34",
+  // "2026-12-13", with D2L's trailing hash), then tidy the separators
+  s = s.replace(/(fall|winter|spring|summer)[\s_.-]*\d{4}(?![0-9a-z])/ig, ' ')
+  s = s.replace(/(grades?[\s_.-]*export|grades?)(?![0-9a-z])/ig, ' ')
+  s = s.replace(/[\s_-]*\d{4}([\s_-]\d{1,2}){2,5}([\s_-][0-9a-f]{6,})?\s*$/i, ' ')
+  s = s.replace(/[\s_-]*\d{4}-\d{2}-\d{2}([T\s_]\d{2}[-:]\d{2}([-:]\d{2})?)?\s*$/i, ' ')
+  s = s.replace(/[_-]+/g, ' ')
+  s = s.replace(/\b(lec|lab|sec|tut)\s*(\d)/ig, '$1 $2')
+  s = s.replace(/\s+/g, ' ').trim()
+  s = s.replace(/^[\s.,:-]+|[\s.,:-]+$/g, '').trim()
+  return s || file.replace(/\.csv$/i, '').trim()
 }
 
 // The term lives in the file name, exactly as the dashboard build reads it: a season word, with the
