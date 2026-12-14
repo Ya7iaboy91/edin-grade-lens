@@ -920,31 +920,31 @@ function CourseFiles() {
   const [err, setErr] = useState('')
   // The page reloads once the data is rebuilt, so the result of the last add or remove is read on
   // first render and stays for one look instead of vanishing with the old page.
-  const [msg, setMsg] = useState(() => { try { return sessionStorage.getItem('sd-course-msg') ?? '' } catch { return '' } })
   const [failed, setFailed] = useState<{ file: string; error: string }[]>(() => { try { return JSON.parse(sessionStorage.getItem('sd-course-failed') ?? '[]') } catch { return [] } })
   const [cs, setCs] = useState<CourseRow[]>([])
   const [pick, setPick] = useState<string>('')
   const [askDel, setAskDel] = useState(false)
   const fileRef = useRef<HTMLInputElement | null>(null)
   useClose(open, () => setOpen(false), '.cfwrap')
-  useEffect(() => { try { sessionStorage.removeItem('sd-course-msg'); sessionStorage.removeItem('sd-course-failed') } catch { /* nothing kept */ } }, [])
+  useEffect(() => { try { sessionStorage.removeItem('sd-course-failed') } catch { /* nothing kept */ } }, [])
   useEffect(() => { api.teacherCourses().then(l => { setCs(l); setPick(l[0] ? String(l[0].id) : '') }).catch(() => setCs([])) }, [])
-  const keep = (m: string, f: { file: string; error: string }[]) => {
-    try { sessionStorage.setItem('sd-course-msg', m); sessionStorage.setItem('sd-course-failed', JSON.stringify(f)) } catch { /* not kept */ }
+  // Only failures are kept: the popup shows no confirmation line, so there is nothing to carry over.
+  const keep = (f: { file: string; error: string }[]) => {
+    try { sessionStorage.setItem('sd-course-failed', JSON.stringify(f)) } catch { /* not kept */ }
   }
   const add = async (fl: FileList | null) => {
     if (!fl || !fl.length) return
-    setBusy(true); setErr(''); setMsg(''); setFailed([])
+    setBusy(true); setErr(''); setFailed([])
     try {
       const files = await Promise.all(Array.from(fl).map(async f => ({ name: f.name, text: decodeCsvBytes(await f.arrayBuffer()) })))
       const r = await api.addCourses(files)
-      setMsg(r.message); setFailed(r.failed ?? [])
-      if ((r.added ?? []).length) keep(r.message, r.failed ?? [])
+      setFailed(r.failed ?? [])
+      if ((r.added ?? []).length) keep(r.failed ?? [])
     } catch (x) { setErr((x as Error).message) } finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
   }
   const del = async () => {
-    setBusy(true); setErr(''); setMsg('')
-    try { const r = await api.removeCourse(Number(pick)); setMsg(r.message); setAskDel(false); keep(r.message, []) }
+    setBusy(true); setErr('')
+    try { await api.removeCourse(Number(pick)); setAskDel(false); keep([]) }
     catch (x) { setErr((x as Error).message); setAskDel(false) } finally { setBusy(false) }
   }
   const chosen = cs.find(c => String(c.id) === pick)
@@ -959,7 +959,6 @@ function CourseFiles() {
         <button className="small" disabled={busy} onClick={() => void del()}>{busy ? 'Removing...' : 'Yes, remove'}</button>
         <button className="small ghost" disabled={busy} onClick={() => setAskDel(false)}>Cancel</button></div>}
       {busy && <p className="small">Working...</p>}
-      {msg && <p className="small" role="status">{msg}</p>}
       {err && <p className="err small" role="alert">{err}</p>}
       {failed.length > 0 && <ul className="filefail">{failed.map(f => <li key={f.file}><b>{f.file}</b>: {f.error}</li>)}</ul>}
     </div>}
