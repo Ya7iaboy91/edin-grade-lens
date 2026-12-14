@@ -252,7 +252,7 @@ button.primary{background:linear-gradient(180deg,#6f8a35,#4b6425);color:#fff}
 .credsave{display:none!important}
 /* A row takes up to four courses and the card is the same size however many are in it, so a term with
    one course does not get a card twice the width of a term with two. Rows fill from the left. */
-.termgrid{grid-template-columns:repeat(4,minmax(0,1fr));justify-content:start}
+.termgrid{grid-template-columns:repeat(3,minmax(0,1fr));justify-content:start}
 @media (max-width:1099px){.termgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){.termgrid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){.brand img.bcrest{height:32px}.topicons{padding-inline-end:10px}.uwho{display:none}.hicon{width:36px;height:40px;font-size:19px}.gear.hicon{font-size:20px}.topicons{gap:0}.uchip{padding:4px}.brand{min-width:0}.brand span{overflow:hidden;text-overflow:ellipsis}}
