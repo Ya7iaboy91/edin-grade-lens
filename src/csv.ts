@@ -358,7 +358,10 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
   return {
     file,
     name: derivedName,
-    code: derivedName.split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 4),
+    // the short code is the initials of the name's words: a section marker ("LEC") or a bare number
+    // ("01") is not a word of the course's name, so neither becomes a letter of the code
+    code: derivedName.split(/\s+/).filter(w => w && !/^(lec|lab|sec|tut)$/i.test(w) && !/^\d+$/.test(w))
+      .map(w => w[0]).join('').toUpperCase().slice(0, 4) || derivedName.split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 4),
     term: termFromFileName(stem),
     instructor: '',
     max_total: total,

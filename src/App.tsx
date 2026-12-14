@@ -658,41 +658,42 @@ function DueCard({ id, course, item, due }: { id: number; course: string; item: 
 // Categories and items: one row per item with the category it sits in, and a way to make a new one.
 // What he sets here beats the file's own column, is kept with the course in its meta file, and
 // survives re-importing the same grade file, because it is keyed by item name.
-function CategoryPanel({ id }: { id: number }) {
-  const [state, setState] = useState<{ names: string[]; items: { name: string; category: string }[] }>(() => api.categoriesOf(id))
-  const [msg, setMsg] = useState('')
+function CategoryPanel({ id, value, onChange }: { id: number; value: Record<string, string>; onChange: (v: Record<string, string>) => void }) {
+  const state = api.categoriesOf(id)
   const [fresh, setFresh] = useState<{ item: string; text: string } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const put = async (item: string, cat: string) => {
-    setBusy(true); setMsg('')
-    try { const r = await api.setItemCategory(id, item, cat); setState(api.categoriesOf(id)); setFresh(null); setMsg(r.message); setTimeout(() => location.reload(), 900) }
-    catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
+  // a category typed here is not in the course yet, so it rides along with the rest until Save
+  const [extra, setExtra] = useState<string[]>([])
+  const catOf = (it: { name: string; category: string }) => value[it.name] ?? it.category ?? ''
+  const commit = () => {
+    if (!fresh) return
+    const name = fresh.text.trim()
+    if (!name) return
+    setExtra(x => x.includes(name) ? x : [...x, name])
+    onChange({ ...value, [fresh.item]: name })
+    setFresh(null)
   }
   return <div className="catpanel">
     <h4>Categories and items</h4>
-    <p className="muted catpnote">Your choice wins over the grade file and is kept with the course, so re-importing the same file keeps it.</p>
     <ul className="catrows">{state.items.map(it => <li key={it.name}>
       <span className="catitem">{it.name}</span>
       {fresh && fresh.item === it.name
         ? <span className="catnew">
           <input autoFocus value={fresh.text} placeholder="New category" aria-label={'New category for ' + it.name}
             onChange={e => setFresh({ item: it.name, text: e.target.value })}
-            onKeyDown={e => { if (e.key === 'Enter') void put(it.name, fresh.text); if (e.key === 'Escape') setFresh(null) }} />
-          <button className="small" disabled={busy || !fresh.text.trim()} onClick={() => void put(it.name, fresh.text)}>Add</button>
+            onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setFresh(null) }} />
+          <button className="small" disabled={!fresh.text.trim()} onClick={commit}>Add</button>
           <button className="small ghost" onClick={() => setFresh(null)}>Cancel</button>
         </span>
-        : <select value={it.category} disabled={busy} aria-label={'Category for ' + it.name}
-            onChange={e => { if (e.target.value === '__new') setFresh({ item: it.name, text: '' }); else void put(it.name, e.target.value) }}>
+        : <select value={catOf(it)} aria-label={'Category for ' + it.name}
+            onChange={e => { if (e.target.value === '__new') setFresh({ item: it.name, text: '' }); else onChange({ ...value, [it.name]: e.target.value }) }}>
             <option value="">No category</option>
-            {state.names.map(n => <option key={n} value={n}>{n}</option>)}
+            {[...state.names, ...extra.filter(n => !state.names.includes(n))].map(n => <option key={n} value={n}>{n}</option>)}
             <option value="__new">New category...</option>
           </select>}
     </li>)}</ul>
     <div className="catdl">
       <button className="small" onClick={() => void downloadCopy(id)}>Download a copy with my settings</button>
-      <span className="catdlwarn">For the dashboard, not for uploading to Brightspace.</span>
     </div>
-    {msg && <p className="small" role="status">{msg}</p>}
   </div>
 }
 
@@ -717,17 +718,14 @@ function CourseOptions({ id }: { id: number }) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(''); const [code, setCode] = useState('')
   const [orig, setOrig] = useState<{ name: string; code: string } | null>(null)
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
   // the term, the field the dashboard's dialog has and this one did not: kept against the course
   // so the appraisal and the term reports have a real period to work with
   const [term, setTerm] = useState('')
   const [season, setSeason] = useState<Season | ''>('')
   const [year, setYear] = useState<number | ''>('')
-  const saveTerm = () => {
-    if (!season || !year) { setErr('Choose a season and a year.'); return }
-    setTermOverride(name.trim() || orig?.name || '', season + ' ' + year)
-    location.reload()
-  }
+  // the categories the teacher picked, held here until the one Save commits the whole popup
+  const [cats, setCats] = useState<Record<string, string>>({})
   useClose(open, () => setOpen(false), '.coptwrap')
   useEffect(() => {
     api.teacherCourses().then(l => {
@@ -738,35 +736,40 @@ function CourseOptions({ id }: { id: number }) {
       setSeason(p?.season ?? ''); setYear(p?.year ?? '')
     }).catch(() => {})
   }, [id])
-  const save = async () => {
-    setBusy(true); setErr(''); setMsg('')
-    try { const r = await api.saveCourseName(id, name, code); setMsg(r.message); setTimeout(() => location.reload(), 1300) }
-    catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
+  // One Save for the whole popup: the term, every category the teacher changed, then the name and the
+  // code. Nothing is reported back in the popup - no confirmation, no warning - and the page reloads
+  // so every view reads the saved values from one place.
+  const saveAll = async () => {
+    setBusy(true)
+    try {
+      if (season && year) setTermOverride(name.trim() || orig?.name || '', season + ' ' + year)
+      for (const [item, cat] of Object.entries(cats)) {
+        const now = api.categoriesOf(id).items.find(x => x.name === item)?.category ?? ''
+        if ((cat || '') !== (now || '')) { try { await api.setItemCategory(id, item, cat) } catch { /* the rest still saves */ } }
+      }
+      try { await api.saveCourseName(id, name, code) } catch { /* the page keeps what did save */ }
+    } finally { setBusy(false); location.reload() }
   }
-  const changed = !!orig && (name.trim() !== orig.name || code.trim() !== orig.code)
   return <div className="coptwrap">
-    <button className="coptbtn" aria-expanded={open} onClick={() => { setOpen(!open); setErr(''); setMsg('') }}>Course options</button>
+    <button className="coptbtn" aria-expanded={open} onClick={() => setOpen(!open)}>Course options</button>
     {open && <div className="coptpop" role="dialog" aria-label="Course options">
-      <div className="copthead"><h3>Course options</h3><button className="small ghost" onClick={() => setOpen(false)}>Close</button></div>
-      <label className="coptf">Course name<input value={name} onChange={e => { setName(e.target.value); setMsg(''); setErr('') }} /></label>
-      <label className="coptf">Short code<input value={code} maxLength={12} onChange={e => { setCode(e.target.value); setMsg(''); setErr('') }} /></label>
+      <div className="copthead"><h3>Course options</h3><button className="small" disabled={busy} onClick={() => void saveAll()}>{busy ? 'Saving...' : 'Save'}</button></div>
+      <label className="coptf">Course name<input value={name} onChange={e => setName(e.target.value)} /></label>
+      <label className="coptf">Short code<input value={code} maxLength={12} onChange={e => setCode(e.target.value)} /></label>
       <div className="coptf"><span>Term</span>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <select aria-label="Term season" value={season} onChange={e => { setSeason(e.target.value as Season | ''); setErr('') }}>
+          <select aria-label="Term season" value={season} onChange={e => setSeason(e.target.value as Season | '')}>
             <option value="">Choose term</option>
             {SEASONS.map(x => <option key={x} value={x}>{x}</option>)}
           </select>
-          <select aria-label="Term year" value={String(year)} onChange={e => { setYear(e.target.value ? Number(e.target.value) : ''); setErr('') }}>
+          <select aria-label="Term year" value={String(year)} onChange={e => setYear(e.target.value ? Number(e.target.value) : '')}>
             <option value="">Year</option>
             {termYears().map(y => <option key={y} value={y}>{y}</option>)}
           </select>
-          <button className="small" onClick={saveTerm}>Save term</button>
         </div>
       </div>
-      <CategoryPanel id={id} />
-      <div className="coptrow"><button className="small" disabled={busy || !changed} onClick={() => void save()}>{busy ? 'Saving...' : 'Save'}</button><button className="small ghost" disabled={busy || !orig} onClick={() => { if (orig) { setName(orig.name); setCode(orig.code); setErr(''); setMsg('') } }}>Reset</button></div>
-      {msg && <p className="small" role="status">{msg}</p>}
-      {err && <p className="err small" role="alert">{err}</p>}
+      <CategoryPanel id={id} value={cats} onChange={setCats} />
+      <div className="coptrow"><button className="small ghost" disabled={busy || !orig} onClick={() => { if (orig) { setName(orig.name); setCode(orig.code); setCats({}) } }}>Reset</button></div>
     </div>}
   </div>
 }
