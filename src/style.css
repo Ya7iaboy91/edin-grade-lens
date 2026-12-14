@@ -1100,3 +1100,7 @@ html[data-edin] .catkpi.catkpibtn,.catkpi.catkpibtn{background:#f8e9f0;border:1p
 .cfmwarn ul{margin:0;padding-left:18px;font-size:13px}
 .cfmwarn input{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;background:var(--card);color:var(--ink)}
 .cfmact{display:flex;gap:8px}
+/* a new course: the name and the code are editable here, filled from the file before Create */
+.cfmfields{display:grid;gap:8px}
+.cfmfields .coptf{display:grid;gap:4px;font-size:12px;color:var(--mute)}
+.cfmfields .coptf input{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;color:var(--ink);background:var(--card)}

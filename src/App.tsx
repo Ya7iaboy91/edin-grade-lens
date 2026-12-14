@@ -941,6 +941,9 @@ function CourseFiles() {
   const [pv, setPv] = useState<ReturnType<typeof api.previewAdd> | null>(null)
   const [mode, setMode] = useState<MergeMode>('merge')
   const [confirm, setConfirm] = useState('')
+  // a new course is created with the name and the code typed here, seeded from the file
+  const [newName, setNewName] = useState('')
+  const [newCode, setNewCode] = useState('')
   const fileRef = useRef<HTMLInputElement | null>(null)
   useClose(open, () => setOpen(false), '.cfwrap')
   useEffect(() => { try { sessionStorage.removeItem('sd-course-failed') } catch { /* nothing kept */ } }, [])
@@ -957,7 +960,9 @@ function CourseFiles() {
     try {
       const f = fl[0]
       const text = decodeCsvBytes(await f.arrayBuffer())
-      setPv(api.previewAdd(f.name, text)); setPend({ name: f.name, text }); setMode('merge'); setConfirm('')
+      const p = api.previewAdd(f.name, text)
+      setPv(p); setPend({ name: f.name, text }); setMode('merge'); setConfirm('')
+      setNewName(p.name); setNewCode(p.code)
     } catch (x) { setErr((x as Error).message) } finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
   }
   const takePending = async () => {
@@ -965,6 +970,8 @@ function CourseFiles() {
     setBusy(true); setErr('')
     try {
       const r = await api.applyAdd(pend.name, pend.text, mode)
+      // a course that did not exist yet takes the name and code typed in the panel
+      if (!pv?.match && r.ids?.length) await api.saveCourseName(r.ids[0], newName, newCode)
       setFailed(r.failed ?? [])
       if ((r.added ?? []).length) keep(r.failed ?? [])
       setPend(null); setPv(null); location.reload()
@@ -983,7 +990,11 @@ function CourseFiles() {
     {open && <div className={'cfpop' + (pend ? ' wide' : '')} role="dialog" aria-label="Add or remove courses">
       {pend && pv ? <div className="cfmerge">
         <div className="cfmhead"><b>Preview: {pend.name}</b><button className="small ghost" disabled={busy} onClick={() => { setPend(null); setPv(null); setErr('') }}>Back</button></div>
-        <p className="cfmline"><b>{pv.code}</b>{pv.name ? ' · ' + pv.name : ''}{pv.term ? ' · ' + pv.term : ''}</p>
+        {pv.match ? <p className="cfmline"><b>{pv.code}</b>{pv.name ? ' · ' + pv.name : ''}{pv.term ? ' · ' + pv.term : ''}</p> : <div className="cfmfields">
+          <label className="coptf">Course name<input value={newName} maxLength={90} onChange={e => setNewName(e.target.value)} aria-label="Course name" /></label>
+          <label className="coptf">Course code<input value={newCode} maxLength={12} onChange={e => setNewCode(e.target.value)} aria-label="Course code" /></label>
+          {pv.term ? <p className="cfmnote">Term: {pv.term}</p> : null}
+        </div>}
         {/* The three ways only appear when the file duplicates a course that is already here: a file that
             brings a new course has nothing to reconcile, so it is just the file and Create. */}
         {pv.match && <p className="cfmnote">{pv.code} already exists: its name stays as it is, and Course options is where the name, the short code and the term change.</p>}
@@ -1005,7 +1016,7 @@ function CourseFiles() {
         </div>}
         {err && <p className="err small" role="alert">{err}</p>}
         <div className="cfmact">
-          <button className="small" disabled={busy || (!!pv.match && (mode === 'replace' || (mode === 'sync' && pv.remove.length > 0)) && confirm.trim().toUpperCase() !== pv.code.trim().toUpperCase())} onClick={() => void takePending()}>{busy ? 'Saving...' : pv.match ? 'Save into ' + pv.code : 'Create ' + pv.code}</button>
+          <button className="small" disabled={busy || (!pv.match && !newCode.trim()) || (!!pv.match && (mode === 'replace' || (mode === 'sync' && pv.remove.length > 0)) && confirm.trim().toUpperCase() !== pv.code.trim().toUpperCase())} onClick={() => void takePending()}>{busy ? 'Saving...' : pv.match ? 'Save into ' + pv.code : 'Create ' + (newCode.trim() || pv.code)}</button>
           <button className="small ghost" disabled={busy} onClick={() => { setPend(null); setPv(null); setErr('') }}>Cancel</button>
         </div>
       </div> : <>

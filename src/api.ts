@@ -306,6 +306,7 @@ function matchCourse(parsed: { code: string; name: string }) {
 
 function addCoursesFromFiles(files: { name: string; text: string }[], restore = false) {
   const added: string[] = []
+  const ids: number[] = []
   const failed: { file: string; error: string }[] = []
   const guessed: string[] = []
   const skipped: string[] = []
@@ -346,6 +347,7 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
       parsed.items.forEach((it, i) => { if (it.name in s.scores) work.scores.push({ assessment_id: courseId * 1000 + i + 1, student_id: stu!.id, points: s.scores[it.name] }) })
     }
     added.push(parsed.name)
+    ids.push(courseId)
     if (parsed.guessed_max.length) guessed.push(`${parsed.name}: ${parsed.guessed_max.join(', ')}`)
     for (const c of parsed.skipped_text) if (!skipped.includes(c)) skipped.push(c)
   }
@@ -372,7 +374,7 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
   const message = added.length
     ? `${added.length === 1 ? 'Course' : added.length + ' courses'} added: ${added.join(', ')}.${note}`
     : 'Nothing was added.'
-  return { added, failed, message }
+  return { added, ids, failed, message }
 }
 
 function removeCourseLocal(id: number) {
