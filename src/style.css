@@ -891,7 +891,28 @@ list of who over the page so nothing below it moves. */
 /* The item page carries two labelled groups: what the item is, and how the class did. The label is a
    quiet line above each grid, and the grids hold every card of their group in one place. */
 .grplabel{font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);margin:12px 0 4px}
-.coursemain .kpis.perfs{align-items:start}
+/* A value is one line: "12.75 pts" on a narrow tile wraps its unit onto a second line and leaves the
+   row of figures looking stepped, so the value never breaks and spills into the tile's own padding. */
+.coursemain .kpis.perfs > .kpi > b,
+.coursemain .kpis.perfs .statcell b{white-space:nowrap}
+/* The item page's tiles are one grid, not two that happen to sit above each other: the metadata row and
+   the performance rows share the same equal columns, so a metadata tile sits directly under a class
+   figure, and every tile in a row takes that row's height, so a one-line caption never leaves its
+   neighbour stepping up or down. The label block keeps room for two lines on every tile, so a long
+   label (item-total correlation) does not push its value below the values beside it. */
+.coursemain .kpis.metakpis,
+.coursemain .kpis.perfs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:10px;align-items:stretch}
+.coursemain .kpis.metakpis .kpi{flex:none;min-width:0}
+.coursemain .kpis.perfs > .kpi,
+.coursemain .kpis.perfs > .statcell{height:100%}
+.coursemain .kpis.perfs > .kpi > small,
+.coursemain .kpis.perfs .statcell small,
+.coursemain .kpis.perfs > .kpi > .kpihead small{display:block;min-height:2.5em;padding:0;line-height:1.25;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.coursemain .kpis.perfs > .kpi > .kpihead{margin:0;align-items:flex-start}
+@media (max-width:900px){
+  .coursemain .kpis.metakpis,
+  .coursemain .kpis.perfs{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+}
 .coursemain .kpis.perfs .statcell{min-width:0}
 /* The four quality cells now sit at the end of the same grid, so their reading opens downwards over
    the charts below rather than upwards over the class figures they belong to. */
