@@ -948,6 +948,7 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
   const [missing, setMissing] = useState<ItemMissing[]>([])
   const [scored, setScored] = useState<ItemScored[]>([])
   const [quart, setQuart] = useState<{ p25: number | null; p50: number | null; p75: number | null }>({ p25: null, p50: null, p75: null })
+  const [grp, setGrp] = useState<{ name: string; size: number; scores: number[] }[]>([])
   const [st, setSt] = useState<ItemStats | null>(null)
   const [openMiss, setOpenMiss] = useState(false)
   // The reading under a quality figure is behind a hover on a mouse and behind a tap on a phone.
@@ -977,8 +978,9 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
         const sc2 = item ? await api.itemScored(item.id) : []
         const qt = item ? await api.itemQuantiles(item.id) : { p25: null, p50: null, p75: null }
         const stats = item ? await api.itemStats(course, item.id) : null
+        const gp = item ? api.itemGroupScores(course, item.id) : []
         if (!live) return
-        setV(view); setScores(sc); setMissing(ms); setScored(sc2); setQuart(qt); setSt(stats)
+        setV(view); setScores(sc); setMissing(ms); setScored(sc2); setQuart(qt); setSt(stats); setGrp(gp)
       } catch { if (live) { setV(null); setScores([]) } }
     })()
     return () => { live = false }
@@ -1001,6 +1003,9 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
   const graded = a.graded_count || all.length
   const classSize = ov?.students.length ?? 0
   const mean = pcts.length ? pcts.reduce((t, x) => t + x, 0) / pcts.length : (a.class_average_points !== null && max ? 100 * a.class_average_points / max : null)
+  // only groups with at least one score on this item are a comparison; a group nobody graded on it is
+  // not drawn at all, and a course with no groups draws no section
+  const grpSome = grp.filter(g => g.scores.length > 0)
   const hi = pcts.length ? Math.max(...pcts) : null
   const lo = pcts.length ? Math.min(...pcts) : null
   // the same two scores in the gradebook's own points, for the line under each card
@@ -1037,6 +1042,7 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
     {/* What the gradebook says about the item itself: the same small tiles the overview uses for its
         own row, kept quiet with a hairline and a smaller figure so they sit under the item's name
         without competing with the class figures below them. */}
+    <div className="grplabel">Metadata</div>
     <div className="kpis metakpis" aria-label="What the gradebook says about this item">
       <div className="kpi"><small>Max points</small><b>{max ? n2(max) : 'not set'}</b></div>
       {a.is_bonus
@@ -1047,7 +1053,8 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
       <div className="kpi"><small>Class size</small><b>{classSize}</b></div>
       <DueCard id={v.course.id} course={v.course.name} item={a.name} due={a.due_date ?? null} />
     </div>
-    <div className="kpis">
+    <div className="grplabel">Performance</div>
+    <div className="kpis perfs">
       <div className="kpi kpipoints"><small>Average</small><b>{meanPts === null ? '-' : n2(meanPts) + ' pts'}</b><em>{mean === null ? 'no scores yet' : pct1(mean)}</em></div>
       <div className="kpi kpigrade" ref={missCard}>
         {missing.length > 0 && <button className={'kpiarrow' + (openMiss ? ' on' : '')} aria-expanded={openMiss} aria-label={'Show the ' + missing.length + ' student' + (missing.length === 1 ? '' : 's') + ' without a score'} onClick={() => setOpenMiss(v => !v)}>▾</button>}
@@ -1085,7 +1092,30 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
           </section> : null,
         ]
       })}
+      {st && st.n > 0 ? (() => {
+        const cell = (k: string, read: boolean, body: React.ReactNode) => <div key={k}
+          className={'statcell qc' + (read ? ' read' : '') + (openStat === k ? ' open' : '')}
+          role="button" tabIndex={0} aria-expanded={openStat === k} aria-label={k + ', show the reading'}
+          onClick={e => { e.stopPropagation(); setOpenStat(v => v === k ? null : k) }}
+          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setOpenStat(v => v === k ? null : k) } }}>
+          {body}
+        </div>
+        const thin = st.n < READ_N ? <span className="thin">Too few students to read</span> : null
+        const qn = (k: number) => <span className="qn">from {k} scores</span>
+        return <>
+          {cell('Mode', false, <><small>Mode</small><b>{st.mode === null ? 'No repeat' : n2(st.mode.value) + ' pts'}</b>{st.mode !== null && <em>{st.mode.count} of {st.n} students</em>}<p className="qdesc">{st.mode === null ? (st.n === 1 ? 'One score on the item, so there is no mode.' : 'No score was repeated: every student landed on a different mark.') : <>{'The score more than one student got.' + (st.mode.ways > 1 ? ' Two scores tie for it.' : '')}{qn(st.n)}</>}</p></>)}
+          {cell('Skewness', st.n < READ_N, <><small>Skewness</small><b>{st.skew === null ? '-' : n2(st.skew)}</b><p className="qdesc">{st.skew === null ? 'Needs three scores to mean anything.' : <>Bunched low suggests a hard item; bunched high, an easy one.{qn(st.n)}</>}</p>{thin}</>)}
+          {cell('Discrimination', st.n < READ_N, <><small>Discrimination</small><b>{st.disc === null ? '-' : n2(st.disc)}</b><em>top {st.discK} vs bottom {st.discK}</em>
+            <div className="qdesc">{st.disc === null ? <p>Needs a score on each side of the class.</p> : <>
+              <p>The upper and lower group difference: the top {st.discK} students' average on this item minus the bottom {st.discK}, over the item's maximum.{qn(st.n)}</p>
+              <p className="qbands">0.40 and above: strong, it separates students well.<br />0.30 to 0.39: good.<br />0.20 to 0.29: weak, needs revision.<br />Below 0.20: a poor item, review or drop it.<br />Negative: the stronger students got it wrong more often than the weaker ones, which is a warning sign rather than a weak item.</p>
+              <p className="qsmall">With {st.n} students this figure is not stable, so an item near a boundary should not be judged on one reading.</p>
+            </>}</div>{thin}</>)}
+          {cell('Item-total correlation', st.n < READ_N, <><small>Item-total correlation</small><b>{st.corr === null ? '-' : n2(st.corr)}</b><p className="qdesc">{st.corr === null ? 'Needs three students with a score here and elsewhere.' : <>Positive: strong students did well here. Low or negative: look, not judge.{qn(st.corrN)}</>}</p>{thin}</>)}
+        </>
+      })() : null}
     </div>
+    {!(st && st.n > 0) && <p className="muted">{emptyWhy}</p>}
     <div className="sumcharts">
       <section className="panel"><div className="rpth"><h3>Distribution of scores</h3><span className="muted">{pcts.length} {pcts.length === 1 ? 'student' : 'students'} with a score</span></div>
         {pcts.length >= 2 ? <ItemSpread pts={all} max={max} /> : <p className="muted">{emptyWhy}</p>}
@@ -1104,32 +1134,22 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
         <ClassTrend items={v.assessments} current={a.id} />
       </section>
     </div>
-    <section className="panel"><div className="rpth"><h3>The class on this item</h3><span className="muted">{st ? st.n : 0} students with a score</span></div>
-      {st && st.n > 0 ? <div className="statgrid">
-        {(() => {
-          const cell = (k: string, read: boolean, body: React.ReactNode) => <div key={k}
-            className={'statcell qc' + (read ? ' read' : '') + (openStat === k ? ' open' : '')}
-            role="button" tabIndex={0} aria-expanded={openStat === k} aria-label={k + ', show the reading'}
-            onClick={e => { e.stopPropagation(); setOpenStat(v => v === k ? null : k) }}
-            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setOpenStat(v => v === k ? null : k) } }}>
-            {body}
+    {grpSome.length > 0 && <section className="panel itgrp">
+      <h3>Groups on this item</h3>
+      <p className="muted">Groups as the grade file gives them. With four or five students in a group these comparisons are indicative, not a verdict: one strong or weak student moves a group average a long way.</p>
+      <RowFade>{grpSome.map(g => {
+        const avg = g.scores.length ? g.scores.reduce((t, x) => t + x, 0) / g.scores.length : null
+        return <div key={g.name} className="grpcard">
+          <div className="grphead"><h4>{g.name}</h4><span className="grpn">{g.size} {g.size === 1 ? 'student' : 'students'}</span></div>
+          <div className="grpkpis itgrpkpis">
+            <div className="catkpi"><small>Average</small><b>{avg === null ? '-' : n2(avg)}</b><em>{avg === null || !max ? '-' : 'of ' + n2(max) + ' \u00b7 ' + pct1(100 * avg / max)}</em></div>
+            <div className="catkpi"><small>Graded</small><b>{g.scores.length}</b><em>of {g.size}</em></div>
           </div>
-          const thin = st.n < READ_N ? <span className="thin">Too few students to read</span> : null
-          const qn = (k: number) => <span className="qn">from {k} scores</span>
-          return <>
-            {cell('Mode', false, <><small>Mode</small><b>{st.mode === null ? 'No repeat' : n2(st.mode.value) + ' pts'}</b><p className="qdesc">{st.mode === null ? (st.n === 1 ? 'One score on the item, so there is no mode.' : 'No score was repeated: every student landed on a different mark.') : <>{'The score more than one student got.' + (st.mode.ways > 1 ? ' Two scores tie for it.' : '')}{qn(st.n)}</>}</p></>)}
-            {cell('Skewness', st.n < READ_N, <><small>Skewness</small><b>{st.skew === null ? '-' : n2(st.skew)}</b><p className="qdesc">{st.skew === null ? 'Needs three scores to mean anything.' : <>Bunched low suggests a hard item; bunched high, an easy one.{qn(st.n)}</>}</p>{thin}</>)}
-            {cell('Discrimination', st.n < READ_N, <><small>Discrimination</small><b>{st.disc === null ? '-' : n2(st.disc)}</b><em>top {st.discK} vs bottom {st.discK}</em>
-              <div className="qdesc">{st.disc === null ? <p>Needs a score on each side of the class.</p> : <>
-                <p>The upper and lower group difference: the top {st.discK} students' average on this item minus the bottom {st.discK}, over the item's maximum.{qn(st.n)}</p>
-                <p className="qbands">0.40 and above: strong, it separates students well.<br />0.30 to 0.39: good.<br />0.20 to 0.29: weak, needs revision.<br />Below 0.20: a poor item, review or drop it.<br />Negative: the stronger students got it wrong more often than the weaker ones, which is a warning sign rather than a weak item.</p>
-                <p className="qsmall">With {st.n} students this figure is not stable, so an item near a boundary should not be judged on one reading.</p>
-              </>}</div>{thin}</>)}
-            {cell('Item-total correlation', st.n < READ_N, <><small>Item-total correlation</small><b>{st.corr === null ? '-' : n2(st.corr)}</b><p className="qdesc">{st.corr === null ? 'Needs three students with a score here and elsewhere.' : <>Positive: strong students did well here. Low or negative: look, not judge.{qn(st.corrN)}</>}</p>{thin}</>)}
-          </>
-        })()}
-      </div> : <p className="muted">{emptyWhy}</p>}
-    </section>
+          <DotPlot scores={g.scores} max={max} />
+        </div>
+      })}</RowFade>
+    </section>}
+
   </main>
 }
 
@@ -1436,15 +1456,49 @@ function belowCard(group: string, cut: string, rows: number[], all: number[]) {
 
 // A row of dots on a 0 to 100 line: one dot per student's score, so a group of five reads as five
 // marks, not as a shape.
-function DotPlot({ scores }: { scores: number[] }) {
-  const W = 260, H = 46, pad = 10
-  const x = (v: number) => pad + (W - pad * 2) * (Math.max(0, Math.min(100, v)) / 100)
-  return <svg className="dotplot" viewBox={'0 0 ' + W + ' ' + H} role="img" aria-label={'Scores: ' + (scores.length ? scores.map(s => pct1(s)).join(', ') : 'none')}>
+// One row of group cards that scrolls sideways when the row is wider than the panel, with a fade on the
+// right edge while there is more to see. The fade is worked out from the row itself, so a row that fits
+// carries no fade at all.
+function RowFade({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const [more, setMore] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const upd = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 2)
+    upd()
+    el.addEventListener('scroll', upd, { passive: true })
+    window.addEventListener('resize', upd)
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(upd)
+    ro?.observe(el)
+    return () => { el.removeEventListener('scroll', upd); window.removeEventListener('resize', upd); ro?.disconnect() }
+  }, [])
+  return <div className={'itgrpscroll' + (more ? ' more' : '')}>
+    <div className="itgrprow" ref={ref}>{children}</div>
+    {more && <button type="button" className="itgrpmore" aria-label="Show the next groups"
+      onClick={() => { const el = ref.current; if (el) el.scrollBy({ left: Math.round(el.clientWidth * 0.8), behavior: 'smooth' }) }}>›</button>}
+  </div>
+}
+
+// The same dot plot on a percentage scale for a course, and on the item's own scale from zero to its
+// maximum for the group comparison, where the dots are the marks the students actually got.
+function DotPlot({ scores, max }: { scores: number[]; max?: number }) {
+  const W = 260, pad = 10
+  const top = max && max > 0 ? max : 100
+  const x = (v: number) => pad + (W - pad * 2) * (Math.max(0, Math.min(top, v)) / top)
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => f * top)
+  // students on the same mark pile up, so four students on one score are four dots and not one; the
+  // plot grows upwards to make room rather than hiding any of them
+  const seen = new Map<number, number>()
+  const level = scores.map(s => { const k = seen.get(s) ?? 0; seen.set(s, k + 1); return k })
+  const deepest = level.length ? Math.max(...level) : 0
+  const H = 46 + 8 * deepest
+  return <svg className="dotplot" viewBox={'0 0 ' + W + ' ' + H} role="img" aria-label={'Scores: ' + (scores.length ? scores.map(s => n2(s)).join(', ') : 'none')}>
     <line x1={pad} y1={H - 14} x2={W - pad} y2={H - 14} stroke="var(--line)" strokeWidth="1" />
-    {[0, 25, 50, 75, 100].map(t => <line key={t} x1={x(t)} y1={H - 18} x2={x(t)} y2={H - 10} stroke="var(--line)" strokeWidth="1" />)}
-    {scores.map((s, i) => <circle key={i} cx={x(s)} cy={H - 26 - (i % 2) * 9} r="3.4" fill="#8f0d40" opacity="0.85" />)}
+    {ticks.map(t => <line key={t} x1={x(t)} y1={H - 18} x2={x(t)} y2={H - 10} stroke="var(--line)" strokeWidth="1" />)}
+    {scores.map((s, i) => <circle key={i} cx={x(s)} cy={H - 26 - 8 * level[i]} r="3.4" fill="#8f0d40" opacity="0.85" />)}
     <text x={pad} y={H - 2} fontSize="8" fill="var(--mute)">0</text>
-    <text x={W - pad} y={H - 2} fontSize="8" fill="var(--mute)" textAnchor="end">100</text>
+    <text x={W - pad} y={H - 2} fontSize="8" fill="var(--mute)" textAnchor="end">{n2(top)}</text>
   </svg>
 }
 

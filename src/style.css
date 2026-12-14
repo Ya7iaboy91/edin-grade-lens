@@ -872,6 +872,14 @@ list of who over the page so nothing below it moves. */
 .statcell .qdesc p:last-child{margin-bottom:0}
 .statcell .qdesc .qbands{color:var(--ink)}
 .statcell .qdesc .qsmall{color:var(--mute);font-size:12px}
+/* The item page carries two labelled groups: what the item is, and how the class did. The label is a
+   quiet line above each grid, and the grids hold every card of their group in one place. */
+.grplabel{font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);margin:12px 0 4px}
+.coursemain .kpis.perfs{align-items:start}
+.coursemain .kpis.perfs .statcell{min-width:0}
+/* The four quality cells now sit at the end of the same grid, so their reading opens downwards over
+   the charts below rather than upwards over the class figures they belong to. */
+.coursemain .kpis.perfs .statcell .qdesc{top:calc(100% + 6px);bottom:auto}
 /* The Below cards inside a group: the same pale red card and the same chevron as everywhere else,
    scaled to the group card, with the students opening in the flow under it. */
 .grpkpiwrap{min-width:0}
@@ -896,6 +904,21 @@ list of who over the page so nothing below it moves. */
 .dotplot{display:block;width:100%;max-width:300px;height:auto;margin:2px 0 6px}
 .grpcats{margin-top:4px}
 @media (max-width:520px){.grpkpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* The comparison at the foot of an item page keeps the group card's look and carries two figures
+   instead of four: the group's average on this item and how many of it have a score. */
+.itgrp .grpkpis.itgrpkpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* One row of groups, never a column: four fit across a wide panel, and a narrow screen scrolls the row
+   sideways with the cards holding their width, a fade on the right edge showing there is more. */
+.itgrpscroll{position:relative}
+.itgrprow{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 4px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.itgrprow .grpcard{flex:1 1 0;min-width:0;max-width:300px;padding:9px 10px;scroll-snap-align:start}
+.itgrpscroll.more::after{content:'';position:absolute;top:0;right:0;bottom:4px;width:46px;pointer-events:none;border-radius:0 12px 12px 0;background:linear-gradient(90deg,rgba(255,255,255,0),var(--card) 78%)}
+/* A row that does not fit says so: a chevron on the right edge, which steps the row along when it is
+   tapped and goes away once the last group is in view. */
+.itgrpmore{position:absolute;top:50%;right:4px;transform:translateY(-50%);z-index:2;width:30px;height:30px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink);font-size:17px;line-height:1;cursor:pointer;box-shadow:0 4px 14px #1a142826}
+.itgrpmore:hover{background:var(--card);border-color:var(--mute)}
+.itgrpmore:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+@media (max-width:900px){.itgrprow .grpcard{flex:0 0 196px}}
 /* One box per category on the overview, using the same card vocabulary as the course row so the two
    read as the same product, with the rule control living inside the box it belongs to. */
 .catboxes{margin-top:14px}

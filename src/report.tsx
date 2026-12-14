@@ -1,0 +1,1347 @@
+// Course Report and Term Reports.
+//
+// The report is one page of numbers a teacher can hand in: the class figures the dashboard
+// already knows, the two figures only he has (attendance and how many lectures he actually
+// held), and the four numbers from the university's course evaluation file. A figure he types
+// wins over the one the grades give, and the grades' own value stays visible so he can put it
+// back. The PDF prints the numbers only: no question list, no comments.
+//
+// Values he types and the evaluation file he uploads are kept in this browser, keyed by course
+// and term. Nothing here writes to the database.
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { SAMPLE_MODE } from './config'
+import { sortTerms } from './terms'
+import { fakeApi } from './fake'
+import { realApi } from './supa'
+import type { Assessment, CourseRow, Overview, TeacherRow } from './types'
+import { HistChart } from './charts'
+import { BANDS } from './whatif'
+
+const api = (SAMPLE_MODE ? fakeApi : realApi) as typeof realApi
+
+// ---------- stored values ----------
+export type FigureKey = 'mean' | 'pass' | 'attendance' | 'lectures'
+export type Survey = {
+  file: string
+  at: string
+  overall: number | null
+  instructorMean: number | null
+  courseMean: number | null
+  responses: number | null
+  scale?: number
+  ignored?: { ta: number; comments: number }
+  instCount?: number
+  courseCount?: number
+  overallDist?: { v: number; n: number }[]
+  // every response's own overall rating, kept so the spread can always be rebuilt
+  respValues?: number[]
+  released?: string | null
+  questions: { q: string; mean: number }[]
+}
+type Saved = { manual: Partial<Record<FigureKey, number>>; survey?: Survey }
+
+const storeKey = (course: number, term: string) => 'course-report:' + course + ':' + term
+// counts of whole ratings from raw values, used both when a file is parsed and when an older
+// stored survey has to be drawn without a spread of its own
+function distFromValues(vals: number[] | undefined, scale: number | undefined) {
+  const top = scale === 100 ? 100 : 5
+  const m = new Map<number, number>()
+  for (const v of vals ?? []) {
+    const r = Math.round(v)
+    if (r >= 1 && r <= top) m.set(r, (m.get(r) ?? 0) + 1)
+  }
+  return Array.from(m.entries()).map(([v, n]) => ({ v, n })).sort((a, b) => b.v - a.v)
+}
+
+function readSaved(course: number, term: string): Saved {
+  try {
+    const raw = localStorage.getItem(storeKey(course, term))
+    const v = raw ? JSON.parse(raw) as Saved : null
+    return v && typeof v === 'object' ? { manual: v.manual || {}, survey: v.survey } : { manual: {} }
+  } catch { return { manual: {} } }
+}
+function writeSaved(course: number, term: string, v: Saved) {
+  try { localStorage.setItem(storeKey(course, term), JSON.stringify(v)) } catch { /* private mode: the page still works, it just forgets */ }
+}
+
+// ---------- numbers ----------
+export const one = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1) }
+export const pctTxt = (v: number | null | undefined) => v === null || v === undefined ? '-' : one(v) + '%'
+// evaluation means come on the form's own scale: 1-5 on the university form, 0-100 on a percentage export
+// evaluation figures keep two decimals: on a 1-5 form 4.02 and 4.28 must not both print as 4
+const two2 = (v: number) => v.toFixed(2)
+export const evalTxt = (v: number | null | undefined, scale?: number) => v === null || v === undefined ? '-' : scale === 5 ? two2(v) + ' / 5' : two2(v) + '%'
+export const quart = (v: number[]) => {
+  if (!v.length) return null
+  const s = [...v].sort((a, b) => a - b)
+  const at = (p: number) => { const i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo) }
+  return { q1: at(0.25), med: at(0.5), q3: at(0.75), min: s[0], max: s[s.length - 1] }
+}
+const meanOf = (v: number[]) => v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
+
+type Figures = {
+  students: number
+  graded: number
+  pcts: number[]
+  mean: number | null
+  pass: number | null
+  attendance: number | null
+  lectures: number | null
+  quart: { q1: number; med: number; q3: number; min: number; max: number } | null
+}
+
+function figuresOf(o: Overview | null): Figures {
+  const pcts = (o?.students ?? []).map((s: TeacherRow) => s.percent_so_far).filter((v): v is number => v !== null)
+  const pass = pcts.length ? (100 * pcts.filter(v => v >= 50).length) / pcts.length : null
+  return { students: (o?.students ?? []).length, graded: pcts.length, pcts, mean: meanOf(pcts), pass, attendance: null, lectures: null, quart: quart(pcts) }
+}
+
+// ---------- the university evaluation file ----------
+// Sheet1 only. Every column whose heading mentions a comment is dropped, and the teaching
+// assistant block is dropped with it: the report is about the instructor and the course.
+const COMMENT = /comment|remark|written|verbatim|feedback text/i
+const TA = /\bta\b|teaching\s*assistant|assistant/i
+const num = (v: unknown): number | null => {
+  if (typeof v === 'number' && isFinite(v)) return v
+  if (typeof v === 'string') {
+    const t = v.trim().replace('%', '').replace(',', '.')
+    if (t && /^-?\d+(\.\d+)?$/.test(t)) { const n = Number(t); return isFinite(n) ? n : null }
+  }
+  return null
+}
+
+const COMMENT_H = /comment|what do you like|what would you have done/i
+const TA_H = /(^|[^a-z])ta([^a-z]|$)|teaching assistant/i
+const COURSE_H = /course|reading material|tests? and assignments?|workload|materials/i
+const INST_H = /instructor|teacher|lecturer/i
+const INST_LEAD = /^\s*the\s+(instructor|teacher|lecturer)/i
+
+// The university export is one row per student response, one column per question, with the TA
+// block and the free-text comment columns sitting between the instructor and course questions.
+// readEvaluation reads the question headings, keeps the instructor and course columns, drops the
+// TA block and every comment column, and returns the four numbers the report prints.
+export async function readEvaluation(buf: ArrayBuffer): Promise<Survey> {
+  // the spreadsheet reader is only fetched when a file is actually uploaded
+  const XLSX = await import('xlsx')
+  const wb = XLSX.read(buf, { type: 'array' })
+  const sheetName = wb.SheetNames.find(n => /^sheet1$/i.test(n.trim())) ?? wb.SheetNames[0]
+  if (!sheetName) throw new Error('The file has no sheets.')
+  // read the sheet cell by cell, by column letter, so every row lines up with its headings even
+  // when the export leaves a cell empty
+  const ws = wb.Sheets[sheetName]
+  const ref = XLSX.utils.decode_range(ws['!ref'] || 'A1')
+  const rows: unknown[][] = []
+  for (let r = ref.s.r; r <= ref.e.r; r++) {
+    const row: unknown[] = []
+    let any = false
+    for (let c = ref.s.c; c <= ref.e.c; c++) {
+      const cell = ws[XLSX.utils.encode_cell({ r, c })] as { v?: unknown } | undefined
+      const v = cell && cell.v !== undefined && cell.v !== null ? cell.v : ''
+      if (String(v).trim() !== '') any = true
+      row.push(v)
+    }
+    if (any) rows.push(row)
+  }
+
+  // the heading row: the row that names the most questions
+  let head = -1
+  let best = 0
+  for (let i = 0; i < Math.min(rows.length, 30); i++) {
+    const r = rows[i].map(c => String(c ?? '').trim())
+    const n = r.filter(c => c.length > 8 && !/^-?\d+([.,]\d+)?$/.test(c)).length
+    if (n > best) { best = n; head = i }
+  }
+  if (head < 0 || best < 3) throw new Error('I could not find the question headings in Sheet1. Expected the row of question text above one row per response.')
+
+  const headings = rows[head].map(c => String(c ?? '').trim())
+  const body = rows.slice(head + 1)
+  const kind = headings.map(h => {
+    if (!h) return 'other'
+    if (COMMENT_H.test(h)) return 'comment'
+    if (TA_H.test(h)) return 'ta'
+    // "The instructor communicated the course content clearly" is an instructor question
+    if (INST_LEAD.test(h)) return 'inst'
+    if (COURSE_H.test(h)) return 'course'
+    if (INST_H.test(h)) return 'inst'
+    return 'other'
+  })
+
+  const items: { q: string; mean: number; kind: 'inst' | 'course'; vals: number[] }[] = []
+  let taCols = 0
+  let commentCols = 0
+  headings.forEach((h, c) => {
+    const k = kind[c]
+    if (k === 'ta') { taCols++; return }
+    if (k === 'comment') { commentCols++; return }
+    if (k !== 'inst' && k !== 'course') return
+    const vals = body.map(r => num(r[c])).filter((v): v is number => v !== null)
+    if (!vals.length) return
+    items.push({ q: h, mean: vals.reduce((a, b) => a + b, 0) / vals.length, kind: k, vals })
+  })
+
+  const qcols = headings.map((_, c) => c).filter(c => kind[c] === 'inst' || kind[c] === 'course')
+  const answered = body.filter(r => qcols.some(c => num(r[c]) !== null)).length
+
+  if (!items.length) throw new Error('No numeric answers under the question headings in Sheet1.')
+
+  const instItems = items.filter(i => i.kind === 'inst')
+  const courseItems = items.filter(i => i.kind === 'course')
+  const overallItem = instItems.find(i => /overall/i.test(i.q))
+  const instructorMean = meanOf(instItems.map(i => i.mean))
+  const courseMean = meanOf(courseItems.map(i => i.mean))
+  const top = Math.max(...items.map(i => i.mean))
+  const scaleGuess = top > 10 ? 100 : 5
+  // one rating per response: the Overall column when the file has one, otherwise that response's
+  // own average across the instructor questions. Either way the spread is a real count of people.
+  const instCols = headings.map((_, c) => c).filter(c => kind[c] === 'inst')
+  const respValues = overallItem
+    ? overallItem.vals.slice()
+    : body.map(r => {
+        const vs = instCols.map(c => num(r[c])).filter((v): v is number => v !== null)
+        return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null
+      }).filter((v): v is number => v !== null)
+  const overallDist = distFromValues(respValues, scaleGuess)
+  // when the export carries a completion timestamp, the report can say when the survey closed
+  let released: string | null = null
+  const timeCol = headings.findIndex(h => /completion|end time|submitted|timestamp/i.test(h))
+  if (timeCol >= 0) {
+    const when = body.map(r => r[timeCol]).map(v => {
+      if (typeof v === 'number' && v > 20000) return new Date(Math.round((v - 25569) * 86400000))
+      const d = new Date(String(v ?? ''))
+      return isNaN(d.getTime()) ? null : d
+    }).filter((d): d is Date => d !== null)
+    if (when.length) released = new Date(Math.max(...when.map(d => d.getTime()))).toISOString()
+  }
+  return {
+    file: '',
+    at: new Date().toISOString(),
+    overall: overallItem ? overallItem.mean : instructorMean,
+    instructorMean,
+    courseMean,
+    responses: answered || null,
+    scale: scaleGuess,
+    ignored: { ta: taCols, comments: commentCols },
+    instCount: instItems.length,
+    courseCount: courseItems.length,
+    overallDist,
+    respValues,
+    released,
+    questions: [...instItems, ...courseItems].map(i => ({ q: i.q, mean: i.mean })),
+  }
+}
+
+// ---------- the PDF ----------
+let pdfLibs: Promise<PdfMake> | null = null
+type PdfBuffer = Uint8Array | ArrayBuffer
+type PdfMake = {
+  vfs?: Record<string, string>
+  fonts?: Record<string, unknown>
+  createPdf: (def: unknown) => { getBuffer: (cb: (b: PdfBuffer) => void, err?: (e: unknown) => void) => unknown }
+}
+// the dashboard's own PDF library carries PTSerif inside its bundle and nothing else: naming a
+// font it does not carry makes it reach for the network, and on a phone that never comes back
+const PTSERIF = { normal: 'PTSerif-Regular.ttf', bold: 'PTSerif-Bold.ttf', italics: 'PTSerif-Italic.ttf', bolditalics: 'PTSerif-BoldItalic.ttf' }
+function withFonts(pdf: PdfMake): PdfMake {
+  if (!pdf.fonts || !pdf.fonts.PTSerif) pdf.fonts = { ...(pdf.fonts || {}), PTSerif: PTSERIF }
+  return pdf
+}
+function ensurePdf(): Promise<PdfMake> {
+  const w = window as unknown as { pdfMake?: PdfMake }
+  if (w.pdfMake) return Promise.resolve(withFonts(w.pdfMake))
+  if (!pdfLibs) {
+    pdfLibs = new Promise<PdfMake>((resolve, reject) => {
+      const base = location.origin + location.pathname.replace(/[^/]*$/, '')
+      const s = document.createElement('script')
+      s.src = new URL('generator/pdf-libs.js', base).href
+      s.onload = () => w.pdfMake ? resolve(withFonts(w.pdfMake)) : reject(new Error('the PDF library did not start'))
+      s.onerror = () => { pdfLibs = null; reject(new Error('the PDF library could not be loaded')) }
+      document.head.append(s)
+    })
+  }
+  return pdfLibs
+}
+
+export type ReportItem = { name: string; weight: number; graded: number; mean: number | null }
+
+export type ReportRow = {
+  code: string
+  name: string
+  term: string
+  instructor: string
+  students: number
+  graded: number
+  mean: number | null
+  pass: number | null
+  attendance: number | null
+  lectures: number | null
+  manual: FigureKey[]
+  pcts: number[]
+  // null when the caller does not know the assessments (term reports), which drops the block
+  items: ReportItem[] | null
+  survey: Survey | null
+}
+
+// ---------- the palette the document prints in ----------
+export type Palette = { accent: string; ink: string; mute: string; line: string; tint: string; track: string }
+const PAL_FALLBACK: Palette = { accent: '#8F0D40', ink: '#1A1428', mute: '#5F5A72', line: '#D9DBE6', tint: '#F8E9F0', track: '#EFEAF0' }
+
+const rgbOf = (c: string): [number, number, number] | null => {
+  const h = c.trim()
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(h)
+  if (m) {
+    const v = m[1].length === 3 ? m[1].split('').map(x => x + x).join('') : m[1]
+    return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)]
+  }
+  const r = /^rgba?\(([^)]+)\)$/i.exec(h)
+  if (r) {
+    const p = r[1].split(',').map(x => parseFloat(x))
+    if (p.length >= 3 && p.slice(0, 3).every(n => isFinite(n))) return [p[0], p[1], p[2]]
+  }
+  return null
+}
+const hex2 = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')
+// t = how much of b is mixed in
+const mix = (a: string, b: string, t: number) => {
+  const A = rgbOf(a), B = rgbOf(b)
+  if (!A || !B) return a
+  return '#' + hex2(A[0] + (B[0] - A[0]) * t) + hex2(A[1] + (B[1] - A[1]) * t) + hex2(A[2] + (B[2] - A[2]) * t)
+}
+const lum = (c: string) => {
+  const A = rgbOf(c)
+  if (!A) return 0
+  const f = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4) }
+  return 0.2126 * f(A[0]) + 0.7152 * f(A[1]) + 0.0722 * f(A[2])
+}
+const contrastOnWhite = (c: string) => 1.05 / (lum(c) + 0.05)
+
+// The report follows the dashboard's theme: the accent comes from --or, the body from --ink.
+// A light accent is darkened until it reads on paper instead of being printed pale.
+export function themePalette(): Palette {
+  const el = typeof document !== 'undefined' ? document.documentElement : null
+  if (!el || typeof getComputedStyle !== 'function') return PAL_FALLBACK
+  const cs = getComputedStyle(el)
+  const v = (n: string, fb: string) => (cs.getPropertyValue(n) || '').trim() || fb
+  const raw = v('--or', PAL_FALLBACK.accent)
+  const ink = v('--ink', PAL_FALLBACK.ink)
+  let accent = raw
+  for (let i = 0; i < 8 && contrastOnWhite(accent) < 4.5; i++) accent = mix(accent, ink, 0.22)
+  return {
+    accent,
+    ink,
+    mute: v('--mute', PAL_FALLBACK.mute),
+    line: v('--line', PAL_FALLBACK.line),
+    tint: mix(accent, '#ffffff', 0.9),
+    track: mix(accent, '#ffffff', 0.93),
+  }
+}
+
+// ---------- the page ----------
+const SECT = (t: string, pal: Palette): Record<string, unknown> => ({
+  text: t.toUpperCase(), fontSize: 7.4, bold: true, color: pal.accent, characterSpacing: 1.1,
+  margin: [0, 5, 0, 2.5] as [number, number, number, number],
+})
+const rule = (pal: Palette, w = 0.9, top = 5, bottom = 5) => ({
+  table: { widths: ['*'], body: [[{ text: '', fontSize: 1 }]] },
+  layout: { hLineWidth: (i: number) => i === 0 ? 0 : w, vLineWidth: () => 0, hLineColor: () => pal.accent, paddingTop: () => 0, paddingBottom: () => 0 },
+  margin: [0, top, 0, bottom] as [number, number, number, number],
+})
+const cellLabel = (t: string, pal: Palette) => ({ text: t.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute, characterSpacing: 0.5 })
+const two = (label: string, value: string, pal: Palette): Record<string, unknown> => ({
+  columns: [
+    { text: label, color: pal.mute, fontSize: 9, width: 240 },
+    { text: value, bold: true, fontSize: 11, color: pal.ink, alignment: 'right', width: '*' },
+  ],
+  margin: [0, 2, 0, 2] as [number, number, number, number],
+})
+
+const stdev = (v: number[]) => {
+  if (v.length < 2) return null
+  const m = v.reduce((a, b) => a + b, 0) / v.length
+  return Math.sqrt(v.reduce((a, b) => a + (b - m) * (b - m), 0) / (v.length - 1))
+}
+const wordOf = (n: number) => ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n)
+export const sentence = (n: number) => n === 0 ? 'No students' : (n <= 10 ? wordOf(n) : String(n)) + (n === 1 ? ' student' : ' students')
+
+export const BAND_ROWS: [string, number, number][] = [
+  ['0 – 9', 0, 10], ['10 – 19', 10, 20], ['20 – 29', 20, 30], ['30 – 39', 30, 40], ['40 – 49', 40, 50],
+  ['50 – 59', 50, 60], ['60 – 69', 60, 70], ['70 – 79', 70, 80], ['80 – 89', 80, 90], ['90 – 100', 90, 101],
+]
+
+function keyFigures(r: ReportRow, pal: Palette) {
+  const q = quart(r.pcts)
+  const sd = stdev(r.pcts)
+  const weights = (r.items ?? []).reduce((a, i) => a + (i.weight || 0), 0)
+  const gradedW = (r.items ?? []).filter(i => i.graded > 0).reduce((a, i) => a + (i.weight || 0), 0)
+  const cells: [string, string][] = [
+    ['Students', String(r.students)],
+    ['Mean', pctTxt(r.mean)],
+    ['Median', q ? one(q.med) + '%' : '-'],
+    ['Std deviation', sd === null ? '-' : one(sd)],
+    ['Pass rate', pctTxt(r.pass)],
+    ['Highest', q ? one(q.max) + '%' : '-'],
+    ['Lowest', q ? one(q.min) + '%' : '-'],
+    ['Weight graded', weights ? Math.round((1000 * gradedW) / weights) / 10 + '%' : '-'],
+  ]
+  const cell = ([label, value]: [string, string]) => ({
+    stack: [
+      { text: label.toUpperCase(), fontSize: 6.2, bold: true, color: pal.mute, characterSpacing: 0.3 },
+      { text: value, fontSize: 12.5, bold: true, color: pal.ink, margin: [0, 2, 0, 0] as [number, number, number, number] },
+    ],
+    margin: [5, 4, 5, 4] as [number, number, number, number],
+  })
+  return {
+    table: {
+      widths: ['*', '*', '*', '*'],
+      body: [cells.slice(0, 4).map(cell), cells.slice(4).map(cell)],
+    },
+    layout: {
+      hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => pal.line, vLineColor: () => pal.line,
+      paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0,
+    },
+  }
+}
+
+function distributionTable(r: ReportRow, pal: Palette, labelSize = 8.6) {
+  const total = r.pcts.length
+  const counts = BAND_ROWS.map(([, lo, hi]) => r.pcts.filter(v => v >= lo && v < hi).length)
+  const max = Math.max(1, ...counts)
+  const TRACK = 318
+  const head = ['Band', 'Distribution', '', 'Students', 'Share'].map((t, i) => ({
+    text: t.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute,
+    alignment: i >= 3 ? 'right' as const : 'left' as const, characterSpacing: 0.5,
+  }))
+  const rows = BAND_ROWS.map(([label], i) => {
+    const n = counts[i]
+    const share = total ? (100 * n) / total : 0
+    return [
+      { text: label, fontSize: labelSize, color: pal.ink },
+      { canvas: [
+        { type: 'rect', x: 0, y: 2, w: TRACK, h: 5.5, color: pal.track },
+        ...(n > 0 ? [{ type: 'rect', x: 0, y: 2, w: Math.max(1.2, (TRACK * n) / max), h: 5.5, color: pal.accent }] : []),
+      ] },
+      { text: '', fontSize: 1 },
+      { text: String(n), fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
+      { text: total ? one(share) + '%' : '-', fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
+    ]
+  })
+  return {
+    table: { headerRows: 1, widths: [46, TRACK, 6, 46, 42], body: [head, ...rows] },
+    layout: {
+      hLineWidth: (i: number) => i === 0 ? 0 : (i === 1 ? 0.6 : 0.3),
+      vLineWidth: () => 0, hLineColor: (i: number) => i === 1 ? pal.accent : pal.line,
+      paddingTop: () => 1.0, paddingBottom: () => 1.0, paddingLeft: () => 0, paddingRight: () => 0,
+    },
+  }
+}
+
+function itemsTable(r: ReportRow, pal: Palette) {
+  const items = r.items ?? []
+  const head = ['Item', 'Weight', 'Submitted', 'Rate', 'Mean'].map((t, i) => ({
+    text: t.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute,
+    alignment: i === 0 ? 'left' as const : 'right' as const, characterSpacing: 0.5,
+  }))
+  const rows = items.map(i => {
+    const rate = r.students ? (100 * i.graded) / r.students : 0
+    return [
+      { text: i.name, fontSize: 8.6, color: pal.ink },
+      { text: i.weight ? one(i.weight) + '%' : '-', fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
+      { text: i.graded + ' of ' + r.students, fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
+      { text: one(rate) + '%', fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
+      { text: i.mean === null ? '-' : one(i.mean) + '%', fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
+    ]
+  })
+  const totalW = items.reduce((a, i) => a + (i.weight || 0), 0)
+  const avgGraded = items.length ? Math.round(items.reduce((a, i) => a + i.graded, 0) / items.length) : 0
+  const avgRate = items.length ? items.reduce((a, i) => a + (r.students ? (100 * i.graded) / r.students : 0), 0) / items.length : 0
+  const total = [
+    { text: 'Course', fontSize: 8.8, bold: true, color: pal.accent },
+    { text: totalW ? '100%' : '-', fontSize: 8.8, bold: true, alignment: 'right' as const, color: pal.accent },
+    { text: avgGraded + ' of ' + r.students + ' avg', fontSize: 8.8, bold: true, alignment: 'right' as const, color: pal.accent },
+    { text: one(avgRate) + '%', fontSize: 8.8, bold: true, alignment: 'right' as const, color: pal.accent },
+    { text: pctTxt(r.mean), fontSize: 8.8, bold: true, alignment: 'right' as const, color: pal.accent },
+  ]
+  return {
+    table: { headerRows: 1, widths: ['*', 56, 74, 46, 46], body: [head, ...rows, total] },
+    layout: {
+      hLineWidth: (i: number) => i === 0 ? 0 : (i === 1 ? 0.6 : 0.3),
+      vLineWidth: () => 0, hLineColor: (i: number) => i === 1 ? pal.accent : pal.line,
+      paddingTop: () => 1.2, paddingBottom: () => 1.2, paddingLeft: () => 0, paddingRight: () => 0,
+    },
+  }
+}
+
+const SURVEY_W = 250
+
+function contentAndSurvey(r: ReportRow, pal: Palette) {
+  const items = r.items ?? []
+  const gradedItems = items.filter(i => i.graded > 0)
+  const avgSubmitted = items.length ? Math.round(items.reduce((a, i) => a + i.graded, 0) / items.length) : 0
+  const pairs: [string, string][] = [
+    ['Assignments', String(items.length)],
+    ['Items graded', String(gradedItems.length)],
+    ['Lectures held', r.lectures === null ? '-' : String(r.lectures) + (r.manual.includes('lectures') ? ' †' : '')],
+    ['Average attendance', r.attendance === null ? '-' : one(r.attendance) + '%' + (r.manual.includes('attendance') ? ' †' : '')],
+    ['Students graded', r.graded + ' of ' + r.students],
+    ['Average submitted', avgSubmitted + ' of ' + r.students],
+  ]
+  const rows: Record<string, unknown>[] = []
+  for (let i = 0; i < pairs.length; i += 2) {
+    rows.push({
+      columns: [
+        { width: '*', text: pairs[i][0], fontSize: 8.4, color: pal.mute },
+        { width: 34, text: pairs[i][1], fontSize: 8.8, bold: true, color: pal.ink, alignment: 'right' },
+        { width: 12, text: '' },
+        ...(pairs[i + 1] ? [
+          { width: '*', text: pairs[i + 1][0], fontSize: 8.4, color: pal.mute },
+          { width: 34, text: pairs[i + 1][1], fontSize: 8.8, bold: true, color: pal.ink, alignment: 'right' },
+        ] : [{ width: '*', text: '' }, { width: 34, text: '' }]),
+      ],
+      margin: [0, 2.5, 0, 2.5] as [number, number, number, number],
+    })
+  }
+  const left: Record<string, unknown> = {
+    stack: [
+      SECT('Content and engagement', pal),
+      ...rows,
+      {
+        text: 'Lectures held and attendance come from what you entered; the export has no attendance column. Every other figure is computed from the export.',
+        fontSize: 6.8, color: pal.mute, margin: [0, 6, 0, 0] as [number, number, number, number],
+      },
+    ],
+  }
+
+  const s = r.survey
+  const right: Record<string, unknown> = { stack: [] as Record<string, unknown>[] }
+  const stack = right.stack as Record<string, unknown>[]
+  stack.push(SECT('Course Evaluation', pal))
+  if (!s) {
+    stack.push({ text: 'No evaluation file uploaded for this course.', fontSize: 8.4, color: pal.mute })
+  } else {
+    const scaleTxt = s.scale === 5 ? 'out of 5' : 'out of 100'
+    const when = s.released ? ' · released ' + new Date(s.released).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : ''
+    stack.push({
+      columns: [
+        { width: 'auto', text: evalTxt(s.overall, s.scale).replace(' / 5', '').replace('%', ''), fontSize: 24, bold: true, color: pal.accent },
+        { width: '*', text: scaleTxt + when, fontSize: 7.4, color: pal.mute, margin: [7, 13, 0, 0] as [number, number, number, number] },
+      ],
+      margin: [0, 0, 0, 5] as [number, number, number, number],
+    })
+    // the two secondary ratings sit in their own cards under the hero, not as a line of text at the foot
+    const card = (label: string, val: string) => ({
+      stack: [
+        { text: label.toUpperCase(), fontSize: 5.9, bold: true, color: pal.mute, characterSpacing: 0.3 },
+        { text: val, fontSize: 11.5, bold: true, color: pal.accent, margin: [0, 2, 0, 0] as [number, number, number, number] },
+      ],
+    })
+    stack.push({
+      table: {
+        widths: ['*', '*'],
+        body: [[
+          card('Instructor questions', evalTxt(s.instructorMean, s.scale)),
+          card('Course mean', evalTxt(s.courseMean, s.scale)),
+        ]],
+      },
+      layout: {
+        hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => pal.line, vLineColor: () => pal.line,
+        paddingTop: () => 4, paddingBottom: () => 4, paddingLeft: () => 5, paddingRight: () => 5,
+      },
+      margin: [0, 0, 0, 6] as [number, number, number, number],
+    })
+    // a survey stored before the spread was kept still draws: rebuild it from the raw ratings
+    const stored = (s.overallDist ?? []).filter(d => d && Number.isFinite(d.v) && Number.isFinite(d.n))
+    const dist = stored.length && stored.some(d => d.n > 0) ? stored : distFromValues(s.respValues, s.scale)
+    const counts = new Map(dist.map(d => [d.v, d.n]))
+    const values = s.scale === 5 ? [5, 4, 3, 2, 1] : dist.map(d => d.v)
+    const max = Math.max(1, ...values.map(v => counts.get(v) ?? 0))
+    const TRACK = SURVEY_W - 14 - 22 - 6
+    if (!dist.length) stack.push({
+      text: 'The file this was read from does not carry the per-rating spread. Upload the evaluation file again to show it.',
+      fontSize: 7.4, color: pal.mute, margin: [0, 4, 0, 0] as [number, number, number, number],
+    })
+    for (const v of (dist.length ? values : [])) {
+      const n = counts.get(v) ?? 0
+      stack.push({
+        columns: [
+          { width: 12, text: String(v), fontSize: 7.8, color: pal.mute },
+          { width: TRACK + 6, canvas: [
+            { type: 'rect', x: 0, y: 2, w: TRACK, h: 5.5, color: pal.track },
+            ...(n > 0 ? [{ type: 'rect', x: 0, y: 2, w: Math.max(1.2, (TRACK * n) / max), h: 5.5, color: pal.accent }] : []),
+          ] },
+          { width: 22, text: String(n), fontSize: 7.8, color: pal.ink, alignment: 'right' as const },
+        ],
+        margin: [0, 1.6, 0, 1.6] as [number, number, number, number],
+      })
+    }
+    // the class size is named whenever there is one to name: a file that holds more responses than
+    // this course has students says so rather than printing a rate above 100%
+    const resp = s.responses ?? null
+    const line = resp === null
+      ? 'Responses are not in the file · ' + r.students + ' students on the course.'
+      : resp > r.students
+        ? resp + ' responses in the file · ' + r.students + ' students on the course.'
+        : resp + ' responses of ' + r.students + ' students, ' + one(r.students ? (100 * resp) / r.students : 0) + '% response rate.'
+    stack.push({
+      text: line,
+      fontSize: 7.4, color: pal.mute, margin: [0, 5, 0, 0] as [number, number, number, number],
+    })
+  }
+
+  return { table: { widths: ['*', SURVEY_W], body: [[left, right]] }, layout: 'noBorders' }
+}
+
+// One A4 page in the approved design: masthead, summary prose, key figures, distribution,
+// assessments, engagement, then the evaluation numbers last. Numbers only, and the evaluation
+// file's question list and comments never reach the page.
+function pageOf(r: ReportRow, pal: Palette): unknown[] {
+  const s = r.survey
+  const q = quart(r.pcts)
+  const prepared = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })
+  const right: Record<string, unknown>[] = [{ text: r.term, fontSize: 9.5, bold: true, color: pal.ink, alignment: 'right' }]
+  right.push({ text: 'Prepared ' + prepared, fontSize: 7.6, color: pal.mute, alignment: 'right', margin: [0, 2, 0, 0] as [number, number, number, number] })
+  const meta = [r.students + ' students']
+  if (r.items) meta.push(r.items.length + (r.items.length === 1 ? ' assessment' : ' assessments'))
+  if (r.lectures !== null) meta.push(r.lectures + (r.lectures === 1 ? ' lecture' : ' lectures'))
+  right.push({ text: meta.join('  ·  '), fontSize: 7.6, color: pal.mute, alignment: 'right', margin: [0, 2, 0, 0] as [number, number, number, number] })
+
+  const out: unknown[] = [
+    {
+      columns: [
+        { width: '*', stack: [
+          { text: 'SCHOOL OF MATHEMATICAL AND COMPUTATIONAL SCIENCES', fontSize: 7, bold: true, color: pal.accent, characterSpacing: 1.1 },
+          { text: 'Course Report', fontSize: 24, bold: true, color: pal.ink, margin: [0, 2, 0, 1] as [number, number, number, number] },
+          { text: (r.code + '  ·  ' + r.name).trim(), fontSize: 11.5, bold: true, color: pal.ink },
+        ] },
+        { width: 150, stack: right },
+      ],
+    },
+    rule(pal, 1.1, 8, 2),
+  ]
+
+  // summary prose, built only from the figures the report actually holds
+  const parts: string[] = []
+  const lead = sentence(r.students) + ' on this course, with a mean of ' + pctTxt(r.mean) + (q ? ' and a median of ' + one(q.med) + '%' : '') + '.'
+  parts.push(lead.charAt(0).toUpperCase() + lead.slice(1))
+  if (q) parts.push('The middle half of the class sat between ' + one(q.q1) + '% and ' + one(q.q3) + '%, from ' + one(q.min) + '% to ' + one(q.max) + '%.')
+  if (r.pass !== null) parts.push(one(r.pass) + '% passed at 50% or above.')
+  if (r.items && r.items.length) {
+    const gradedItems = r.items.filter(i => i.graded > 0)
+    if (gradedItems.length) {
+      const avgRate = gradedItems.reduce((a, i) => a + (r.students ? (100 * i.graded) / r.students : 0), 0) / gradedItems.length
+      parts.push('Submissions averaged ' + one(avgRate) + '% across the ' + gradedItems.length + ' graded ' + (gradedItems.length === 1 ? 'item' : 'items') + '.')
+    }
+  }
+  if (r.attendance !== null) parts.push('Attendance averaged ' + one(r.attendance) + '%' + (r.lectures !== null ? ' over ' + r.lectures + ' lectures' : '') + '.')
+  if (s) parts.push('On the student evaluation the instructor scored ' + evalTxt(s.overall, s.scale).replace(' / 5', '').replace('%', '') + ' out of ' + (s.scale === 5 ? '5' : '100') + ' overall, from ' + (s.responses ?? '-') + ' responses.')
+  out.push(SECT('Summary', pal), { text: parts.join(' '), fontSize: 8.8, color: pal.ink, alignment: 'justify', lineHeight: 1.25 })
+
+  out.push(SECT('Key figures', pal), keyFigures(r, pal))
+
+  out.push(SECT('Grade distribution', pal), distributionTable(r, pal))
+
+  if (r.items) out.push(SECT('Assessments and submission', pal), itemsTable(r, pal))
+
+  out.push(contentAndSurvey(r, pal))
+
+  out.push({
+    text: 'Pass is 50% or above. Percent so far is the grade over the weight graded to date. † Entered by the instructor; every other figure is computed from the export when the report is generated.',
+    fontSize: 6.8, color: pal.mute, margin: [0, 6, 0, 0] as [number, number, number, number],
+  })
+  return out
+}
+
+const footerFor = (label: string, pal: Palette) => (current: number, total: number) => ({
+  margin: [42, 0, 42, 0],
+  stack: [
+    { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 511, y2: 0, lineWidth: 0.5, lineColor: pal.accent }] },
+    {
+      columns: [
+        { text: label, fontSize: 7, color: pal.mute },
+        { text: 'Page ' + current + ' of ' + total, fontSize: 7, color: pal.mute, alignment: 'right' },
+      ],
+      margin: [0, 4, 0, 0] as [number, number, number, number],
+    },
+  ],
+})
+
+export function reportDocDef(rows: ReportRow[], pal: Palette = themePalette()) {
+  const content: unknown[] = []
+  rows.forEach((r, i) => {
+    if (i) content.push({ text: '', pageBreak: 'before' })
+    content.push(...pageOf(r, pal))
+  })
+  const first = rows[0]
+  return {
+    pageSize: 'A4',
+    pageMargins: [42, 40, 42, 36],
+    defaultStyle: { font: 'PTSerif', fontSize: 10, color: pal.ink },
+    footer: footerFor(first ? ['Course Report', [first.code, first.name].filter(Boolean).join(' '), first.term].filter(Boolean).join('  ·  ') : 'Course Report', pal),
+    content,
+  }
+}
+
+export type SavedPdf = { url: string; name: string; kb: number }
+
+// Build the bytes first, then hand them to the browser as a download, the same way the
+// dashboard's own generator does. The link that comes back is the way out on a phone whose
+// browser ignores the download attribute: it opens the same file where it can be saved.
+async function saveDef(def: unknown, filename: string): Promise<SavedPdf> {
+  const pdf = await ensurePdf()
+  const printer = pdf.createPdf(def)
+  const buffer = await new Promise<PdfBuffer>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('The PDF took too long to build. Try again.')), 30000)
+    try {
+      const pending = printer.getBuffer(
+        (b: PdfBuffer) => { clearTimeout(timer); resolve(b) },
+        (e: unknown) => { clearTimeout(timer); reject(e instanceof Error ? e : new Error('The PDF could not be built.')) },
+      )
+      if (pending && typeof (pending as Promise<PdfBuffer>).then === 'function') (pending as Promise<PdfBuffer>).then(b => { clearTimeout(timer); resolve(b) }, e => { clearTimeout(timer); reject(e) })
+    } catch (e) { clearTimeout(timer); reject(e as Error) }
+  })
+  const size = (buffer as ArrayBuffer).byteLength ?? (buffer as Uint8Array).length ?? 0
+  if (!size) throw new Error('The PDF came back empty.')
+  const blob = new Blob([buffer as BlobPart], { type: 'application/pdf' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.append(a)
+  a.click()
+  a.remove()
+  return { url, name: filename, kb: Math.round(size / 1024) }
+}
+
+async function download(rows: ReportRow[], filename: string): Promise<SavedPdf> {
+  return saveDef(reportDocDef(rows), filename)
+}
+
+// ---------- shared bits ----------
+function FigureCard({ label, value, unit, manual, exportValue, onEdit }: {
+  label: string; value: number | null; unit?: string; manual: boolean; exportValue: number | null; onEdit: () => void
+}) {
+  const note = exportValue === null
+    ? 'No figure in the export'
+    : manual ? 'Export says ' + one(exportValue) + (unit || '') : 'From the export'
+  return <button type="button" className={'rptfig' + (manual ? ' is-manual' : '')} onClick={onEdit} aria-label={label + ' ' + (manual ? 'Manual ' : '') + (value === null ? 'not set' : one(value) + (unit || '')) + '. ' + note}>
+    <span className="rptfig-h"><span>{label}</span>{manual && <i className="rptchip">Manual</i>}<svg className="rptpen" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg></span>
+    <b>{value === null ? '-' : one(value)}<em>{value === null ? '' : (unit || '')}</em></b>
+    <small>{note}</small>
+  </button>
+}
+
+function SurveyCard({ survey, onParsed, onClear }: { survey: Survey | null; onParsed: (s: Survey) => void; onClear: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const take = async (f: File) => {
+    setErr(''); setBusy(true)
+    try { const s = await readEvaluation(await f.arrayBuffer()); onParsed({ ...s, file: f.name }) }
+    catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
+  return <div className="surv">
+    <div className="survhead"><h3>Course Evaluation</h3>{survey ? <span className="muted">{survey.file}</span> : <span className="rptchip quiet">No file yet</span>}</div>
+    {!survey ? <>
+      <label className="survdrop">
+        <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e => { const f = e.target.files?.[0]; if (f) void take(f) }} />
+        <b>{busy ? 'Reading the file...' : 'Upload the course evaluation'}</b>
+        <span className="muted">The evaluation export from the university system, Sheet1. The report reads the question means and the response count from it.</span>
+        <span className="small">Choose file</span>
+      </label>
+      {err && <p className="err">{err}</p>}
+    </> : <>
+      <div className="survgrid">
+        <div><small>Overall instructor</small><b>{evalTxt(survey.overall, survey.scale)}</b></div>
+        <div><small>Instructor questions</small><b>{evalTxt(survey.instructorMean, survey.scale)}</b></div>
+        <div><small>Course mean</small><b>{evalTxt(survey.courseMean, survey.scale)}</b></div>
+        <div><small>Responses</small><b>{survey.responses ?? '-'}</b></div>
+      </div>
+      <div className="survfoot">
+        {survey.questions.length > 0 && <button className="small ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide details' : 'View details'}</button>}
+        <button className="small ghost" onClick={onClear}>Remove the file</button>
+      </div>
+      {open && <ul className="survq">{survey.questions.map((q, i) => <li key={i}><span>{q.q}</span><b>{evalTxt(q.mean, survey.scale)}</b></li>)}</ul>}
+    </>}
+  </div>
+}
+
+// ---------- the course report ----------
+export function CourseReport({ id, onBack }: { id: number; onBack: () => void }) {
+  const [course, setCourse] = useState<CourseRow | undefined>()
+  const [terms, setTerms] = useState<string[]>([])
+  const [term, setTerm] = useState<string>('')
+  const [o, setO] = useState<Overview | null>(null)
+  const [items, setItems] = useState<Assessment[] | null>(null)
+  const [instructor, setInstructor] = useState('')
+  const [saved, setSaved] = useState<Saved>({ manual: {} })
+  const [editing, setEditing] = useState<FigureKey | null>(null)
+  const [draft, setDraft] = useState('')
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    api.teacherCourses().then(l => {
+      const c = l.find(x => x.id === id)
+      setCourse(c)
+      setTerms(Array.from(new Set(l.map(x => x.term).filter(Boolean))))
+      // the report belongs to this course: its own term, or none, never the previous course's
+      setTerm(c?.term || '')
+    }).catch(() => {})
+    api.teacherOverview(id).then(ov => {
+      setO(ov)
+      const first = ov.students[0]
+      if (first) api.teacherViewAs(id, first.student_id).then(v => { setItems(v.assessments); setInstructor(v.course.instructor || '') }).catch(() => setItems([]))
+      else setItems([])
+    }).catch(() => setO({ q1: 0, median: 0, q3: 0, students: [] }))
+  }, [id])
+
+  useEffect(() => { if (term) setSaved(readSaved(id, term)) }, [id, term])
+
+  const f = useMemo(() => figuresOf(o), [o])
+  const store = (next: Saved) => { setSaved(next); writeSaved(id, term, next) }
+  const value = (k: FigureKey): number | null => saved.manual[k] ?? (k === 'mean' ? f.mean : k === 'pass' ? f.pass : k === 'attendance' ? f.attendance : f.lectures)
+  const exportOf = (k: FigureKey): number | null => k === 'mean' ? f.mean : k === 'pass' ? f.pass : k === 'attendance' ? f.attendance : f.lectures
+  const manualCount = (Object.keys(saved.manual) as FigureKey[]).filter(k => saved.manual[k] !== null && saved.manual[k] !== undefined).length
+
+  const mean = value('mean'), pass = value('pass'), attendance = value('attendance'), lectures = value('lectures')
+  const summary = [
+    f.students + ' students',
+    'mean ' + pctTxt(mean),
+    'pass rate ' + pctTxt(pass),
+  ].join(', ') + (attendance !== null && lectures !== null ? '. Attendance ' + one(attendance) + '% over ' + lectures + ' lectures.' : attendance !== null ? '. Attendance ' + one(attendance) + '%.' : '.')
+
+  const startEdit = (k: FigureKey) => { setEditing(k); const v = value(k); setDraft(v === null ? '' : String(v)); setMsg('') }
+  const commit = () => {
+    if (!editing) return
+    const raw = draft.trim()
+    if (raw === '') { const next = { ...saved, manual: { ...saved.manual } }; delete next.manual[editing]; store(next); setEditing(null); return }
+    const n = Number(raw.replace(',', '.'))
+    if (!isFinite(n) || n < 0) { setMsg('Enter a number.'); return }
+    if ((editing === 'mean' || editing === 'pass' || editing === 'attendance') && n > 100) { setMsg('A percentage is between 0 and 100.'); return }
+    store({ ...saved, manual: { ...saved.manual, [editing]: n } })
+    setEditing(null)
+  }
+  const resetToExport = (k: FigureKey) => { const next = { ...saved, manual: { ...saved.manual } }; delete next.manual[k]; store(next); setEditing(null) }
+
+  const row = (): ReportRow => ({
+    code: course?.code ?? '', name: course?.name ?? '', term, instructor,
+    students: f.students, graded: f.graded, mean, pass, attendance, lectures,
+    manual: (Object.keys(saved.manual) as FigureKey[]).filter(k => saved.manual[k] !== null && saved.manual[k] !== undefined),
+    pcts: f.pcts,
+    items: (items ?? []).filter(i => !i.is_bonus).map(i => ({
+      name: i.name,
+      weight: i.max_points,
+      graded: i.graded_count,
+      mean: i.class_average_points !== null && i.max_points ? (100 * i.class_average_points) / i.max_points : null,
+    })),
+    survey: saved.survey ?? null,
+  })
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [pdfLink, setPdfLink] = useState<SavedPdf | null>(null)
+  const getPdf = async () => {
+    setPdfBusy(true); setMsg('')
+    try { setPdfLink(await download([row()], 'Course report ' + (course?.code ?? '') + ' ' + (term || 'no term') + '.pdf')) }
+    catch (e) { setMsg((e as Error).message); setPdfLink(null) } finally { setPdfBusy(false) }
+  }
+
+  const label: Record<FigureKey, string> = { mean: 'Mean', pass: 'Pass rate', attendance: 'Attendance', lectures: 'Lectures held' }
+  const unit = (k: FigureKey) => k === 'lectures' ? '' : '%'
+  const editingTitle = editing ? label[editing] : ''
+
+  return <main className="wide rpt">
+    <button className="link" onClick={onBack}>← {course ? course.code : 'Course'}</button>
+    <div className="rpthead">
+      <h1>{course?.name ?? 'Course'}</h1>
+      {course && <span className="rptcode">{course.code}</span>}
+      <span className="expbadge">Experimental</span>
+      <p className="muted">{[term, instructor, f.students ? f.students + ' students' : ''].filter(Boolean).join(' · ')}</p>
+    </div>
+    <div className="rptctl">
+      <select aria-label="Term" value={term} onChange={e => setTerm(e.target.value)}>
+        {[term, ...terms.filter(t => t !== term)].map(t => <option key={t} value={t}>{t || 'No term'}</option>)}
+      </select>
+      <button className="primary rptpdf" disabled={pdfBusy} onClick={() => void getPdf()}>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        {pdfBusy ? 'Preparing...' : 'Download PDF'}
+      </button>
+    </div>
+    {pdfLink && <p className="rptdl muted">The PDF is ready ({pdfLink.kb} KB). If your phone did not save it, <a href={pdfLink.url} download={pdfLink.name} target="_blank" rel="noopener">open the PDF</a> and save it from there.</p>}
+
+    <section className="panel rptsum">
+      <div className="rpth"><h2>Summary</h2><span className="muted">Generated {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</span></div>
+      <p>{summary}</p>
+    </section>
+
+    <section className="panel">
+      <div className="rpth"><h3>Key figures</h3><span className="muted">{manualCount} of 4 manual</span></div>
+      <div className="figgrid">
+        {(['mean', 'attendance', 'pass', 'lectures'] as FigureKey[]).map(k => <FigureCard key={k} label={label[k]} value={value(k)} unit={unit(k)}
+          manual={saved.manual[k] !== null && saved.manual[k] !== undefined} exportValue={exportOf(k)} onEdit={() => startEdit(k)} />)}
+      </div>
+      {editing && <div className="figedit" role="dialog" aria-label={'Edit ' + editingTitle}>
+        <div className="figedit-h"><b>{editingTitle}</b>{saved.manual[editing] !== null && saved.manual[editing] !== undefined && <i className="rptchip">Manual</i>}
+          <button className="figedit-x" aria-label="Close" onClick={() => setEditing(null)}>×</button></div>
+        <div className="figedit-row">
+          <input inputMode="decimal" aria-label={editingTitle} value={draft} onChange={e => { setDraft(e.target.value); setMsg('') }} autoFocus />
+          {editing !== 'lectures' && <span className="figedit-u">%</span>}
+          <button className="small" onClick={commit}>Save</button>
+          <button className="small ghost" onClick={() => setEditing(null)}>Cancel</button>
+        </div>
+        <p className="muted figedit-note">
+          {exportOf(editing) === null
+            ? 'The export has no figure for this. What you type is what the report and the PDF print.'
+            : 'The export gives ' + one(exportOf(editing) as number) + (unit(editing) || '') + '. Your figure replaces it everywhere the report prints it, the PDF included.'}
+        </p>
+        {exportOf(editing) !== null && saved.manual[editing] !== null && saved.manual[editing] !== undefined &&
+          <button className="figedit-reset" onClick={() => resetToExport(editing)}>Use export value ({one(exportOf(editing) as number)}{unit(editing)})</button>}
+        {msg && <p className="err">{msg}</p>}
+      </div>}
+    </section>
+
+    <section className="panel">
+      <div className="rpth"><h3>Grade distribution</h3><span className="muted">Percent so far</span></div>
+      {f.graded === 0 ? <p className="muted">No grades in this course yet.</p> : <>
+        <HistChart pct={(o?.students ?? []).map(s => s.percent_so_far).filter((v): v is number => v !== null)} mine={null} xLabel="Percent so far" title="" tall />
+        {f.quart && <div className="rptq"><span>Q1 <b>{one(f.quart.q1)}</b></span><span>Median <b>{one(f.quart.med)}</b></span><span>Q3 <b>{one(f.quart.q3)}</b></span></div>}
+      </>}
+    </section>
+
+    <section className="panel">
+      <div className="rpth"><h3>Submission rates</h3><span className="muted">{subTitle(items, f.students)}</span></div>
+      {items === null ? <p className="muted">Loading...</p> : items.filter(i => !i.is_bonus).length === 0 ? <p className="muted">No assessments in this course.</p> :
+        <ul className="subs">{items.filter(i => !i.is_bonus).map(i => {
+          const pct = f.students ? Math.round((1000 * i.graded_count) / f.students) / 10 : 0
+          return <li key={i.id}>
+            <span className="subs-n">{i.name}</span>
+            <span className="subs-t"><i style={{ width: Math.max(0, Math.min(100, pct)) + '%' }} /></span>
+            <em>{one(pct)}% · {i.graded_count} of {f.students}</em>
+          </li>
+        })}</ul>}
+    </section>
+
+    <section className="panel">
+      <SurveyCard survey={saved.survey ?? null} onParsed={s => store({ ...saved, survey: s })}
+        onClear={() => store({ ...saved, survey: undefined })} />
+    </section>
+  </main>
+}
+
+function subTitle(items: Assessment[] | null, students: number) {
+  if (!items) return ''
+  const reg = items.filter(i => !i.is_bonus)
+  if (!reg.length || !students) return ''
+  const avg = reg.reduce((t, i) => t + i.graded_count, 0) / (reg.length * students) * 100
+  return reg.length + (reg.length === 1 ? ' item · ' : ' items · ') + one(avg) + '% average'
+}
+
+// ---------- term reports ----------
+export function TermReports({ onBack }: { onBack: () => void }) {
+  const [courses, setCourses] = useState<CourseRow[] | null>(null)
+  const [term, setTerm] = useState('')
+  const [data, setData] = useState<Record<number, Figures>>({})
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    api.teacherCourses().then(l => {
+      setCourses(l)
+      const terms = sortTerms(l.map(c => c.term)).filter(Boolean)
+      setTerm(t => t || terms[0] || '')
+    }).catch(() => setCourses([]))
+  }, [])
+
+  // a file whose name carries no term is its own group: it is never listed under another term, and
+  // it stays reachable from the picker as "No term" instead of disappearing
+  const termOptions = useMemo(() => {
+    const real = sortTerms((courses ?? []).map(c => c.term)).filter(Boolean)
+    return (courses ?? []).some(c => !c.term) ? [...real, ''] : real
+  }, [courses])
+  const inTerm = useMemo(() => (courses ?? []).filter(c => (c.term || '') === term), [courses, term])
+  useEffect(() => {
+    let live = true
+    if (!inTerm.length) { setData({}); return }
+    setBusy(true)
+    Promise.all(inTerm.map(c => api.teacherOverview(c.id).then(ov => [c.id, figuresOf(ov)] as const).catch(() => [c.id, figuresOf(null)] as const)))
+      .then(pairs => { if (live) { setData(Object.fromEntries(pairs)); setBusy(false) } })
+    return () => { live = false }
+  }, [inTerm])
+
+  const rows = (): ReportRow[] => inTerm.map(c => {
+    const f = data[c.id] ?? figuresOf(null)
+    const saved = readSaved(c.id, term)
+    return {
+      code: c.code, name: c.name, term: c.term, instructor: '', students: f.students, graded: f.graded,
+      mean: saved.manual.mean ?? f.mean, pass: saved.manual.pass ?? f.pass,
+      attendance: saved.manual.attendance ?? null, lectures: saved.manual.lectures ?? null,
+      manual: (Object.keys(saved.manual) as FigureKey[]).filter(k => saved.manual[k] !== null && saved.manual[k] !== undefined),
+      pcts: f.pcts,
+      items: null,
+      survey: saved.survey ?? null,
+    }
+  })
+
+  const [pdfLink, setPdfLink] = useState<SavedPdf | null>(null)
+  const get = async (one?: ReportRow) => {
+    setBusy(true); setMsg('')
+    try {
+      const list = one ? [one] : rows()
+      if (!list.length) { setMsg('No courses in this term.'); return }
+      setPdfLink(await download(list, (one ? 'Course report ' : 'Term reports ') + (term || 'no term') + '.pdf'))
+    } catch (e) { setMsg((e as Error).message); setPdfLink(null) } finally { setBusy(false) }
+  }
+
+  return <main className="wide rpt">
+    <button className="link" onClick={onBack}>← Courses</button>
+    <div className="rpthead"><h1>Term Reports</h1><p className="muted">Every course you teach this term, with the figures the report prints.</p></div>
+    <div className="rptctl">
+      <select aria-label="Term" value={term} onChange={e => setTerm(e.target.value)}>
+        {termOptions.map(t => <option key={t} value={t}>{t || 'No term'}</option>)}
+      </select>
+      <button className="primary rptpdf" disabled={busy || !inTerm.length} onClick={() => void get()}>{busy ? 'Preparing...' : 'Download all (PDF)'}</button>
+    </div>
+    {pdfLink && <p className="rptdl muted">The PDF is ready ({pdfLink.kb} KB). If your phone did not save it, <a href={pdfLink.url} download={pdfLink.name} target="_blank" rel="noopener">open the PDF</a> and save it from there.</p>}
+    {courses === null ? <p className="muted">Loading...</p> : inTerm.length === 0 ? <p className="muted">No courses in this term.</p> :
+      <section className="panel"><table className="rpttable">
+        <thead><tr><th>Course</th><th>Students</th><th>Mean</th><th>Pass rate</th><th>Attendance</th><th>Lectures</th><th /></tr></thead>
+        <tbody>{inTerm.map(c => {
+          const f = data[c.id] ?? figuresOf(null)
+          const saved = readSaved(c.id, term)
+          const mean = saved.manual.mean ?? f.mean, pass = saved.manual.pass ?? f.pass
+          const att = saved.manual.attendance ?? null, lec = saved.manual.lectures ?? null
+          return <tr key={c.id}>
+            <td><b>{c.code}</b> <span className="muted">{c.name}</span></td>
+            <td>{f.students}</td>
+            <td>{pctTxt(mean)}</td>
+            <td>{pctTxt(pass)}</td>
+            <td>{att === null ? '-' : one(att) + '%'}</td>
+            <td>{lec === null ? '-' : lec}</td>
+            <td><button className="small ghost" onClick={() => void get({ code: c.code, name: c.name, term: c.term, instructor: '', students: f.students, graded: f.graded, mean, pass, attendance: att, lectures: lec, manual: (Object.keys(saved.manual) as FigureKey[]).filter(k => saved.manual[k] !== null && saved.manual[k] !== undefined), pcts: f.pcts, items: null, survey: saved.survey ?? null })}>PDF</button></td>
+          </tr>
+        })}</tbody>
+      </table>
+      {msg && <p className="err">{msg}</p>}
+      </section>}
+  </main>
+}
+
+// ---------- the semester report ----------
+// One page for the whole term: the same design language as the course report, with the figures
+// pooled across every course in the term and the change against the term before it.
+export type SemCourse = { id: number; code: string; name: string; students: number; mean: number | null; pass: number | null; evalMean: number | null; row: ReportRow }
+export type SemData = { term: string; courses: SemCourse[]; pcts: number[]; students: number; mean: number | null; pass: number | null; evalMean: number | null }
+
+export async function semesterData(term: string, all: CourseRow[]): Promise<SemData> {
+  const list = all.filter(c => c.term === term)
+  const ovs = await Promise.all(list.map(c => api.teacherOverview(c.id).catch(() => null)))
+  // the course pages in the bundle print the assessments, so each course also needs its items
+  const views = await Promise.all(list.map((c, i) => {
+    const first = ovs[i]?.students?.[0]
+    return first ? api.teacherViewAs(c.id, first.student_id).catch(() => null) : Promise.resolve(null)
+  }))
+  const courses: SemCourse[] = list.map((c, i) => {
+    const f = figuresOf(ovs[i])
+    const saved = readSaved(c.id, term)
+    const sv = saved.survey
+    const assessments = (views[i]?.assessments ?? []).filter(a => !a.is_bonus)
+    const row: ReportRow = {
+      code: c.code, name: c.name, term: c.term, instructor: views[i]?.course.instructor || '',
+      students: f.students, graded: f.graded,
+      mean: saved.manual.mean ?? f.mean, pass: saved.manual.pass ?? f.pass,
+      attendance: saved.manual.attendance ?? null, lectures: saved.manual.lectures ?? null,
+      manual: (Object.keys(saved.manual) as FigureKey[]).filter(k => saved.manual[k] !== null && saved.manual[k] !== undefined),
+      pcts: f.pcts,
+      items: assessments.map(a => ({
+        name: a.name,
+        weight: a.max_points,
+        graded: a.graded_count,
+        mean: a.class_average_points !== null && a.max_points ? (100 * a.class_average_points) / a.max_points : null,
+      })),
+      survey: sv ?? null,
+    }
+    return { id: c.id, code: c.code, name: c.name, students: f.students, mean: f.mean, pass: f.pass, evalMean: sv?.overall ?? null, row }
+  })
+  const pcts = ovs.flatMap(o => (o?.students ?? []).map(x => x.percent_so_far).filter((v): v is number => v !== null))
+  const evals = courses.map(c => c.evalMean).filter((v): v is number => v !== null)
+  return {
+    term, courses, pcts,
+    students: courses.reduce((a, c) => a + c.students, 0),
+    mean: meanOf(pcts),
+    pass: pcts.length ? (100 * pcts.filter(v => v >= 50).length) / pcts.length : null,
+    evalMean: meanOf(evals),
+  }
+}
+
+export const delta = (now: number | null, before: number | null | undefined): number | null =>
+  now === null || before === null || before === undefined ? null : now - before
+
+function arrowCell(change: number | null, suffix: string, pal: Palette) {
+  if (change === null) return { text: 'first term', fontSize: 6.6, color: pal.mute }
+  const up = change >= 0
+  // the arrow is drawn, not typed: the report font carries no triangle glyphs and
+  // pdfMake's polygon canvas does not print, so the triangle is a stack of thin rects
+  const W = 6.4
+  const H = 5.2
+  const steps = 6
+  const sh = H / steps
+  const sw = W / steps
+  const rects = []
+  for (let i = 0; i < steps; i++) {
+    const w = up ? sw * (i + 1) : sw * (steps - i)
+    rects.push({ type: 'rect', x: (W - w) / 2, y: i * sh, w, h: sh + 0.12, color: pal.accent })
+  }
+  return {
+    columns: [
+      { width: 8, canvas: rects },
+      { text: (up ? '+' : '-') + one(Math.abs(change)) + suffix, fontSize: 6.6, color: pal.accent },
+    ],
+  }
+}
+
+function semesterPage(d: SemData, prev: SemData | null, pal: Palette): unknown[] {
+  const prepared = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })
+  const q = quart(d.pcts)
+  const out: unknown[] = [
+    {
+      columns: [
+        { width: '*', stack: [
+          { text: 'SCHOOL OF MATHEMATICAL AND COMPUTATIONAL SCIENCES', fontSize: 7, bold: true, color: pal.accent, characterSpacing: 1.1 },
+          { text: 'Semester Report', fontSize: 24, bold: true, color: pal.ink, margin: [0, 2, 0, 1] as [number, number, number, number] },
+          { text: d.term, fontSize: 11.5, bold: true, color: pal.ink },
+        ] },
+        { width: 150, stack: [
+          { text: 'Prepared ' + prepared, fontSize: 8.4, color: pal.mute, alignment: 'right' },
+          { text: d.courses.length + (d.courses.length === 1 ? ' course · ' : ' courses · ') + d.students + ' students', fontSize: 8.4, color: pal.mute, alignment: 'right', margin: [0, 2, 0, 0] as [number, number, number, number] },
+        ] },
+      ],
+    },
+    rule(pal, 1.1, 8, 2),
+  ]
+
+  const parts: string[] = []
+  const lead = sentence(d.students) + ' across ' + d.courses.length + (d.courses.length === 1 ? ' course' : ' courses') + ', with a term mean of ' + pctTxt(d.mean) + (q ? ' and a median of ' + one(q.med) + '%' : '') + '.'
+  parts.push(lead.charAt(0).toUpperCase() + lead.slice(1))
+  if (d.pass !== null) parts.push(one(d.pass) + '% passed at 50% or above.')
+  if (d.evalMean !== null) parts.push('Courses scored ' + evalTxt(d.evalMean, 5) + ' on the student evaluation.')
+  if (prev) parts.push('Against ' + prev.term + ', the term mean is ' + (delta(d.mean, prev.mean) !== null ? (delta(d.mean, prev.mean)! >= 0 ? 'up ' : 'down ') + one(Math.abs(delta(d.mean, prev.mean)!)) + ' points' : 'not comparable') + '.')
+  out.push(SECT('Summary', pal), { text: parts.join(' '), fontSize: 8.8, color: pal.ink, alignment: 'justify', lineHeight: 1.25 })
+
+  // one row of four figures, each with its change against the term before
+  const figs: [string, string, number | null, string][] = [
+    ['Courses', String(d.courses.length), prev ? d.courses.length - prev.courses.length : null, ''],
+    ['Students', String(d.students), delta(d.students, prev?.students), ''],
+    ['Term mean', pctTxt(d.mean), delta(d.mean, prev?.mean ?? null), ' pts'],
+    ['Pass rate', pctTxt(d.pass), delta(d.pass, prev?.pass ?? null), ' pts'],
+  ]
+  const figCell = (label: string, value: string, change: number | null, suffix: string) => ({
+    stack: [
+      { text: label.toUpperCase(), fontSize: 6.2, bold: true, color: pal.mute, characterSpacing: 0.3 },
+      { text: value, fontSize: 12.5, bold: true, color: pal.ink, margin: [0, 2, 0, 1] as [number, number, number, number] },
+      arrowCell(change, suffix, pal),
+    ],
+    margin: [5, 4, 5, 4] as [number, number, number, number],
+  })
+  out.push(SECT('Key figures', pal), {
+    table: { widths: ['*', '*', '*', '*'], body: [figs.map(f => figCell(f[0], f[1], f[2], f[3]))] },
+    layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => pal.line, vLineColor: () => pal.line, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 },
+  })
+
+  // courses
+  const head = ['Course', 'Students', 'Mean', 'Pass rate', 'Evaluation'].map((t, i) => ({
+    text: t.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute, alignment: i === 0 ? 'left' as const : 'right' as const, characterSpacing: 0.5,
+  }))
+  const rows = d.courses.map(c => [
+    { text: [{ text: c.code + '  ', bold: true, color: pal.ink }, { text: c.name, color: pal.ink }], fontSize: 8.6 },
+    { text: String(c.students), fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
+    { text: pctTxt(c.mean), fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
+    { text: pctTxt(c.pass), fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
+    { text: c.evalMean === null ? '-' : evalTxt(c.evalMean, 5), fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
+  ])
+  const total = [
+    { text: 'Term', fontSize: 8.8, bold: true, color: pal.accent },
+    { text: String(d.students), fontSize: 8.8, bold: true, alignment: 'right' as const, color: pal.accent },
+    { text: pctTxt(d.mean), fontSize: 8.8, bold: true, alignment: 'right' as const, color: pal.accent },
+    { text: pctTxt(d.pass), fontSize: 8.8, bold: true, alignment: 'right' as const, color: pal.accent },
+    { text: d.evalMean === null ? '-' : evalTxt(d.evalMean, 5), fontSize: 8.8, bold: true, alignment: 'right' as const, color: pal.accent },
+  ]
+  out.push(SECT('Courses', pal), {
+    table: { headerRows: 1, widths: ['*', 54, 46, 54, 62], body: [head, ...rows, total] },
+    layout: { hLineWidth: (i: number) => i === 0 ? 0 : (i === 1 ? 0.6 : 0.3), vLineWidth: () => 0, hLineColor: (i: number) => i === 1 ? pal.accent : pal.line, paddingTop: () => 1.8, paddingBottom: () => 1.8, paddingLeft: () => 0, paddingRight: () => 0 },
+  })
+
+  // one distribution for the whole term
+  out.push(SECT('Grade distribution', pal), distributionTable({ ...({ pcts: d.pcts } as unknown as ReportRow) }, pal, 9.4))
+  const qq = quart(d.pcts)
+  out.push({
+    text: 'Percent so far · ' + d.pcts.length + ' of ' + d.students + ' students graded' + (qq ? ' · Q1 ' + one(qq.q1) + ' · median ' + one(qq.med) + ' · Q3 ' + one(qq.q3) : ''),
+    fontSize: 7.5, color: pal.mute, margin: [0, 4, 0, 0] as [number, number, number, number],
+  })
+
+  // closing line: the two ends of the term and the change on the one before
+  const withMean = d.courses.filter(c => c.mean !== null).sort((a, b) => (b.mean as number) - (a.mean as number))
+  const closing: string[] = []
+  if (withMean.length) {
+    const hi = withMean[0], lo = withMean[withMean.length - 1]
+    closing.push('Highest mean: ' + hi.code + ' ' + hi.name + ' at ' + pctTxt(hi.mean) + '.')
+    if (withMean.length > 1) closing.push('Lowest: ' + lo.code + ' ' + lo.name + ' at ' + pctTxt(lo.mean) + '.')
+  }
+  const dm = delta(d.mean, prev?.mean ?? null)
+  if (dm !== null) closing.push('The term mean is ' + (dm >= 0 ? 'up ' : 'down ') + one(Math.abs(dm)) + ' points on ' + prev!.term + '.')
+  else if (prev) closing.push('No term mean to compare with ' + prev.term + '.')
+  if (closing.length) out.push(rule(pal, 0.5, 9, 4), { text: closing.join(' '), fontSize: 8.2, color: pal.ink })
+
+  out.push({
+    text: 'Pass is 50% or above. Percent so far is the grade over the weight graded to date. The evaluation column is the overall rating from each course\'s uploaded evaluation file.',
+    fontSize: 6.8, color: pal.mute, margin: [0, 8, 0, 0] as [number, number, number, number],
+  })
+  return out
+}
+
+export function semesterDocDef(d: SemData, prev: SemData | null, rows: ReportRow[], pal: Palette = themePalette()) {
+  const content: unknown[] = semesterPage(d, prev, pal)
+  for (const r of rows) {
+    content.push({ text: '', pageBreak: 'before' })
+    content.push(...pageOf(r, pal))
+  }
+  return {
+    pageSize: 'A4',
+    pageMargins: [42, 40, 42, 36],
+    defaultStyle: { font: 'PTSerif', fontSize: 10, color: pal.ink },
+    footer: footerFor(['Semester Report', d.term].join('  ·  '), pal),
+    content,
+  }
+}
+
+export function SemesterReport({ onBack, onCourse }: { onBack: () => void; onCourse: (id: number) => void }) {
+  const [courses, setCourses] = useState<CourseRow[] | null>(null)
+  const [terms, setTerms] = useState<string[]>([])
+  const [term, setTerm] = useState('')
+  const [data, setData] = useState<SemData | null>(null)
+  const [prev, setPrev] = useState<SemData | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [link, setLink] = useState<SavedPdf | null>(null)
+  const [oneBusy, setOneBusy] = useState<number | null>(null)
+  const [oneLink, setOneLink] = useState<SavedPdf | null>(null)
+
+  useEffect(() => {
+    api.teacherCourses().then(l => {
+      setCourses(l)
+      const real = sortTerms(l.map(c => c.term)).filter(Boolean)
+      const ts = l.some(c => !c.term) ? [...real, ''] : real
+      setTerms(ts)
+      setTerm(t => t || ts[0] || '')
+    }).catch(() => setCourses([]))
+  }, [])
+
+  useEffect(() => {
+    let live = true
+    if (!courses) return
+    setBusy(true)
+    const i = terms.indexOf(term)
+    Promise.all([semesterData(term, courses), i >= 0 && terms[i + 1] ? semesterData(terms[i + 1], courses) : Promise.resolve(null)])
+      .then(([now, before]) => { if (live) { setData(now); setPrev(before) } })
+      .catch(() => { if (live) { setData(null); setPrev(null) } })
+      .finally(() => { if (live) setBusy(false) })
+    return () => { live = false }
+  }, [courses, term, terms])
+
+  const get = async () => {
+    if (!data) return
+    setBusy(true); setMsg('')
+    try { setLink(await saveDef(semesterDocDef(data, prev, data.courses.map(c => c.row)), 'Semester report ' + (data.term || 'no term') + '.pdf')) }
+    catch (e) { setMsg((e as Error).message); setLink(null) } finally { setBusy(false) }
+  }
+
+  // one course on its own, straight out of the term: the same page the bundle prints for it
+  const oneCourse = async (c: SemCourse) => {
+    setOneBusy(c.id); setMsg(''); setOneLink(null)
+    try { setOneLink(await saveDef(reportDocDef([c.row]), 'Course report ' + c.code + '.pdf')) }
+    catch (e) { setMsg((e as Error).message) } finally { setOneBusy(null) }
+  }
+
+  const d = data
+  const dm = d ? delta(d.mean, prev?.mean ?? null) : null
+  const arrow = (v: number | null) => v === null ? '' : (v >= 0 ? '▲ ' : '▼ ') + one(Math.abs(v))
+
+  return <main className="wide rpt">
+    <button className="link" onClick={onBack}>← Courses</button>
+    <div className="rpthead"><h1>Semester Report</h1>{d && <span className="rptcode">{d.term}</span>}
+      <p className="muted">{d ? d.courses.length + (d.courses.length === 1 ? ' course' : ' courses') + ' · ' + d.students + ' students' : ' '}</p>
+    </div>
+    <div className="rptctl">
+      <select aria-label="Term" value={term} onChange={e => setTerm(e.target.value)}>
+        {terms.map(t => <option key={t} value={t}>{t || 'No term'}</option>)}
+      </select>
+      <button className="primary rptpdf" disabled={busy || !d} onClick={() => void get()}>
+        {busy ? 'Preparing...' : 'Download PDF'}
+      </button>
+    </div>
+    {link && <p className="rptdl muted">The PDF is ready ({link.kb} KB). If your phone did not save it, <a href={link.url} download={link.name} target="_blank" rel="noopener">open the PDF</a> and save it from there.</p>}
+    {msg && <p className="err">{msg}</p>}
+    {!d ? <p className="muted">Loading...</p> : <>
+      <section className="panel">
+        <div className="rpth"><h2>Summary</h2>{prev && <span className="muted">against {prev.term}</span>}</div>
+        <p>{sentence(d.students)} across {d.courses.length} {d.courses.length === 1 ? 'course' : 'courses'}, with a term mean of {pctTxt(d.mean)}{d.pass !== null ? ' and ' + one(d.pass) + '% passing at 50% or above' : ''}.{dm !== null ? ' The term mean is ' + (dm >= 0 ? 'up ' : 'down ') + one(Math.abs(dm)) + ' points on ' + (prev?.term ?? '') + '.' : ''}</p>
+      </section>
+      <section className="panel">
+        <div className="rpth"><h3>Key figures</h3></div>
+        <div className="figgrid">
+          <div className="rptfig"><span className="rptfig-h"><span>Courses</span></span><b>{d.courses.length}</b><small>{prev ? arrow(d.courses.length - prev.courses.length) : 'first term'}</small></div>
+          <div className="rptfig"><span className="rptfig-h"><span>Students</span></span><b>{d.students}</b><small>{arrow(delta(d.students, prev?.students))}</small></div>
+          <div className="rptfig"><span className="rptfig-h"><span>Term mean</span></span><b>{pctTxt(d.mean)}</b><small>{arrow(dm)}</small></div>
+          <div className="rptfig"><span className="rptfig-h"><span>Pass rate</span></span><b>{pctTxt(d.pass)}</b><small>{arrow(delta(d.pass, prev?.pass ?? null))}</small></div>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="rpth"><h3>Courses</h3><span className="muted">{d.term}</span></div>
+        <table className="rpttable">
+          <thead><tr><th>Course</th><th>Students</th><th>Mean</th><th>Pass rate</th><th>Evaluation</th></tr></thead>
+          <tbody>
+            {d.courses.map(c => <tr key={c.id}>
+              <td><b>{c.code}</b> <span className="muted">{c.name}</span></td>
+              <td>{c.students}</td>
+              <td>{pctTxt(c.mean)}</td>
+              <td>{pctTxt(c.pass)}</td>
+              <td>{c.evalMean === null ? '-' : evalTxt(c.evalMean, 5)}</td>
+            </tr>)}
+            <tr><td><b>Term</b></td><td><b>{d.students}</b></td><td><b>{pctTxt(d.mean)}</b></td><td><b>{pctTxt(d.pass)}</b></td><td><b>{d.evalMean === null ? '-' : evalTxt(d.evalMean, 5)}</b></td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section className="panel">
+        <div className="rpth"><h3>Grade distribution</h3><span className="muted">{d.pcts.length} of {d.students} graded</span></div>
+        <ul className="subs">{BAND_ROWS.map(([label, lo, hi]) => {
+          const n = d.pcts.filter(v => v >= lo && v < hi).length
+          const share = d.pcts.length ? (100 * n) / d.pcts.length : 0
+          return <li key={label}><span className="subs-n">{label}</span><span className="subs-t"><i style={{ width: share + '%' }} /></span><em>{n} · {one(share)}%</em></li>
+        })}</ul>
+      </section>
+      <section className="panel">
+        <div className="rpth"><h3>Term</h3></div>
+        <p>{(() => {
+          const m = d.courses.filter(c => c.mean !== null).sort((a, b) => (b.mean as number) - (a.mean as number))
+          if (!m.length) return 'No course means yet.'
+          const hi = m[0], lo = m[m.length - 1]
+          return 'Highest mean: ' + hi.code + ' ' + hi.name + ' at ' + pctTxt(hi.mean) + '.' + (m.length > 1 ? ' Lowest: ' + lo.code + ' ' + lo.name + ' at ' + pctTxt(lo.mean) + '.' : '') + (dm !== null ? ' The term mean is ' + (dm >= 0 ? 'up ' : 'down ') + one(Math.abs(dm)) + ' points on ' + (prev?.term ?? '') + '.' : '')
+        })()}</p>
+      </section>
+      <section className="panel">
+        <div className="rpth"><h3>One course at a time</h3><span className="muted">{d.term}</span></div>
+        <table className="rpttable">
+          <thead><tr><th>Course</th><th>Students</th><th>PDF</th></tr></thead>
+          <tbody>
+            {d.courses.map(c => <tr key={c.id}>
+              <td><button className="link courselink" onClick={() => onCourse(c.id)} title={'Open the ' + c.code + ' course report'}><b>{c.code}</b> <span className="muted">{c.name}</span></button></td>
+              <td>{c.students}</td>
+              <td style={{ textAlign: 'right' }}>
+                <button className="small" disabled={oneBusy !== null} onClick={() => void oneCourse(c)}>
+                  {oneBusy === c.id ? 'Preparing...' : 'Download'}
+                </button>
+              </td>
+            </tr>)}
+          </tbody>
+        </table>
+        <p className="muted" style={{ marginTop: 8, fontSize: 12 }}>Each one is that course's own Course Report page, without the rest of the term.</p>
+        {oneLink && <p className="rptdl muted">The PDF is ready ({oneLink.kb} KB). If your phone did not save it, <a href={oneLink.url} download={oneLink.name} target="_blank" rel="noopener">open the PDF</a> and save it from there.</p>}
+      </section>
+    </>}
+  </main>
+}
