@@ -230,6 +230,15 @@ button.primary{background:linear-gradient(180deg,#6f8a35,#4b6425);color:#fff}
 .uwho b{font-size:13px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .uwho small{font-size:11px;color:var(--mute)}
 .brand img.bcrest{height:40px;width:auto;border-radius:6px}
+/* Courses on the landing page are grouped by term: the term is a quiet label above its row, outside
+   the cards, and each row holds two courses. A term with one course keeps half the row and a smaller
+   card, so a lone course does not read as a full-width block. */
+.termblock{margin:0 0 20px}
+.termname{margin:0 0 8px;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.termgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card.course.lone{padding:14px 16px}
+.card.course.lone h2{font-size:16px}
+@media (max-width:760px){.termgrid{grid-template-columns:minmax(0,1fr)}.card.course.lone{padding:22px}}
 @media (max-width:480px){.brand img.bcrest{height:32px}.topicons{padding-inline-end:10px}.uwho{display:none}.hicon{width:36px;height:40px;font-size:19px}.gear.hicon{font-size:20px}.topicons{gap:0}.uchip{padding:4px}.brand{min-width:0}.brand span{overflow:hidden;text-overflow:ellipsis}}
 .mhead{padding:10px 14px 2px;font-size:14px}
 .nitem{padding:8px 14px 14px;font-size:14px;margin:0;color:var(--ink)}

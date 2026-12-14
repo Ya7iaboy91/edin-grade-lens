@@ -106,13 +106,13 @@ const HomeBtn = (_p: { onClick?: () => void }) => <button className="homebtn" on
 const ResourcesEmpty = () => <section className="panel resempty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" /><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" /></svg><h3>Resources</h3><p className="muted">Nothing here yet. Course resources will appear here soon.</p></section>
 const PersonIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 20c1.6-3.2 4.6-5 8-5s6.4 1.8 8 5" /></svg>
 const SearchIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="16.5" y1="16.5" x2="21" y2="21" /></svg>
-function Top({ onHome, extra }: { onHome: () => void; extra?: React.ReactNode }) {
+function Top({ onHome, extra, actions }: { onHome: () => void; extra?: React.ReactNode; actions?: React.ReactNode }) {
   const [menu, setMenu] = useState(false)
   useClose(menu, () => setMenu(false), '.gearwrap')
   const [railOpen, openRail] = useRailOpen()
   return <header className="top"><button className="navbtn" aria-expanded={railOpen} aria-controls="raildrawer" aria-label={railOpen ? 'Close the course menu' : 'Open the course menu'} onClick={() => openRail(!railOpen)}>
     <span className="navbars" aria-hidden="true"><i /><i /><i /></span>
-  </button><button className="brand" onClick={onHome}><img className="bcrest" src={edinLogo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons"><button className="coursefiles-btn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = '/survey' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
+  </button><button className="brand" onClick={onHome}><img className="bcrest" src={edinLogo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons">{actions}<button className="coursefiles-btn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = '/survey' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
     <button role="menuitem" onClick={() => { setMenu(false); location.hash = '/planner' }}>GPA Planner</button>
     </div>}</span></span></header>
 }
@@ -169,7 +169,7 @@ function AppInner() {
   if (sc.s === 'overview') return <TeacherOverview id={sc.id} tab={sc.tab} onTab={t => setSc({ s: 'overview', id: sc.id, tab: t })} onHome={home} onBack={() => setSc({ s: 'picker', role: 'teacher' })} onView={st => setSc({ s: 'course', role: 'teacher', id: sc.id, viewAs: st, fromTab: sc.tab })} />
   return <CourseScreen sc={sc} onTab={i => setSc({ ...sc, tab: i })} onHome={home} onBack={() => setSc({ s: 'overview', id: sc.id, tab: sc.fromTab })} />
   }
-  return <Frame key={ver} sc={sc} onHome={home} routeKey={routeKey(sc)} onSwipeBack={swipeBack}>{renderScreen()}</Frame>
+  return <Frame key={ver} sc={sc} onHome={home} onSemester={() => setSc({ s: 'semester' })} routeKey={routeKey(sc)} onSwipeBack={swipeBack}>{renderScreen()}</Frame>
 }
 
 // The course list is empty until a file is added, so this is the way in. The file is read in this
@@ -231,10 +231,18 @@ function Picker({ onHome, onPick, onSemester }: { onHome: () => void; onPick: (i
   const [cs, setCs] = useState<CourseRow[] | null>(coursesCache)
   const [listErr, setListErr] = useState(false); const [listTry, setListTry] = useState(0)
   useEffect(() => { setListErr(false); api.teacherCourses().then(c => { coursesCache = c; setCs(c) }).catch(() => { coursesCache = null; setCs(null); setListErr(true) }) }, [listTry])
-  return <><Shell onHome={onHome} home><div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h1 style={{ margin: 0 }}>Courses</h1><button className="small" onClick={onSemester}>Semester Report</button></div>
+  // Courses sit under the term they belong to, two to a row, so the terms read as separate blocks
+  // instead of one long grid. A term with a single course keeps half the row and a smaller card.
+  const terms: string[] = []
+  for (const c of cs ?? []) { const t = (c.term ?? '').trim() || 'No term'; if (!terms.includes(t)) terms.push(t) }
+  const byTerm = (t: string) => (cs ?? []).filter(c => ((c.term ?? '').trim() || 'No term') === t)
+  return <><Shell onHome={onHome} home><div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h1 style={{ margin: 0 }}>Courses</h1></div>
     {listErr && <p className="err" role="status">Could not load your courses. <button className="small" onClick={() => { setCs(null); setListTry(t => t + 1) }}>Try again</button></p>}
-    <div className="grid">{cs?.map(c => <button key={c.id} className="card course" onClick={() => onPick(c.id)}><small>{courseCode(c.name, c.code)}{c.term ? ' · ' + c.term : ''}</small><h2>{c.name}</h2>
-      <CourseStats id={c.id} /></button>)}</div>
+    {terms.map(t => <section key={t} className="termblock">
+      <h2 className="termname">{t}</h2>
+      <div className="grid termgrid">{byTerm(t).map(c => <button key={c.id} className={'card course' + (byTerm(t).length === 1 ? ' lone' : '')} onClick={() => onPick(c.id)}><small>{courseCode(c.name, c.code)}</small><h2>{c.name}</h2>
+        <CourseStats id={c.id} /></button>)}</div>
+    </section>)}
     {cs && cs.length === 0 && <CourseUpload />}
     <OverallAnalysis /></Shell></>
 }
@@ -903,7 +911,7 @@ function frameCfg(sc: Screen): { theme: string; home?: boolean; current?: number
     default: return null
   }
 }
-function Frame({ sc, onHome, routeKey, onSwipeBack, children }: { sc: Screen; onHome: () => void; routeKey: string; onSwipeBack: () => void; children: React.ReactNode }) {
+function Frame({ sc, onHome, onSemester, routeKey, onSwipeBack, children }: { sc: Screen; onHome: () => void; onSemester: () => void; routeKey: string; onSwipeBack: () => void; children: React.ReactNode }) {
   const cfg = frameCfg(sc)
   const box = useRef<HTMLDivElement | null>(null)
   const [who, setWho] = useState<string | null | undefined>(whoCache ?? undefined)
@@ -935,7 +943,7 @@ function Frame({ sc, onHome, routeKey, onSwipeBack, children }: { sc: Screen; on
   // place when you move between the dashboard and the generator, and only what is inside it
   // changes. The logo never leaves the page, so there is nothing to flash.
   const rail = <><SideBrand gen={cfg.tool === 'generator'} /><AllCoursesBtn onClick={onHome} /><div className="railsep" role="separator" />{cfg.tool === 'generator' ? <GenRail /> : cfg.current ? <CourseItems id={cfg.current} at={cfg.at} /> : <><RailCourses current={cfg.current} />{TOOLS_SECTION && <SideTools active={cfg.tool} />}</>}</>
-  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} /><aside className="siden">{rail}</aside><PhoneRail onHome={onHome}>{cfg.tool === 'generator' ? <GenRail /> : cfg.current ? <CourseItems id={cfg.current} at={cfg.at} /> : <RailCourses current={cfg.current} />}</PhoneRail>{children}</div>{edge}</FrameCtx.Provider>
+  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} actions={sc.s === 'picker' ? <button className="small" onClick={onSemester}>Semester Report</button> : undefined} /><aside className="siden">{rail}</aside><PhoneRail onHome={onHome}>{cfg.tool === 'generator' ? <GenRail /> : cfg.current ? <CourseItems id={cfg.current} at={cfg.at} /> : <RailCourses current={cfg.current} />}</PhoneRail>{children}</div>{edge}</FrameCtx.Provider>
 }
 
 // One graded item on its own, in the dashboard's own cards and bars: the class's numbers for that
@@ -1197,14 +1205,14 @@ function PhoneRail({ onHome, children }: { onHome: () => void; children: React.R
   </>
 }
 
-function Shell({ onHome, onBack, narrow, home, tool, children }: { onHome: () => void; onBack?: () => void; narrow?: boolean; home?: boolean; tool?: string; children: React.ReactNode }) {
+function Shell({ onHome, onBack, narrow, home, tool, actions, children }: { onHome: () => void; onBack?: () => void; narrow?: boolean; home?: boolean; tool?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   const [who, setWho] = useState<string | null | undefined>(whoCache ?? undefined)
   useEffect(() => { whoAmI().then(setWho).catch(() => setWho(null)) }, [])
   const known = who === 'instructor' || who === 'ta' || who === 'student'
   const fr = useContext(FrameCtx)
   if (fr) return fr.known ? <main className={'wide' + (narrow ? ' nr' : '')}>{children}</main> : <main className={narrow ? 'narrow' : undefined}>{children}</main>
-  if (!known) return <><Top onHome={onHome} /><main className={narrow ? 'narrow' : undefined}>{children}</main></>
-  return <div className="themed" data-theme="6"><Top onHome={onHome} /><aside className="siden"><SideBrand /><AllCoursesBtn onClick={onHome} /><div className="railsep" role="separator" />{TOOLS_SECTION && <SideTools active={tool} />}<RailCourses /></aside><PhoneRail onHome={onHome}><RailCourses /></PhoneRail>    <main className={'wide' + (narrow ? ' nr' : '')}>{children}</main></div>
+  if (!known) return <><Top onHome={onHome} actions={actions} /><main className={narrow ? 'narrow' : undefined}>{children}</main></>
+  return <div className="themed" data-theme="6"><Top onHome={onHome} actions={actions} /><aside className="siden"><SideBrand /><AllCoursesBtn onClick={onHome} /><div className="railsep" role="separator" />{TOOLS_SECTION && <SideTools active={tool} />}<RailCourses /></aside><PhoneRail onHome={onHome}><RailCourses /></PhoneRail>    <main className={'wide' + (narrow ? ' nr' : '')}>{children}</main></div>
 }
 
 // The Tools section of the side panel is hidden at the owner's request. The component, the routes
