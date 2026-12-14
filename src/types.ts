@@ -1,5 +1,5 @@
 export type CourseRow = { id: number; code: string; name: string; term: string; percent_so_far: number | null; rank: number; class_size: number }
-export type Assessment = { id: number; name: string; category: string; max_points: number; is_bonus: boolean; my_points: number | null; class_average_points: number | null; graded_count: number; weight: number | null }
+export type Assessment = { id: number; name: string; category: string; max_points: number; is_bonus: boolean; my_points: number | null; class_average_points: number | null; graded_count: number; weight: number | null; due_date?: string | null }
 export type CourseView = {
   course: { id: number; name: string; code: string; term: string; instructor: string; max_total: number; credit_hours?: number | null }
   points: number; graded_max: number; percent_so_far: number | null; rank: number; class_size: number

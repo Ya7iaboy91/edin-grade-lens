@@ -20,7 +20,7 @@ import { gradeOf } from './data/grade-scale'
 import type { Assessment, CourseRow, CourseScores, CourseView, ItemBins, ItemRank, ItemScored, Overview, TeacherRow } from './types'
 
 type Course = { id: number; file: string; code: string; name: string; term: string; instructor: string; max_total: number; cap_total: boolean; credit_hours: number | null; weighted: boolean }
-type Item = { id: number; course_id: number; name: string; category: string | null; max_points: number; is_bonus: boolean; weight: number | null; sort_order: number }
+type Item = { id: number; course_id: number; name: string; category: string | null; max_points: number; is_bonus: boolean; weight: number | null; due_date?: string | null; sort_order: number }
 type Student = { id: string; email: string; full_name: string }
 type Enrol = { student_id: string; course_id: number; group_name: string | null }
 type Score = { assessment_id: number; student_id: string; points: number }
@@ -104,6 +104,7 @@ function courseView(courseId: number, studentId: string): CourseView {
       class_average_points: vals.length >= 3 ? round(vals.reduce((t, s) => t + s.points, 0) / vals.length) : null,
       graded_count: vals.length,
       weight: it.weight,
+      due_date: it.due_date ?? null,
     }
   })
   return {
@@ -396,6 +397,16 @@ export const api = {
     return Promise.resolve({ id: stu.id, name: stu.full_name, email: stu.email, signed_up: true, code: null, courses })
   },
   saveCreditHours: (id: number, value: number | null) => post('credit-hours', { courseId: id, value }),
+  // the dashboard's own due date for one item: kept in the course's meta file beside the CSV, and
+  // read back from that file so the tile still shows it after a reload. A built copy has no reader,
+  // so the answer is null and the tile says the date is not in the file.
+  // undefined means the file could not be read at all (a built copy), so the caller keeps what it has
+  itemDue: async (id: number, courseName: string, item: string): Promise<string | null | undefined> => {
+    const meta = await readMeta(id, courseName)
+    if (!meta.read) return undefined
+    return meta.item_due[item] ?? null
+  },
+  saveItemDue: (id: number, courseName: string, item: string, date: string | null) => post('item-due', { courseId: id, courseName, item, date }),
   saveCourseName: (id: number, name: string, code: string) => post('course-rename', { courseId: id, name, code }),
   addStudent: (id: number, name: string, email?: string, group?: string) => post('enroll', { courseId: id, name, email, group }),
   removeStudents: (id: number, students: string[]) => post('unenroll', { courseId: id, students }),
@@ -413,6 +424,20 @@ export const api = {
 // src/data/courses.json. This copy has no dev server: it reads the CSV files added here and keeps
 // them in memory, so a change typed on screen cannot be written back, and the message says so.
 const NO_WRITER = 'This copy keeps your courses in the browser and cannot write files, so this change is not saved. Add a CSV to change the courses.'
+// What the course's meta file holds, when a dev server is there to read it. Never throws: a copy
+// without a writer answers with nothing, and the page shows the date as not set rather than failing.
+async function readMeta(id: number, courseName: string): Promise<{ read: boolean; item_due: Record<string, string>; credit_hours: number | null }> {
+  const empty = { read: false, item_due: {} as Record<string, string>, credit_hours: null }
+  try {
+    const res = await fetch('/api/meta?courseId=' + encodeURIComponent(String(id)) + '&course=' + encodeURIComponent(courseName))
+    const text = await res.text()
+    let json: any = null
+    try { json = JSON.parse(text) } catch { return empty }
+    if (!json || json.ok !== true) return empty
+    const map = json.item_due && typeof json.item_due === 'object' && !Array.isArray(json.item_due) ? json.item_due as Record<string, string> : {}
+    return { read: true, item_due: map, credit_hours: json.credit_hours ?? null }
+  } catch { return empty }
+}
 async function post(route: string, body: unknown): Promise<any> {
   let res: Response
   try {

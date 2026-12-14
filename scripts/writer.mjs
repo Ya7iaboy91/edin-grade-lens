@@ -78,7 +78,9 @@ function withRollback(file, change) {
 // a file someone edited by hand should not come back reformatted after one save.
 function setJsonField(raw, key, value) {
   const lit = JSON.stringify(value)
-  const re = new RegExp('("' + key + '"\\s*:\\s*)(?:"(?:[^"\\\\]|\\\\.)*"|[^,\\s}]+)')
+  // a value can be a string, a number, or an object written on one line (the item_due map), so the
+  // object form is matched too; the rest of the file is left exactly as it was
+  const re = new RegExp('("' + key + '"\\s*:\\s*)(\\{[^{}]*\\}|"(?:[^"\\\\]|\\\\.)*"|[^,\\s}]+)')
   if (re.test(raw)) return raw.replace(re, (m, p1) => p1 + lit)
   const indent = (raw.match(/\n(\s+)"/) || [, '  '])[1]
   return raw.replace(/\s*\}\s*$/, ',\n' + indent + '"' + key + '": ' + lit + '\n}\n')
@@ -108,6 +110,64 @@ function saveCreditHours({ courseId, value }) {
   if (n !== null && !(n > 0 && n <= 12)) throw new Error('Credit hours must be between 0.5 and 12, or empty.')
   writeMeta(course, { credit_hours: n })
   return { message: n === null ? 'Credit hours cleared for ' + course.code + '.' : 'Credit hours set to ' + n + ' for ' + course.code + '.' }
+}
+
+// The course a page is talking about: by name when the name matches exactly one course, otherwise by
+// the id the page holds. The browser numbers the courses it was given, the data build numbers them by
+// file name, so the name is the steadier handle of the two.
+function courseFor(data, { courseId, courseName }) {
+  const name = String(courseName ?? '').trim().toLowerCase()
+  if (name) {
+    const byName = data.courses.filter(c => c.name.trim().toLowerCase() === name)
+    if (byName.length === 1) return byName[0]
+  }
+  return courseById(data, courseId)
+}
+
+// What the course's meta file says: the due dates this dashboard keeps, and the credit hours. The page
+// reads this back so a saved date shows up again after a reload; a built copy has no such route and
+// gets nothing, which is why the tile can say the date is not in the file.
+function readMeta(query) {
+  const data = readData()
+  const course = courseFor(data, { courseId: query.courseId, courseName: query.course })
+  if (!course) return { item_due: {}, credit_hours: null }
+  const metaPath = metaPathOf(course)
+  let meta = {}
+  if (existsSync(metaPath)) {
+    try { meta = JSON.parse(readFileSync(metaPath, 'utf8')) } catch { meta = {} }
+  }
+  const map = meta.item_due && typeof meta.item_due === 'object' && !Array.isArray(meta.item_due) ? meta.item_due : {}
+  return { item_due: map, credit_hours: meta.credit_hours ?? null }
+}
+
+// One item's due date, in the course's meta file. This is the dashboard's own date: no grade export
+// carries one and nothing here talks to D2L, so the page says as much and the file is the record.
+function saveItemDue({ courseId, courseName, item, date }) {
+  const data = readData()
+  const course = courseFor(data, { courseId, courseName })
+  if (!course) throw new Error('That course is not in data/courses/.')
+  const name = String(item ?? '').trim()
+  const found = data.assessments.find(a => a.course_id === Number(courseId) && a.name === name)
+  if (!found) throw new Error('That assessment is not in ' + course.code + ' any more, so nothing was saved.')
+  const d = date === null || date === undefined || date === '' ? null : String(date).trim()
+  if (d !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)))) throw new Error('"' + d + '" is not a date like 2026-04-20, so nothing was saved.')
+  const metaPath = metaPathOf(course)
+  let raw = existsSync(metaPath) ? readFileSync(metaPath, 'utf8') : JSON.stringify({
+    code: course.code, name: course.name, term: course.term, instructor: course.instructor,
+    max_total: course.max_total, credit_hours: course.credit_hours ?? null,
+  }, null, 1) + '\n'
+  let parsed
+  try { parsed = JSON.parse(raw) } catch { throw new Error('The course\'s meta file is not valid JSON, so nothing was saved.') }
+  const map = parsed.item_due && typeof parsed.item_due === 'object' && !Array.isArray(parsed.item_due) ? { ...parsed.item_due } : {}
+  if (d === null) delete map[name]
+  else map[name] = d
+  raw = setJsonField(raw, 'item_due', map)
+  let after
+  try { after = JSON.parse(raw) } catch { throw new Error('The course\'s meta file would not be valid JSON after that change, so nothing was saved.') }
+  const want = JSON.stringify(map), got = JSON.stringify(after.item_due ?? {})
+  if (want !== got) throw new Error('The due date did not go into the meta file, so nothing was saved.')
+  withRollback(metaPath, () => { writeFileSync(metaPath, raw) })
+  return { message: d === null ? 'Due date cleared for ' + name + '.' : name + ' is due ' + d + '.' }
 }
 
 function saveCourseName({ courseId, name, code }) {
@@ -259,11 +319,22 @@ export function localWriter() {
         const route = (req.url || '').split('?')[0].replace(/^\//, '')
         const handlers = {
           'credit-hours': saveCreditHours,
+          'item-due': saveItemDue,
           'course-rename': saveCourseName,
           'enroll': addStudent,
           'unenroll': removeStudents,
           'add-courses': addCourses,
           'remove-course': removeCourse,
+        }
+        const readers = { 'meta': readMeta }
+        const read = readers[route]
+        if (read) {
+          if (req.method !== 'GET') { res.statusCode = 405; return res.end(JSON.stringify({ ok: false, error: 'GET only.' })) }
+          const q = Object.fromEntries(new URLSearchParams((req.url || '').split('?')[1] || ''))
+          res.setHeader('Content-Type', 'application/json')
+          try { res.end(JSON.stringify({ ok: true, ...read(q) })) }
+          catch (e) { res.statusCode = 400; res.end(JSON.stringify({ ok: false, error: e.message })) }
+          return
         }
         const fn = handlers[route]
         if (!fn) return next()

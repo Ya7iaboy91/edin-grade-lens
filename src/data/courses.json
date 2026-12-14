@@ -1,8 +1,360 @@
 {
- "generated": "2026-12-10T08:31:39.353566Z",
- "courses": [],
- "assessments": [],
- "students": [],
- "enrollments": [],
- "scores": []
+ "generated": "2026-12-14T05:13:49.520Z",
+ "courses": [
+  {
+   "id": 1,
+   "file": "CHEM 1101.csv",
+   "name": "CHEM 1101",
+   "code": "C1",
+   "term": "",
+   "instructor": "",
+   "max_total": 100,
+   "cap_total": true,
+   "credit_hours": 4,
+   "weighted": false
+  }
+ ],
+ "assessments": [
+  {
+   "id": 1001,
+   "course_id": 1,
+   "name": "Quiz 1",
+   "category": "Quizzes",
+   "max_points": 10,
+   "is_bonus": false,
+   "weight": null,
+   "due_date": null,
+   "sort_order": 0
+  },
+  {
+   "id": 1002,
+   "course_id": 1,
+   "name": "Quiz 2",
+   "category": "Quizzes",
+   "max_points": 10,
+   "is_bonus": false,
+   "weight": null,
+   "due_date": null,
+   "sort_order": 1
+  },
+  {
+   "id": 1003,
+   "course_id": 1,
+   "name": "Midterm",
+   "category": "Exams",
+   "max_points": 20,
+   "is_bonus": false,
+   "weight": null,
+   "due_date": null,
+   "sort_order": 2
+  },
+  {
+   "id": 1004,
+   "course_id": 1,
+   "name": "Assignment 1",
+   "category": "Assignments",
+   "max_points": 20,
+   "is_bonus": false,
+   "weight": null,
+   "due_date": null,
+   "sort_order": 3
+  },
+  {
+   "id": 1005,
+   "course_id": 1,
+   "name": "Final Exam",
+   "category": "Exams",
+   "max_points": 40,
+   "is_bonus": false,
+   "weight": null,
+   "due_date": null,
+   "sort_order": 4
+  }
+ ],
+ "students": [
+  {
+   "id": "st-914c5d75f0fc",
+   "email": "student01@example.edu",
+   "full_name": "Student Placeholder1"
+  },
+  {
+   "id": "st-8ccbf43b1664",
+   "email": "student02@example.edu",
+   "full_name": "Learner Sample2"
+  },
+  {
+   "id": "st-5fee3bcff684",
+   "email": "student03@example.edu",
+   "full_name": "Pupil Example3"
+  },
+  {
+   "id": "st-cd2513ac10ea",
+   "email": "student04@example.edu",
+   "full_name": "Tester Demo4"
+  },
+  {
+   "id": "st-1f43ba708837",
+   "email": "student05@example.edu",
+   "full_name": "Candidate Testing5"
+  },
+  {
+   "id": "st-f7e167ac46e0",
+   "email": "student06@example.edu",
+   "full_name": "Enrollee Synthetic6"
+  },
+  {
+   "id": "st-ea1c4bf8041e",
+   "email": "student07@example.edu",
+   "full_name": "Attendee Mock7"
+  },
+  {
+   "id": "st-a3c7abcddf03",
+   "email": "student08@example.edu",
+   "full_name": "Classmate Dummy8"
+  }
+ ],
+ "enrollments": [
+  {
+   "student_id": "st-914c5d75f0fc",
+   "course_id": 1,
+   "group_name": null
+  },
+  {
+   "student_id": "st-8ccbf43b1664",
+   "course_id": 1,
+   "group_name": null
+  },
+  {
+   "student_id": "st-5fee3bcff684",
+   "course_id": 1,
+   "group_name": null
+  },
+  {
+   "student_id": "st-cd2513ac10ea",
+   "course_id": 1,
+   "group_name": null
+  },
+  {
+   "student_id": "st-1f43ba708837",
+   "course_id": 1,
+   "group_name": null
+  },
+  {
+   "student_id": "st-f7e167ac46e0",
+   "course_id": 1,
+   "group_name": null
+  },
+  {
+   "student_id": "st-ea1c4bf8041e",
+   "course_id": 1,
+   "group_name": null
+  },
+  {
+   "student_id": "st-a3c7abcddf03",
+   "course_id": 1,
+   "group_name": null
+  }
+ ],
+ "scores": [
+  {
+   "assessment_id": 1001,
+   "student_id": "st-914c5d75f0fc",
+   "points": 5
+  },
+  {
+   "assessment_id": 1002,
+   "student_id": "st-914c5d75f0fc",
+   "points": 5
+  },
+  {
+   "assessment_id": 1003,
+   "student_id": "st-914c5d75f0fc",
+   "points": 15
+  },
+  {
+   "assessment_id": 1004,
+   "student_id": "st-914c5d75f0fc",
+   "points": 15
+  },
+  {
+   "assessment_id": 1005,
+   "student_id": "st-914c5d75f0fc",
+   "points": 20
+  },
+  {
+   "assessment_id": 1001,
+   "student_id": "st-8ccbf43b1664",
+   "points": 3
+  },
+  {
+   "assessment_id": 1002,
+   "student_id": "st-8ccbf43b1664",
+   "points": 9
+  },
+  {
+   "assessment_id": 1003,
+   "student_id": "st-8ccbf43b1664",
+   "points": 15
+  },
+  {
+   "assessment_id": 1004,
+   "student_id": "st-8ccbf43b1664",
+   "points": 10
+  },
+  {
+   "assessment_id": 1005,
+   "student_id": "st-8ccbf43b1664",
+   "points": 25
+  },
+  {
+   "assessment_id": 1001,
+   "student_id": "st-5fee3bcff684",
+   "points": 7
+  },
+  {
+   "assessment_id": 1002,
+   "student_id": "st-5fee3bcff684",
+   "points": 3
+  },
+  {
+   "assessment_id": 1003,
+   "student_id": "st-5fee3bcff684",
+   "points": 15
+  },
+  {
+   "assessment_id": 1004,
+   "student_id": "st-5fee3bcff684",
+   "points": 12
+  },
+  {
+   "assessment_id": 1005,
+   "student_id": "st-5fee3bcff684",
+   "points": 18
+  },
+  {
+   "assessment_id": 1001,
+   "student_id": "st-cd2513ac10ea",
+   "points": 5
+  },
+  {
+   "assessment_id": 1002,
+   "student_id": "st-cd2513ac10ea",
+   "points": 6
+  },
+  {
+   "assessment_id": 1003,
+   "student_id": "st-cd2513ac10ea",
+   "points": 15
+  },
+  {
+   "assessment_id": 1004,
+   "student_id": "st-cd2513ac10ea",
+   "points": 10
+  },
+  {
+   "assessment_id": 1005,
+   "student_id": "st-cd2513ac10ea",
+   "points": 24
+  },
+  {
+   "assessment_id": 1001,
+   "student_id": "st-1f43ba708837",
+   "points": 3
+  },
+  {
+   "assessment_id": 1002,
+   "student_id": "st-1f43ba708837",
+   "points": 7
+  },
+  {
+   "assessment_id": 1003,
+   "student_id": "st-1f43ba708837",
+   "points": 15
+  },
+  {
+   "assessment_id": 1004,
+   "student_id": "st-1f43ba708837",
+   "points": 9
+  },
+  {
+   "assessment_id": 1005,
+   "student_id": "st-1f43ba708837",
+   "points": 30
+  },
+  {
+   "assessment_id": 1001,
+   "student_id": "st-f7e167ac46e0",
+   "points": 5
+  },
+  {
+   "assessment_id": 1002,
+   "student_id": "st-f7e167ac46e0",
+   "points": 4
+  },
+  {
+   "assessment_id": 1003,
+   "student_id": "st-f7e167ac46e0",
+   "points": 17
+  },
+  {
+   "assessment_id": 1004,
+   "student_id": "st-f7e167ac46e0",
+   "points": 17
+  },
+  {
+   "assessment_id": 1005,
+   "student_id": "st-f7e167ac46e0",
+   "points": 30
+  },
+  {
+   "assessment_id": 1001,
+   "student_id": "st-ea1c4bf8041e",
+   "points": 3
+  },
+  {
+   "assessment_id": 1002,
+   "student_id": "st-ea1c4bf8041e",
+   "points": 7
+  },
+  {
+   "assessment_id": 1003,
+   "student_id": "st-ea1c4bf8041e",
+   "points": 16
+  },
+  {
+   "assessment_id": 1004,
+   "student_id": "st-ea1c4bf8041e",
+   "points": 13
+  },
+  {
+   "assessment_id": 1005,
+   "student_id": "st-ea1c4bf8041e",
+   "points": 18
+  },
+  {
+   "assessment_id": 1001,
+   "student_id": "st-a3c7abcddf03",
+   "points": 6
+  },
+  {
+   "assessment_id": 1002,
+   "student_id": "st-a3c7abcddf03",
+   "points": 3
+  },
+  {
+   "assessment_id": 1003,
+   "student_id": "st-a3c7abcddf03",
+   "points": 15
+  },
+  {
+   "assessment_id": 1004,
+   "student_id": "st-a3c7abcddf03",
+   "points": 11
+  },
+  {
+   "assessment_id": 1005,
+   "student_id": "st-a3c7abcddf03",
+   "points": 22
+  }
+ ]
 }

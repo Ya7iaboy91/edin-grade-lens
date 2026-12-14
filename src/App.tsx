@@ -589,6 +589,50 @@ function CreditCard({ id }: { id: number }) {
   return <div className="kpi"><small>Credit hours</small><b className="chedit"><input inputMode="decimal" aria-label="Credit hours" value={txt} placeholder="3" onChange={e => { setTxt(e.target.value); setMsg('') }} /><button className="small" disabled={busy || val === undefined || String(val ?? '') === txt.trim()} onClick={() => void save()}>{busy ? 'Saving...' : 'Save'}</button></b><em role="status" aria-live="polite">{msg || (val === null ? 'not set yet' : 'from the course file')}</em></div>
 }
 
+// The item's due date, as this dashboard keeps it: the teacher picks a date and it lands in the
+// course's meta file beside the CSV, through the same writer the credit hours tile uses. No grade
+// export carries a due date and nothing here writes to D2L, so the tile says whose date it is, and
+// with none set it says why the tile is empty rather than showing a blank.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+function shortDate(iso: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  if (!m) return iso
+  return MONTHS[Number(m[2]) - 1] + ' ' + Number(m[3]) + ', ' + m[1]
+}
+function DueCard({ id, course, item, due }: { id: number; course: string; item: string; due: string | null }) {
+  const [val, setVal] = useState(due ?? '')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const inp = useRef<HTMLInputElement | null>(null)
+  // read the date back out of the course's file, so it is still there after a reload
+  // the file is the record, so it wins when it can be read; when it cannot (a built copy) the tile
+  // keeps whatever the data itself carried. Cleared on every item change, so a date never follows the
+  // teacher from one item to the next.
+  useEffect(() => {
+    let live = true
+    setMsg('')
+    api.itemDue(id, course, item).then(d => { if (!live) return; setVal(d === undefined ? (due ?? '') : (d ?? '')) }).catch(() => {})
+    return () => { live = false }
+  }, [id, course, item, due])
+  // the whole tile is the control: a click anywhere on it opens the browser's own calendar
+  const openPicker = () => { const el = inp.current; if (!el) return; try { el.showPicker() } catch { /* the field itself still opens on a click */ } }
+  const save = async (v: string) => {
+    setBusy(true); setMsg('')
+    try { const r = await api.saveItemDue(id, course, item, v || null); setVal(v); setMsg(r.message); setTimeout(() => location.reload(), 1100) }
+    catch (x) { setMsg((x as Error).message) } finally { setBusy(false) }
+  }
+  return <div className="kpi duekpi" onClick={openPicker}>
+    <small>Due</small>
+    <b className="dueshow">{val ? shortDate(val) : 'not in the file'}</b>
+    <em role="status" aria-live="polite">{busy ? 'Saving...' : msg || 'your date, not D2L\'s'}</em>
+    <input ref={inp} className="duein" type="date" value={val} aria-label={'Due date for ' + item + ', kept in this dashboard'}
+      disabled={busy}
+      onClick={e => { e.stopPropagation(); try { e.currentTarget.showPicker() } catch { /* ignore */ } }}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPicker() } }}
+      onChange={e => void save(e.target.value)} />
+  </div>
+}
+
 // Course options: a button at the far right of the tab row on a course page, opening a small
 // popover with the name and the short code the sidebar shows. Both live in the course's meta file.
 function CourseOptions({ id }: { id: number }) {
@@ -922,11 +966,7 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
       {/* the whole class, not the graded count the card below already carries, and labelled as the
           class size so the two can never be read as the same number */}
       <div className="kpi"><small>Class size</small><b>{classSize}</b></div>
-      {/* A due date is not in a D2L grade export and this app reads that export in the browser with
-          no connection back to D2L, so there is nothing to show and nothing to save. Read only, and
-          it says where the date would have to come from rather than offering a picker that cannot
-          store what it picks. */}
-      <div className="kpi" title="A D2L grade export carries no due date, and this dashboard cannot write one back to D2L."><small>Due</small><b>not in the file</b></div>
+      <DueCard id={v.course.id} course={v.course.name} item={a.name} due={a.due_date ?? null} />
     </div>
     <div className="kpis">
       <div className="kpi kpipoints"><small>Average</small><b>{meanPts === null ? '-' : n2(meanPts) + ' pts'}</b><em>{mean === null ? 'no scores yet' : pct1(mean)}</em></div>

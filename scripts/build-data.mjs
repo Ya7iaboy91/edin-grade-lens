@@ -192,8 +192,21 @@ function readFile_(file) {
   let meta = {}
   if (existsSync(metaFile)) {
     try { meta = JSON.parse(readFileSync(metaFile, 'utf8')) } catch (e) { fail(`${basename(metaFile)}: not valid JSON (${e.message})`) }
-    const allowed = ['code', 'name', 'term', 'instructor', 'max_total', 'cap_total', 'credit_hours']
+    const allowed = ['code', 'name', 'term', 'instructor', 'max_total', 'cap_total', 'credit_hours', 'item_due']
     for (const k of Object.keys(meta)) if (!allowed.includes(k)) fail(`${basename(metaFile)}: unknown field "${k}". Allowed: ${allowed.join(', ')}`)
+  }
+  // due dates this dashboard keeps itself: one date per assessment, by the assessment's name, in the
+  // course's meta file. Nothing reads a due date out of a D2L export and nothing writes one back, so
+  // this is the only place the date lives and the page says so.
+  const due = {}
+  if (meta.item_due !== undefined) {
+    if (typeof meta.item_due !== 'object' || meta.item_due === null || Array.isArray(meta.item_due)) fail(`${basename(metaFile)}: "item_due" must be an object of assessment name to date, like {"Final Exam": "2026-04-20"}`)
+    const names = new Set(items.map(i => i.name))
+    for (const [k, v] of Object.entries(meta.item_due)) {
+      if (!names.has(k)) fail(`${basename(metaFile)}: "item_due" names "${k}", which is not an assessment in ${file}.`)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v)) || Number.isNaN(Date.parse(String(v)))) fail(`${basename(metaFile)}: "item_due" has "${v}" for "${k}", which is not a date like 2026-04-20.`)
+      due[k] = String(v)
+    }
   }
   const course = {
     file,
@@ -206,7 +219,7 @@ function readFile_(file) {
     credit_hours: meta.credit_hours ?? null,
     weighted: !!weights,
   }
-  return { course, items, students, header: rows[0].cells.join(',') }
+  return { course, items, students, due, header: rows[0].cells.join(',') }
 }
 
 // ---------- all files ----------
@@ -217,10 +230,10 @@ if (!files.length) fail('no .csv files in data/courses/. Drop a grade file in th
 const courses = [], assessments = [], studentsById = new Map(), enrollments = [], scores = []
 const headers = []
 files.forEach((file, index) => {
-  const { course, items, students, header } = readFile_(file)
+  const { course, items, students, due, header } = readFile_(file)
   const courseId = index + 1
   courses.push({ id: courseId, ...course })
-  items.forEach((it, i) => assessments.push({ id: courseId * 1000 + i + 1, course_id: courseId, name: it.name, category: it.category, max_points: it.max_points, is_bonus: it.is_bonus, weight: it.weight ?? null, sort_order: i }))
+  items.forEach((it, i) => assessments.push({ id: courseId * 1000 + i + 1, course_id: courseId, name: it.name, category: it.category, max_points: it.max_points, is_bonus: it.is_bonus, weight: it.weight ?? null, due_date: due[it.name] ?? null, sort_order: i }))
   for (const s of students) {
     // one record per email across every file: a student in two courses keeps one id
     let stu = studentsById.get(s.email)
