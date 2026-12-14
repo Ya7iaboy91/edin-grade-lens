@@ -919,6 +919,14 @@ function ItemScreen({ course, at, onBack }: { course: number; at: number; onBack
       {a.is_bonus
         ? <div className="kpi"><small>Bonus</small><b>outside the total</b></div>
         : <div className="kpi"><small>Weight</small><b>{n2(a.weight !== null ? a.weight : 100 * max / COURSE_TOTAL)}%</b></div>}
+      {/* the whole class, not the graded count the card below already carries, and labelled as the
+          class size so the two can never be read as the same number */}
+      <div className="kpi"><small>Class size</small><b>{classSize}</b></div>
+      {/* A due date is not in a D2L grade export and this app reads that export in the browser with
+          no connection back to D2L, so there is nothing to show and nothing to save. Read only, and
+          it says where the date would have to come from rather than offering a picker that cannot
+          store what it picks. */}
+      <div className="kpi" title="A D2L grade export carries no due date, and this dashboard cannot write one back to D2L."><small>Due</small><b>not in the file</b></div>
     </div>
     <div className="kpis">
       <div className="kpi kpipoints"><small>Average</small><b>{meanPts === null ? '-' : n2(meanPts) + ' pts'}</b><em>{mean === null ? 'no scores yet' : pct1(mean)}</em></div>
