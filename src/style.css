@@ -840,8 +840,13 @@ list of who over the page so nothing below it moves. */
    instead of the filled card, a smaller figure and no stretch across the row, so the class figures
    below them stay the loudest thing on the page. */
 .metakpis{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:4px 0 14px}
-.metakpis .kpi{flex:0 0 auto;min-width:104px;padding:7px 10px;background:transparent!important;border:1px solid var(--line)!important;box-shadow:none!important;border-radius:12px}
-.metakpis .kpi small{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.metakpis .kpi{flex:0 0 auto;min-width:104px;padding:7px 10px;box-shadow:none!important;border-radius:12px}
+/* One label treatment for every tile on the item page: the metadata tiles, the class figures and the
+   quality cells all carry the same small uppercase grey label, so the page reads as one set. */
+.metakpis .kpi small,
+.coursemain .kpis.perfs > .kpi > small,
+.coursemain .kpis.perfs .statcell small,
+.statcell small{font-size:10px;font-weight:700;letter-spacing:.06em;line-height:1.25;text-transform:uppercase;color:var(--mute)}
 .metakpis .kpi b{font-size:15px;line-height:1.25;color:var(--ink)}
 @media (max-width:700px){.metakpis{gap:6px;margin-bottom:12px}.metakpis .kpi{min-width:92px;padding:6px 9px}.metakpis .kpi b{font-size:14px}}
 /* The item page puts six tiles across one row, so the label keeps the dashboard's size but is capped
@@ -895,7 +900,7 @@ list of who over the page so nothing below it moves. */
 .grplowlist li{font-size:11.5px;font-weight:700;color:#8f0d40;background:rgba(143,13,64,.08);border-radius:999px;padding:1px 7px}
 /* The Groups tab: a card per group, the same small figures as the category boxes, and the students'
    own scores as dots rather than a curve, because four or five points cannot support a shape. */
-.grpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.grpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}
 .grpcard{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
 .grphead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .grphead h4{margin:0}
@@ -907,10 +912,10 @@ list of who over the page so nothing below it moves. */
 .grphead .grpnbtn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
 .grproster{list-style:none;margin:7px 0 2px;padding:7px 0 0;border-top:1px solid var(--line);display:grid;gap:2px;font-size:11.5px;line-height:1.35;color:var(--ink)}
 .grpn{font-size:10.5px;color:var(--mute)}
-.grpkpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 6px}
+.grpkpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 6px}
 .dotplot{display:block;width:100%;max-width:300px;height:auto;margin:2px 0 6px}
 .grpcats{margin-top:4px}
-@media (max-width:520px){.grpkpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 /* The comparison at the foot of an item page keeps the group card's look and carries two figures
    instead of four: the group's average on this item and how many of it have a score. */
 .itgrp .grpkpis.itgrpkpis{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -920,15 +925,15 @@ list of who over the page so nothing below it moves. */
 .grpcard .catkpi em{font-size:9.5px;line-height:1.3}
 /* One row of groups, never a column: four fit across a wide panel, and a narrow screen scrolls the row
    sideways with the cards holding their width, a fade on the right edge showing there is more. */
-.itgrpscroll{position:relative}
 .itgrprow{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 4px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
 .itgrprow .grpcard{flex:1 1 0;min-width:0;max-width:300px;padding:9px 10px;scroll-snap-align:start}
-.itgrpscroll.more::after{content:'';position:absolute;top:0;right:0;bottom:4px;width:46px;pointer-events:none;border-radius:0 12px 12px 0;background:linear-gradient(90deg,rgba(255,255,255,0),var(--card) 78%)}
 /* A row that does not fit says so: a chevron on the right edge, which steps the row along when it is
    tapped and goes away once the last group is in view. */
-.itgrpmore{position:absolute;top:50%;right:4px;transform:translateY(-50%);z-index:2;width:30px;height:30px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink);font-size:17px;line-height:1;cursor:pointer;box-shadow:0 4px 14px #1a142826}
-.itgrpmore:hover{background:var(--card);border-color:var(--mute)}
-.itgrpmore:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.itgrpnav{display:flex;justify-content:flex-end;gap:6px;margin:2px 0 4px}
+.itgrpstep{width:26px;height:26px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:15px;line-height:1;cursor:pointer}
+.itgrpstep:hover:not(:disabled){border-color:var(--mute)}
+.itgrpstep:disabled{opacity:.35;cursor:default}
+.itgrpstep:focus-visible{outline:2px solid var(--or);outline-offset:2px}
 @media (max-width:900px){.itgrprow .grpcard{flex:0 0 196px}}
 /* One box per category on the overview, using the same card vocabulary as the course row so the two
    read as the same product, with the rule control living inside the box it belongs to. */

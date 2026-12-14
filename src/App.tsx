@@ -1479,11 +1479,15 @@ function GroupCard({ name, size, names, children }: { name: string; size: number
 // carries no fade at all.
 function RowFade({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement | null>(null)
-  const [more, setMore] = useState(false)
+  const [nav, setNav] = useState({ can: false, start: true, end: false })
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const upd = () => setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 2)
+    const upd = () => setNav({
+      can: el.scrollWidth > el.clientWidth + 2,
+      start: el.scrollLeft <= 2,
+      end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2,
+    })
     upd()
     el.addEventListener('scroll', upd, { passive: true })
     window.addEventListener('resize', upd)
@@ -1491,11 +1495,15 @@ function RowFade({ children }: { children: React.ReactNode }) {
     ro?.observe(el)
     return () => { el.removeEventListener('scroll', upd); window.removeEventListener('resize', upd); ro?.disconnect() }
   }, [])
-  return <div className={'itgrpscroll' + (more ? ' more' : '')}>
+  const step = (dir: 1 | -1) => { const el = ref.current; if (el) el.scrollBy({ left: dir * Math.round(el.clientWidth * 0.8), behavior: 'smooth' }) }
+  // the two arrows sit above the row in their own line, so nothing is ever drawn over a card
+  return <>
+    {nav.can && <div className="itgrpnav">
+      <button type="button" className="itgrpstep" aria-label="Previous groups" disabled={nav.start} onClick={() => step(-1)}>‹</button>
+      <button type="button" className="itgrpstep" aria-label="More groups" disabled={nav.end} onClick={() => step(1)}>›</button>
+    </div>}
     <div className="itgrprow" ref={ref}>{children}</div>
-    {more && <button type="button" className="itgrpmore" aria-label="Show the next groups"
-      onClick={() => { const el = ref.current; if (el) el.scrollBy({ left: Math.round(el.clientWidth * 0.8), behavior: 'smooth' }) }}>›</button>}
-  </div>
+  </>
 }
 
 // The marks a dot plot's axis is labelled at: a round step so the numbers read 0/5/10/15/20 on a
