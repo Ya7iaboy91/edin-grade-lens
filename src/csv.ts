@@ -140,7 +140,8 @@ export function parseCourseFile(file: string, text: string): ParsedCourse {
   const colOf = (...names: string[]) => { for (const n of names) { const i = keys.indexOf(n); if (i >= 0) return i } return -1 }
   const cFirst = colOf('firstname'), cLast = colOf('lastname'), cEmail = colOf('email')
   const cFull = colOf('studentname', 'fullname', 'student', 'name'), cId = colOf('orgdefinedid', 'orgid', 'studentid', 'username')
-  const cGroup = colOf('group', 'section')
+  // the group column: "Group", "Section", or the Brightspace name "Project Groups"
+  const cGroup = colOf('group', 'projectgroups', 'groupname', 'section')
 
   // A "Midterm Max Points" column carries the maximum for the item column beside it.
   const maxColOf = (name: string) => {

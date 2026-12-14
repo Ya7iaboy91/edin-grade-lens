@@ -26,7 +26,7 @@ let whoCache: 'instructor' | 'ta' | 'student' | null = 'instructor'
 let coursesCache: CourseRow[] | null = null
 const statsCache = new Map<number, any>(); const ptsCache = new Map<number, string>(); let overallCache: TeacherOverall | null = null
 const whoAmI = (): Promise<'instructor' | 'ta' | 'student' | null> => Promise.resolve('instructor')
-type Screen = { s: 'generator' } | { s: 'item'; course: number; at: number } | { s: 'appraisal' } | { s: 'semester' } | { s: 'report'; id: number } | { s: 'planner'; course?: number } | { s: 'load' } | { s: 'picker'; role: Role } | { s: 'course'; role: Role; id: number; viewAs?: TeacherRow; fromProfile?: string; tab?: number; fromTab?: 'perf' | 'all' | 'res' } | { s: 'overview'; id: number; tab?: 'perf' | 'all' | 'res' }
+type Screen = { s: 'generator' } | { s: 'item'; course: number; at: number } | { s: 'appraisal' } | { s: 'semester' } | { s: 'report'; id: number } | { s: 'planner'; course?: number } | { s: 'load' } | { s: 'picker'; role: Role } | { s: 'course'; role: Role; id: number; viewAs?: TeacherRow; fromProfile?: string; tab?: number; fromTab?: 'perf' | 'all' | 'groups' | 'res' } | { s: 'overview'; id: number; tab?: 'perf' | 'all' | 'groups' | 'res' }
 
 // A stable key per screen so the content transition can tell one route from the next.
 const routeKey = (sc: Screen) => {
@@ -77,7 +77,7 @@ const parseHash = (h: string): Screen => {
   if (k === 'planner') return { s: 'planner', course: num(p[1]) ?? undefined }
   const vi = p.indexOf('view'); const ph = (sid: string): TeacherRow => ({ student_id: sid, name: '', email: '', group: null, points: 0, percent_so_far: null, rank: 0, bucket: 'no scores' })
   if (k === 'overview' && num(p[1]) && vi === 2 && p[3]) return { s: 'course', role: 'teacher', id: num(p[1])!, viewAs: ph(p[3]), tab: tabOf(p) || undefined }
-  if (k === 'overview' && num(p[1])) return { s: 'overview', id: num(p[1])!, tab: p[2] === 'tab' && (p[3] === 'perf' || p[3] === 'all' || p[3] === 'res') ? p[3] : undefined }
+  if (k === 'overview' && num(p[1])) return { s: 'overview', id: num(p[1])!, tab: p[2] === 'tab' && (p[3] === 'perf' || p[3] === 'all' || p[3] === 'groups' || p[3] === 'res') ? p[3] : undefined }
   return teacher
 }
 
@@ -419,8 +419,8 @@ function lowGradeMailto(o: { email: string; name: string | null; percent: number
   return `mailto:${encodeURIComponent(o.email).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\r\n'))}`
 }
 // One row of tabs with a single indicator that slides between them instead of jumping.
-const COURSE_TABS = [[undefined, 'Overview'], ['perf', 'Analytics'], ['all', 'Grades'], ['res', 'Resources']] as const
-function SlideTabs({ tab, onTab }: { tab?: 'perf' | 'all' | 'res'; onTab: (t?: 'perf' | 'all' | 'res') => void }) {
+const COURSE_TABS = [[undefined, 'Overview'], ['perf', 'Analytics'], ['all', 'Grades'], ['groups', 'Groups'], ['res', 'Resources']] as const
+function SlideTabs({ tab, onTab }: { tab?: 'perf' | 'all' | 'groups' | 'res'; onTab: (t?: 'perf' | 'all' | 'groups' | 'res') => void }) {
   const box = useRef<HTMLDivElement | null>(null)
   const ind = useRef<HTMLSpanElement | null>(null)
   useEffect(() => { slideIndicator(box.current, ind.current, true) }, [tab])
@@ -436,7 +436,7 @@ function SlideTabs({ tab, onTab }: { tab?: 'perf' | 'all' | 'res'; onTab: (t?: '
   </div>
 }
 
-function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: number; tab?: 'perf' | 'all' | 'res'; onTab: (t?: 'perf' | 'all' | 'res') => void; onHome: () => void; onBack: () => void; onView: (s: TeacherRow) => void }) {
+function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: number; tab?: 'perf' | 'all' | 'groups' | 'res'; onTab: (t?: 'perf' | 'all' | 'groups' | 'res') => void; onHome: () => void; onBack: () => void; onView: (s: TeacherRow) => void }) {
   const TABKEYS = [undefined, 'perf', 'all', 'res'] as const
   const mainRef = useRef<HTMLElement | null>(null)
   useTabSwipe({
@@ -517,7 +517,7 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
       return <section key={b} className={'panel bucket qcard ' + b.replace(/ /g, '-')}><div className="qhead"><div className="qtitle"><i style={{ background: QCOL[b] }} /><b>{QNAME[b]}</b><span className="qbadge">{rows.length}</span></div><small>{qpts(b, o, gm)}</small></div>
         {rows.length === 0 ? <p className="muted">No students.</p> : <ul className="qlist">{rows.map(s => <li key={s.student_id}><div className="qrow"><span className="qname">{s.name || s.email}</span><b>{s.percent_so_far === null ? '-' : n2(s.points) + ' (' + pf(s.percent_so_far) + ')'}</b></div></li>)}</ul>}</section> })}</div>
     {o.students.some(s => s.bucket === 'no scores') && <section className="panel bucket"><h3>no scores <span>({o.students.filter(s => s.bucket === 'no scores').length})</span></h3><ul className="qlist">{o.students.filter(s => s.bucket === 'no scores').map(s => <li key={s.student_id}><div className="qrow"><span className="qname">{s.name || s.email}</span><b>-</b></div></li>)}</ul></section>}
-</> : tab === 'res' ? <ResourcesEmpty /> : <AllStudents o={o} items={items} views={views} onView={onView} course={id} />}
+</> : tab === 'groups' ? <GroupsPanel id={id} /> : tab === 'res' ? <ResourcesEmpty /> : <AllStudents o={o} items={items} views={views} onView={onView} course={id} />}
   </main>
 }
 
@@ -1330,6 +1330,56 @@ function CategoryBoxes({ id, chip }: { id: number; chip: React.ReactNode }) {
       </div>
     })}</div>
   </section>
+}
+
+// The Groups tab: the groups the grade file carries, compared on the figures that are fair to compare
+// at this size. A group here is four or five students, so each one is drawn as its students' actual
+// scores, dot by dot, rather than a curve or a box that would imply more than five points can support.
+function GroupsPanel({ id }: { id: number }) {
+  const groups = api.groups(id)
+  const cats = api.categoriesOf(id).names
+  if (!groups.length) return <section className="panel"><h3>Groups</h3><p className="muted">This course has no clear groups on D2L. Add a group column to the grade file to compare groups here.</p></section>
+  const mean = (v: number[]) => v.length ? v.reduce((t, x) => t + x, 0) / v.length : null
+  const pctOf = (v: number[], k: number) => v.length ? pct1(100 * k / v.length) : '-'
+  return <div className="perf">
+    <section className="panel">
+      <h3>Groups</h3>
+      <p className="muted">Groups as the grade file gives them. With four or five students in a group these comparisons are indicative, not a verdict: one strong or weak student moves a group average a long way.</p>
+      <div className="grpgrid">{groups.map(g => {
+        const scores = g.students.map(s => s.pct).filter((p): p is number => p !== null)
+        const pass = scores.filter(p => p >= 50).length
+        return <div key={g.name} className="grpcard">
+          <div className="grphead"><h4>{g.name}</h4><span className="grpn">{scores.length} {scores.length === 1 ? 'student' : 'students'}</span></div>
+          <div className="grpkpis">
+            <div className="catkpi"><small>Average</small><b>{scores.length ? pct1(mean(scores) as number) : '-'}</b></div>
+            <div className="catkpi"><small>Pass rate</small><b>{pctOf(scores, pass)}</b><em>{pass} of {scores.length}</em></div>
+            <div className="catkpi"><small>Below 25%</small><b>{scores.filter(p => p < 25).length}</b><em>{pctOf(scores, scores.filter(p => p < 25).length)}</em></div>
+            <div className="catkpi"><small>Below 50%</small><b>{scores.filter(p => p < 50).length}</b><em>{pctOf(scores, scores.filter(p => p < 50).length)}</em></div>
+          </div>
+          <DotPlot scores={scores} />
+          <table className="keyfig grpcats"><tbody>
+            <tr><td>Category</td><td>Group average</td></tr>
+            {cats.map(c => { const v = g.students.map(s => s.cats[c]).filter((x): x is number => x !== null && x !== undefined)
+              return <tr key={c}><td>{c}</td><td>{v.length ? pct1(mean(v) as number) : '-'}</td></tr> })}
+          </tbody></table>
+        </div>
+      })}</div>
+    </section>
+  </div>
+}
+
+// A row of dots on a 0 to 100 line: one dot per student's score, so a group of five reads as five
+// marks, not as a shape.
+function DotPlot({ scores }: { scores: number[] }) {
+  const W = 260, H = 46, pad = 10
+  const x = (v: number) => pad + (W - pad * 2) * (Math.max(0, Math.min(100, v)) / 100)
+  return <svg className="dotplot" viewBox={'0 0 ' + W + ' ' + H} role="img" aria-label={'Scores: ' + (scores.length ? scores.map(s => pct1(s)).join(', ') : 'none')}>
+    <line x1={pad} y1={H - 14} x2={W - pad} y2={H - 14} stroke="var(--line)" strokeWidth="1" />
+    {[0, 25, 50, 75, 100].map(t => <line key={t} x1={x(t)} y1={H - 18} x2={x(t)} y2={H - 10} stroke="var(--line)" strokeWidth="1" />)}
+    {scores.map((s, i) => <circle key={i} cx={x(s)} cy={H - 26 - (i % 2) * 9} r="3.4" fill="#8f0d40" opacity="0.85" />)}
+    <text x={pad} y={H - 2} fontSize="8" fill="var(--mute)">0</text>
+    <text x={W - pad} y={H - 2} fontSize="8" fill="var(--mute)" textAnchor="end">100</text>
+  </svg>
 }
 
 function AllStudents({ o, items, views, onView, course }: { o: Overview; items: Assessment[] | null; views: Record<string, CourseView> | null; onView: (s: TeacherRow) => void; course: number }) {

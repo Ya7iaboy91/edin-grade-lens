@@ -852,6 +852,17 @@ list of who over the page so nothing below it moves. */
 .catrows .catitem{font-size:12.5px;color:var(--ink)}
 .catrows select,.catrows input{font-size:12px;max-width:150px}
 .catnew{display:flex;align-items:center;gap:6px}
+/* The Groups tab: a card per group, the same small figures as the category boxes, and the students'
+   own scores as dots rather than a curve, because four or five points cannot support a shape. */
+.grpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.grpcard{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
+.grphead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.grphead h4{margin:0}
+.grpn{font-size:10.5px;color:var(--mute)}
+.grpkpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 6px}
+.dotplot{display:block;width:100%;max-width:300px;height:auto;margin:2px 0 6px}
+.grpcats{margin-top:4px}
+@media (max-width:520px){.grpkpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* One box per category on the overview, using the same card vocabulary as the course row so the two
    read as the same product, with the rule control living inside the box it belongs to. */
 .catboxes{margin-top:14px}

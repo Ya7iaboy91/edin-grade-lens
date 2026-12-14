@@ -615,6 +615,37 @@ export const api = {
       return { message: 'Kept in this browser only: ' + (e as Error).message, inFile: false }
     }
   },
+  // The groups the file carries, with each student's own figures, so the Groups tab can compare them
+  // without inventing anything: the group comes from the grade file's group column.
+  groups: (id: number) => {
+    const course = data.courses.find(c => c.id === id)
+    if (!course) return []
+    const items = itemsOf.get(id) ?? []
+    const st = standing(id)
+    const cats = [...new Set(items.filter(it => !it.is_bonus).map(it => it.category ?? ''))].filter(Boolean)
+    const byGroup = new Map<string, { name: string; students: { name: string; pct: number | null; cats: Record<string, number | null> }[] }>()
+    for (const row of st) {
+      const g = (groupOf.get(id + ':' + row.student_id) ?? '').trim()
+      if (!g) continue
+      const stu = byId.get(row.student_id)
+      const dropped = droppedFor(course, items, row.student_id)
+      const catPct: Record<string, number | null> = {}
+      for (const c of cats) {
+        let pts = 0, kept = 0
+        for (const it of items) {
+          if (it.is_bonus || (it.category ?? '') !== c) continue
+          const v = scoreOf.get(it.id + ':' + row.student_id)
+          if (v === undefined || dropped.has(it.id)) continue
+          pts += v; kept += it.max_points
+        }
+        catPct[c] = kept > 0 ? round(Math.min(100, 100 * pts / kept), 2) : null
+      }
+      const g2 = byGroup.get(g) ?? { name: g, students: [] }
+      g2.students.push({ name: stu?.full_name || stu?.email || row.student_id, pct: row.pct, cats: catPct })
+      byGroup.set(g, g2)
+    }
+    return [...byGroup.values()].sort((a, b) => a.name.localeCompare(b.name))
+  },
   // how many students lose this item to the rule: the line the item page shows under its title
   itemDropCount: (id: number, assessmentId: number) => {
     const course = data.courses.find(c => c.id === id)
