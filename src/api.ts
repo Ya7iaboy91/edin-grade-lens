@@ -299,14 +299,27 @@ function dropCourse(work: { courses: Course[]; assessments: Item[]; students: St
 // The course a file belongs to: the code first, then the name, then a name long enough to be the same
 // course spelled a little differently - the same order the student dashboard matches by.
 const normKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
-function matchCourse(parsed: { code: string; name: string }) {
-  const code = normKey(parsed.code || ''), name = normKey(parsed.name || '')
-  const byCode = code ? data.courses.find(c => normKey(c.code) === code) : undefined
-  if (byCode) return byCode
-  const byName = name ? data.courses.find(c => normKey(c.name) === name) : undefined
-  if (byName) return byName
-  if (name.length >= 8) return data.courses.find(c => { const n = normKey(c.name); return n.length >= 8 && (n.includes(name) || name.includes(n)) })
-  return undefined
+// A file's own name and code are read from its file name: the "code" is only the initials of the
+// words, so two different courses can land on the same four letters, and one course name can sit
+// inside another. Matching on either alone called a new file "already here". The file is the same
+// course when the code a dashboard copy carries is the same, or when the names are the same once
+// the section marker is off ("LEC 02" vs "LEC 01"). Nothing looser than that.
+const courseNameKey = (s: string) => normKey(s).replace(/(lec|lab|sec|tut)\d*$/, '').replace(/\d+$/, '')
+// What the file says it is: its settings block wins over the file name, the same way the import reads it.
+function identityOf(parsed: { code: string; name: string; settings?: { course?: { name?: string; code?: string } } | null }) {
+  return { code: parsed.settings?.course?.code || parsed.code || '', name: parsed.settings?.course?.name || parsed.name || '', fromSettings: !!parsed.settings?.course?.code }
+}
+function matchCourse(parsed: { code: string; name: string; settings?: { course?: { name?: string; code?: string } } | null }) {
+  const id = identityOf(parsed)
+  const code = normKey(id.code)
+  // a code that came from a dashboard copy is the real course code, so it is the strongest match
+  if (id.fromSettings && code) {
+    const byCode = data.courses.find(c => normKey(c.code) === code)
+    if (byCode) return byCode
+  }
+  const name = courseNameKey(id.name)
+  if (!name) return undefined
+  return data.courses.find(c => courseNameKey(c.name) === name)
 }
 
 function addCoursesFromFiles(files: { name: string; text: string }[], restore = false) {
@@ -325,18 +338,20 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
     // the same file name replaces the course it made last time, so a corrected export does not double up
     const existing = work.courses.find(c => c.file === parsed.file)
     if (existing) dropCourse(work, existing.id)
-    const courseId = nextId++
-    work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: previewCredits()[parsed.file] ?? parsed.credit_hours, weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } })
-    // a dashboard copy carries its settings in a block after the grades: apply them before the course
-    // is built, so the name, the categories, the rules and the dates all come back with the file
+    // A dashboard copy carries its settings in a block after the grades. The course's own name, code,
+    // term and credit hours are applied to the parsed file BEFORE the course is built, so the record
+    // itself carries them; otherwise the course kept the name read off the file name and the rules
+    // below were filed under a name no course had.
     const st = parsed.settings
+    if (st?.course) {
+      if (st.course.name) parsed.name = st.course.name
+      if (st.course.code) parsed.code = st.course.code
+      if (st.course.term !== undefined) parsed.term = st.course.term ?? ''
+      if (st.course.credit_hours !== undefined) parsed.credit_hours = st.course.credit_hours ?? null
+    }
+    const courseId = nextId++
+    work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: st?.course?.credit_hours !== undefined ? (st.course.credit_hours ?? null) : (previewCredits()[parsed.file] ?? parsed.credit_hours), weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } })
     if (st) {
-      if (st.course) {
-        if (st.course.name) parsed.name = st.course.name
-        if (st.course.code) parsed.code = st.course.code
-        if (st.course.term !== undefined) parsed.term = st.course.term ?? ''
-        if (st.course.credit_hours !== undefined) parsed.credit_hours = st.course.credit_hours ?? null
-      }
       if (st.item_category) catRules[parsed.name] = { ...(catRules[parsed.name] ?? {}), ...st.item_category }
       if (st.drop_lowest) dropRules[parsed.name] = { ...st.drop_lowest }
       if (st.drop_highest) highRules[parsed.name] = { ...st.drop_highest }
@@ -838,8 +853,21 @@ export const api = {
   // A file for a course that is already here: what the three ways would do, before anything changes.
   previewAdd: (name: string, text: string) => {
     const parsed = parseCourseFile(name, text)
+    // What the panel shows is what the file says it is: a dashboard copy carries the course's own
+    // name, code, term and credit hours, so those come from its settings block, not from the file name.
+    const id = identityOf(parsed)
+    const st = parsed.settings
+    const info = {
+      has: !!st,
+      name: id.name, code: id.code,
+      term: st?.course?.term !== undefined ? (st.course.term ?? '') : parsed.term,
+      credits: st?.course?.credit_hours !== undefined ? (st.course.credit_hours ?? null) : parsed.credit_hours,
+      categories: Object.keys(st?.item_category ?? {}).length,
+      drops: Object.keys(st?.drop_lowest ?? {}).length + Object.keys(st?.drop_highest ?? {}).length,
+      dues: Object.keys(st?.item_due ?? {}).length,
+    }
     const hit = matchCourse(parsed)
-    if (!hit) return { code: parsed.code, name: parsed.name, term: parsed.term, students: parsed.students.length, items: parsed.items.length, match: null, graded: 0, gradedStudents: 0, remove: [] as { name: string; max_points: number; graded_count: number }[], add: parsed.items.length, newStudents: parsed.students.length, mineItems: 0, mineStudents: 0 }
+    if (!hit) return { code: info.code, name: info.name, term: info.term, settings: info, students: parsed.students.length, items: parsed.items.length, match: null, graded: 0, gradedStudents: 0, remove: [] as { name: string; max_points: number; graded_count: number }[], add: parsed.items.length, newStudents: parsed.students.length, mineItems: 0, mineStudents: 0 }
     const mine = data.assessments.filter(a => a.course_id === hit.id)
     const ids = new Set(mine.map(a => a.id))
     const rows = data.scores.filter(x => ids.has(x.assessment_id))
@@ -855,7 +883,7 @@ export const api = {
     const add = parsed.items.filter(i => !mine.some(a => a.name.trim().toLowerCase() === i.name.trim().toLowerCase())).length
     const newStudents = parsed.students.filter(s => !mineEmails.has(s.email.toLowerCase())).length
     return {
-      code: hit.code, name: hit.name, term: hit.term, students: parsed.students.length, items: parsed.items.length,
+      code: info.code, name: info.name, term: info.term, settings: info, students: parsed.students.length, items: parsed.items.length,
       match: { id: hit.id, code: hit.code, name: hit.name, file: hit.file },
       graded, gradedStudents, remove, add, newStudents,
       keptStudents: [...mineEmails].filter(e => e && !fileEmails.has(e)).length,

@@ -112,3 +112,10 @@
 .termtoggle:hover{background:#0000000a;color:var(--ink)}
 .termtoggle .chev{display:block;transform:translateY(-1px)}
 .termblock.shut{margin-bottom:var(--sp-block)}
+
+/* a dashboard copy says what it carries before the fields: the settings are read from the file */
+.cfmset{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:#faf7f2}
+.cfmset b{display:block;font-size:13px;margin:0 0 6px}
+.cfmset ul{margin:0 0 6px;padding-inline-start:18px}
+.cfmset li{font-size:12.5px;line-height:1.5}
+.cfmset p{margin:0;font-size:12px;color:#6b6459}

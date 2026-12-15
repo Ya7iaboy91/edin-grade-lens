@@ -1005,7 +1005,9 @@ function CourseFiles() {
       const text = decodeCsvBytes(await f.arrayBuffer())
       const p = api.previewAdd(f.name, text)
       setPv(p); setPend({ name: f.name, text }); setMode('merge'); setConfirm('')
-      setNewName(p.name); setNewCode(p.code); setCreditHours('')
+      setNewName(p.name); setNewCode(p.code)
+      // a dashboard copy carries the course's own credit hours: show them, do not ask for them again
+      setCreditHours(p.settings.has && p.settings.credits !== null && p.settings.credits !== undefined ? String(p.settings.credits) : '')
       const m = /^(Fall|Winter|Summer\s*[12]?)\s+(\d{4})$/.exec((p.term ?? '').trim())
       setTermSeason(m ? m[1].replace(/\s+/g, ' ') : ''); setTermYear(m ? m[2] : '')
     } catch (x) { setErr((x as Error).message) } finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
@@ -1041,7 +1043,21 @@ function CourseFiles() {
     {open && createPortal(<div className={'cfpop' + (pend ? ' wide' : '')} role="dialog" aria-label="Add or remove courses">
       {pend && pv ? <div className="cfmerge">
         <div className="cfmhead"><b>Preview: {pend.name}</b><button className="small ghost" disabled={busy} onClick={() => { setPend(null); setPv(null); setErr('') }}>Back</button></div>
-        {pv.match ? <p className="cfmline"><b>{pv.code}</b>{pv.name ? ' · ' + pv.name : ''}{pv.term ? ' · ' + pv.term : ''}</p> : <div className="cfmfields">
+        {pv.settings.has && <div className="cfmset">
+          <b>This file carries the course's settings</b>
+          <ul>
+            {pv.settings.name ? <li>Name: {pv.settings.name}</li> : null}
+            {pv.settings.code ? <li>Short code: {pv.settings.code}</li> : null}
+            {pv.settings.term ? <li>Term: {pv.settings.term}</li> : null}
+            {pv.settings.credits !== null && pv.settings.credits !== undefined ? <li>Credit hours: {pv.settings.credits}</li> : null}
+            {pv.settings.categories > 0 ? <li>{pv.settings.categories} categor{pv.settings.categories === 1 ? 'y' : 'ies'} named</li> : null}
+            {pv.settings.drops > 0 ? <li>{pv.settings.drops} drop rule{pv.settings.drops === 1 ? '' : 's'}</li> : null}
+            {pv.settings.dues > 0 ? <li>{pv.settings.dues} due date{pv.settings.dues === 1 ? '' : 's'}</li> : null}
+          </ul>
+          <p>They are filled in below and applied as the course is created.</p>
+        </div>}
+        {pv.match && !pv.settings.has && <p className="cfmline"><b>{pv.code}</b>{pv.name ? ' · ' + pv.name : ''}{pv.term ? ' · ' + pv.term : ''}</p>}
+        {(!pv.match || pv.settings.has) && <div className="cfmfields">
           <label className="coptf">Course name<input value={newName} maxLength={90} onChange={e => setNewName(e.target.value)} aria-label="Course name" /></label>
           <label className="coptf">Course code<input value={newCode} maxLength={12} onChange={e => setNewCode(e.target.value)} aria-label="Course code" /></label>
           <label className="coptf">Credit hours (optional)<input type="number" min="0.5" max="12" step="0.5" value={creditHours} onChange={e => setCreditHours(e.target.value)} /></label>
@@ -1059,7 +1075,8 @@ function CourseFiles() {
         </div>}
         {/* The three ways only appear when the file duplicates a course that is already here: a file that
             brings a new course has nothing to reconcile, so it is just the file and Create. */}
-        {pv.match && <p className="cfmnote">{pv.code} already exists: its name stays as it is, and Course options is where the name, the short code and the term change.</p>}
+        {pv.match && !pv.settings.has && <p className="cfmnote">{pv.code} already exists: its name stays as it is, and Course options is where the name, the short code and the term change.</p>}
+        {pv.match && pv.settings.has && <p className="cfmnote">This file is {pv.code}, which is already here. The name, code and term below are what the file says; choose Merge, Replace or Sync to land it in that course.</p>}
         {pv.match && <label className="cfmopt"><input type="radio" name="cfmode" checked={mode === 'merge'} onChange={() => { setMode('merge'); setConfirm('') }} /><span><b>Merge</b> (default): updates the grades in the file, adds new students and new items, deletes nothing.</span></label>}
         {pv.match && <label className="cfmopt"><input type="radio" name="cfmode" checked={mode === 'replace'} onChange={() => { setMode('replace'); setConfirm('') }} /><span><b>Replace</b>: starts the course over from this file. Its items, grades, students and groups go, and the file becomes the course. The name, the code, the credit hours and the term stay.</span></label>}
         {pv.match && <label className="cfmopt"><input type="radio" name="cfmode" checked={mode === 'sync'} onChange={() => { setMode('sync'); setConfirm('') }} /><span><b>Sync to file</b>: makes the course match the file - it adds what is new, updates the grades, and removes the items that are not in the file, with the grades inside them. Students are kept.</span></label>}
