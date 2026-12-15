@@ -1179,3 +1179,18 @@ html[data-edin] .catkpi.catkpibtn,.catkpi.catkpibtn{background:#f8e9f0;border:1p
 .ovmain .summary .kpi b.chedit{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;font-size:20px}
 .ovmain .summary .kpi b.chedit input{width:56px;min-width:44px;flex:0 1 56px;max-width:64px;height:28px;padding:0 6px;font-size:16px}
 .ovmain .summary .kpi b.chedit .small{flex:none;padding:4px 8px;font-size:12px;line-height:1.15}
+.termpicks{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.termpicks b{font-size:13px}
+.termpicks select{font:inherit;font-size:13.5px;padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:var(--card)}
+/* One colour per course: the card's left edge carries it, so a course is recognisable at a glance. */
+:root{--cc1:#0E156B;--cc2:#C54825;--cc3:#0E7C86;--cc4:#8F0D40;--cc5:#B4691F;--cc6:#7A4FBF;--cc7:#2E7D32;--cc8:#A02A6B}
+.card.course[data-cc="1"]{border-left:5px solid var(--cc1)}.card.course[data-cc="2"]{border-left:5px solid var(--cc2)}
+.card.course[data-cc="3"]{border-left:5px solid var(--cc3)}.card.course[data-cc="4"]{border-left:5px solid var(--cc4)}
+.card.course[data-cc="5"]{border-left:5px solid var(--cc5)}.card.course[data-cc="6"]{border-left:5px solid var(--cc6)}
+.card.course[data-cc="7"]{border-left:5px solid var(--cc7)}.card.course[data-cc="8"]{border-left:5px solid var(--cc8)}
+/* the term heading and its report button sit on one line */
+.termrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.termrow .termname{margin:0}
+/* one small red dot on the add row, so the way in reads as the thing to press */
+.addrow b{display:inline-flex;align-items:center;gap:7px}
+.adddot{width:8px;height:8px;border-radius:50%;background:var(--acc,#8F0D40);display:inline-block}

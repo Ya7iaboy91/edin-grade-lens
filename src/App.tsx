@@ -4,7 +4,7 @@ import { decodeCsvBytes, type MergeMode } from './csv'
 import { contentIn, slideIndicator } from './spring'
 import { attachSwipeBack, type SwipeBack } from './swipe'
 import { useTabSwipe } from './tabswipe'
-import { flushSync } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { reduced } from './motion'
 import { mountGenerator, type GenStatus } from './genhost'
 import { WhatIf, HowItWorks, GradeDonut } from './whatif'
@@ -128,11 +128,15 @@ function StudentSearch({ id, onPick }: { id: number; onPick: (st: TeacherRow) =>
   const [q, setQ] = useState('')
   const [rows, setRows] = useState<TeacherRow[]>([])
   const [err, setErr] = useState('')
+  // A query shorter than two letters, and the moment a search is in flight, used to leave the panel
+  // blank: it read as a search that returned nothing. Both now say what they are.
+  const [busy, setBusy] = useState(false)
   useClose(open, () => setOpen(false), '.searchwrap')
   useEffect(() => {
-    if (!open || q.trim().length < 2) { setRows([]); setErr(''); return }
+    if (!open || q.trim().length < 2) { setRows([]); setErr(''); setBusy(false); return }
     let live = true
-    const t = setTimeout(() => { api.teacherOverview(id).then(o => { if (live) { setRows(o.students); setErr('') } }).catch((e: Error) => { if (live) setErr(e.message) }) }, 200)
+    setBusy(true)
+    const t = setTimeout(() => { api.teacherOverview(id).then(o => { if (live) { setRows(o.students); setErr(''); setBusy(false) } }).catch((e: Error) => { if (live) { setErr(e.message); setBusy(false) } }) }, 200)
     return () => { live = false; clearTimeout(t) }
   }, [q, open, id])
   const term = q.trim().toLowerCase()
@@ -144,11 +148,39 @@ function StudentSearch({ id, onPick }: { id: number; onPick: (st: TeacherRow) =>
           placeholder="Find a student: type a name or email" aria-label="Find a student" autoComplete="off" />
         <div className="sresults">
           {err && <p className="err">{err}</p>}
-          {!err && term.length >= 2 && hits.length === 0 && <p className="muted nores">No student found.</p>}
+          {!err && term.length < 2 && <p className="muted nores">Type at least two letters to search.</p>}
+          {!err && term.length >= 2 && busy && <p className="muted nores">Searching...</p>}
+          {!err && term.length >= 2 && !busy && hits.length === 0 && <p className="muted nores">No student found.</p>}
           {hits.length > 0 && <ul className="hits">{hits.map(s => <li key={s.student_id}><button className="hit" onClick={() => { setOpen(false); setQ(''); onPick(s) }}>{s.name || s.email}<br /><small className="muted">{s.email}</small></button></li>)}</ul>}
         </div>
       </div>}
       <button className="hicon circ" aria-label="Search" aria-expanded={open} onClick={() => setOpen(v => !v)}>{SearchIcon}</button>
+    </span>
+  </span>
+}
+
+// The magnifier on the course list: the same control the course page carries, pointed at the
+// teacher's own courses instead of one course's students. Picking a hit opens that course.
+function CourseSearch() {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [cs, setCs] = useState<CourseRow[] | null>(coursesCache)
+  useClose(open, () => setOpen(false), '.searchwrap')
+  useEffect(() => { if (!open || cs) return; let live = true; api.teacherCourses().then(c => { coursesCache = c; if (live) setCs(c) }).catch(() => { if (live) setCs([]) }); return () => { live = false } }, [open, cs])
+  const term = q.trim().toLowerCase()
+  const hits = term ? (cs ?? []).filter(c => (c.name || '').toLowerCase().includes(term) || (c.code || '').toLowerCase().includes(term)).slice(0, 8) : []
+  return <span className="searchwrap">
+    <span className={open ? 'spill open' : 'spill'}>
+      {open && <div className="ssearch inline">
+        <input autoFocus value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}
+          placeholder="Find a course: type a name or code" aria-label="Find a course" autoComplete="off" />
+        <div className="sresults">
+          {!term && <p className="muted nores">Type a course name or code.</p>}
+          {term && hits.length === 0 && <p className="muted nores">No course found.</p>}
+          {hits.length > 0 && <ul className="hits">{hits.map(c => <li key={c.id}><button className="hit" onClick={() => { setOpen(false); setQ(''); location.hash = '/overview/' + c.id }}>{c.name}<br /><small className="muted">{c.code}{c.term ? ' · ' + c.term : ''}</small></button></li>)}</ul>}
+        </div>
+      </div>}
+      <button className="hicon circ" aria-label="Find a course" title="Find a course" aria-expanded={open} onClick={() => setOpen(v => !v)}>{SearchIcon}</button>
     </span>
   </span>
 }
@@ -197,13 +229,13 @@ function Top({ onHome, extra, actions }: { onHome: () => void; extra?: React.Rea
   const pickTheme = (t: ThemeChoice) => { setTheme(t); applyTheme(t); setPicker(false); setMenu(false) }
   useClose(menu, () => setMenu(false), '.gearwrap')
   const [railOpen, openRail] = useRailOpen()
-  return <header className="top"><button className="navbtn" aria-expanded={railOpen} aria-controls="raildrawer" aria-label={railOpen ? 'Close the course menu' : 'Open the course menu'} onClick={() => openRail(!railOpen)}>
+  return <><header className="top"><button className="navbtn" aria-expanded={railOpen} aria-controls="raildrawer" aria-label={railOpen ? 'Close the course menu' : 'Open the course menu'} onClick={() => openRail(!railOpen)}>
     <span className="navbars" aria-hidden="true"><i /><i /><i /></span>
-  </button><button className="brand" onClick={onHome}><img className="bcrest" src={crest ? crestLogo : edinLogo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons">{actions}<button className="coursefiles-btn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = '/survey' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
+  </button><button className="brand" onClick={onHome}><img className="bcrest" src={crest ? crestLogo : edinLogo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons">{actions}<button className="coursefiles-btn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = location.pathname.replace(/[^/]*$/, '') + 'survey/' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
     <button role="menuitem" onClick={() => { setMenu(false); location.hash = '/planner' }}>GPA Planner</button>
     <button role="menuitem" onClick={e => { e.stopPropagation(); setMenu(false); setPicker(true) }}>Change theme</button>
-    </div>}{picker && <ThemePicker theme={theme} onPick={pickTheme} onClose={() => setPicker(false)} />}</span></span></header>
-}
+    </div>}{picker && <ThemePicker theme={theme} onPick={pickTheme} onClose={() => setPicker(false)} />}</span></span></header><div id="cfhost" className="cfhost" /></>}
+
 
 function AppInner() {
   const [sc, setSc] = useState<Screen>(() => parseHash(location.hash))
@@ -323,16 +355,23 @@ function Picker({ onHome, onPick, onSemester }: { onHome: () => void; onPick: (i
   useEffect(() => { setListErr(false); api.teacherCourses().then(c => { coursesCache = c; setCs(c) }).catch(() => { coursesCache = null; setCs(null); setListErr(true) }) }, [listTry])
   // Courses sit under the term they belong to, two to a row, so the terms read as separate blocks
   // instead of one long grid. A term with a single course keeps half the row and a smaller card.
+  // Newest year first, and inside a year Fall, then Summer, then Winter: the same order the student
+  // dashboard lists terms in.
+  const rank = (t: string) => { const m = /^(Fall|Winter|Summer\s*[12]?)\s+(\d{4})$/.exec(t); if (!m) return [0, 9] as const; const k = /^Fall/.test(m[1]) ? 1 : /^Summer/.test(m[1]) ? 2 : 3; return [Number(m[2]), k] as const }
   const terms: string[] = []
   for (const c of cs ?? []) { const t = (c.term ?? '').trim() || 'No term'; if (!terms.includes(t)) terms.push(t) }
+  terms.sort((a, b) => { const A = rank(a), B = rank(b); return B[0] - A[0] || A[1] - B[1] || a.localeCompare(b) })
   const byTerm = (t: string) => (cs ?? []).filter(c => ((c.term ?? '').trim() || 'No term') === t)
-  return <><Shell onHome={onHome} home><div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h1 style={{ margin: 0 }}>Courses</h1></div>
+  // one colour per course: the same eight hues the student dashboard uses, on the card's left edge
+  const hue = (id: number) => ((cs ?? []).findIndex(x => x.id === id) % 8) + 1
+  return <><Shell onHome={onHome} home><div className="pagehead"><h1 style={{ margin: 0 }}>Courses</h1></div>
     {listErr && <p className="err" role="status">Could not load your courses. <button className="small" onClick={() => { setCs(null); setListTry(t => t + 1) }}>Try again</button></p>}
     {terms.map(t => <section key={t} className="termblock">
-      <h2 className="termname">{t}</h2>
-      <div className="grid termgrid">{byTerm(t).map(c => <button key={c.id} className="card course" onClick={() => onPick(c.id)}><small>{courseCode(c.name, c.code)}</small><h2>{c.name}</h2>
+      <div className="termrow"><h2 className="termname">{t}</h2><button className="small termreport" onClick={onSemester}>Semester Report</button></div>
+      <div className="grid termgrid">{byTerm(t).map(c => <button key={c.id} className="card course" data-cc={hue(c.id)} onClick={() => onPick(c.id)}><small>{courseCode(c.name, c.code)}</small><h2>{c.name}</h2>
         <CourseStats id={c.id} /></button>)}</div>
     </section>)}
+    {terms.length === 0 && <div className="termrow"><h2 className="termname">{cs === null ? 'Your courses' : cs.length === 0 ? 'No courses yet' : 'No term'}</h2><button className="small termreport" onClick={onSemester}>Semester Report</button></div>}
     {cs && cs.length === 0 && <CourseUpload />}
     <OverallAnalysis /></Shell></>
 }
@@ -939,8 +978,11 @@ function CourseFiles() {
   const [newName, setNewName] = useState('')
   const [newCode, setNewCode] = useState('')
   const [creditHours, setCreditHours] = useState('')
+  // the term the new course is filed under: picked, never typed, and prefilled from the file name
+  const [termSeason, setTermSeason] = useState('')
+  const [termYear, setTermYear] = useState('')
   const fileRef = useRef<HTMLInputElement | null>(null)
-  useClose(open, () => setOpen(false), '.cfwrap')
+  useClose(open, () => setOpen(false), '.cfwrap,.cfhost')
   useEffect(() => { try { sessionStorage.removeItem('sd-course-failed') } catch { /* nothing kept */ } }, [])
   useEffect(() => { api.teacherCourses().then(l => { setCs(l); setPick(l[0] ? String(l[0].id) : '') }).catch(() => setCs([])) }, [])
   // Only failures are kept: the popup shows no confirmation line, so there is nothing to carry over.
@@ -958,6 +1000,8 @@ function CourseFiles() {
       const p = api.previewAdd(f.name, text)
       setPv(p); setPend({ name: f.name, text }); setMode('merge'); setConfirm('')
       setNewName(p.name); setNewCode(p.code); setCreditHours('')
+      const m = /^(Fall|Winter|Summer\s*[12]?)\s+(\d{4})$/.exec((p.term ?? '').trim())
+      setTermSeason(m ? m[1].replace(/\s+/g, ' ') : ''); setTermYear(m ? m[2] : '')
     } catch (x) { setErr((x as Error).message) } finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
   }
   const takePending = async () => {
@@ -971,6 +1015,7 @@ function CourseFiles() {
       if (!pv?.match && r.ids?.length) {
         if (credits !== null) api.keepPreviewCreditHours(pend.name, credits)
         await api.saveCourseName(r.ids[0], newName, newCode)
+        if (termSeason && termYear) await api.saveCourseTerm(r.ids[0], termSeason + ' ' + termYear)
       }
       setFailed(r.failed ?? [])
       if ((r.added ?? []).length) keep(r.failed ?? [])
@@ -987,14 +1032,24 @@ function CourseFiles() {
     <button className="coursefiles-btn" aria-label="Add or remove courses" title="Add or remove courses" aria-expanded={open} onClick={() => { setOpen(!open); setErr('') }}>
       Add / Remove Courses
     </button>
-    {open && <div className={'cfpop' + (pend ? ' wide' : '')} role="dialog" aria-label="Add or remove courses">
+    {open && createPortal(<div className={'cfpop' + (pend ? ' wide' : '')} role="dialog" aria-label="Add or remove courses">
       {pend && pv ? <div className="cfmerge">
         <div className="cfmhead"><b>Preview: {pend.name}</b><button className="small ghost" disabled={busy} onClick={() => { setPend(null); setPv(null); setErr('') }}>Back</button></div>
         {pv.match ? <p className="cfmline"><b>{pv.code}</b>{pv.name ? ' · ' + pv.name : ''}{pv.term ? ' · ' + pv.term : ''}</p> : <div className="cfmfields">
           <label className="coptf">Course name<input value={newName} maxLength={90} onChange={e => setNewName(e.target.value)} aria-label="Course name" /></label>
           <label className="coptf">Course code<input value={newCode} maxLength={12} onChange={e => setNewCode(e.target.value)} aria-label="Course code" /></label>
           <label className="coptf">Credit hours (optional)<input type="number" min="0.5" max="12" step="0.5" value={creditHours} onChange={e => setCreditHours(e.target.value)} /></label>
-          {pv.term ? <p className="cfmnote">Term: {pv.term}</p> : null}
+          <div className="coptf termpicks"><b>Term</b>
+            <select value={termSeason} onChange={e => setTermSeason(e.target.value)} aria-label="Season">
+              <option value="">Season</option>
+              {['Fall', 'Winter', 'Summer 1', 'Summer 2'].map(x => <option key={x} value={x}>{x}</option>)}
+            </select>
+            <select value={termYear} onChange={e => setTermYear(e.target.value)} aria-label="Year">
+              <option value="">Year</option>
+              {termYears().map(y => <option key={y} value={String(y)}>{y}</option>)}
+            </select>
+          </div>
+          {pv.term ? <p className="cfmnote">The file says {pv.term}. Pick a term to file it somewhere else.</p> : null}
         </div>}
         {/* The three ways only appear when the file duplicates a course that is already here: a file that
             brings a new course has nothing to reconcile, so it is just the file and Create. */}
@@ -1017,11 +1072,11 @@ function CourseFiles() {
         </div>}
         {err && <p className="err small" role="alert">{err}</p>}
         <div className="cfmact">
-          <button className="small" disabled={busy || (!pv.match && !newCode.trim()) || (!!pv.match && (mode === 'replace' || (mode === 'sync' && pv.remove.length > 0)) && confirm.trim().toUpperCase() !== pv.code.trim().toUpperCase())} onClick={() => void takePending()}>{busy ? 'Saving...' : pv.match ? 'Save into ' + pv.code : 'Create ' + (newCode.trim() || pv.code)}</button>
+          <button className="small" disabled={busy || (!pv.match && (!newCode.trim() || !termSeason || !termYear)) || (!!pv.match && (mode === 'replace' || (mode === 'sync' && pv.remove.length > 0)) && confirm.trim().toUpperCase() !== pv.code.trim().toUpperCase())} onClick={() => void takePending()}>{busy ? 'Saving...' : pv.match ? 'Save into ' + pv.code : 'Create ' + (newCode.trim() || pv.code)}</button>
           <button className="small ghost" disabled={busy} onClick={() => { setPend(null); setPv(null); setErr('') }}>Cancel</button>
         </div>
       </div> : <>
-      <label className="cfrow"><b>Add .csv</b><input ref={fileRef} type="file" accept=".csv,text/csv" multiple onChange={e => void choose(e.target.files)} disabled={busy} /></label>
+      <label className="cfrow addrow"><b><i className="adddot" aria-hidden="true" />Add .csv</b><input ref={fileRef} type="file" accept=".csv,text/csv" multiple onChange={e => void choose(e.target.files)} disabled={busy} /></label>
       <div className="cfrow"><b>Remove</b><select value={pick} onChange={e => setPick(e.target.value)} aria-label="Course to remove">{cs.map(c => <option key={c.id} value={c.id}>{courseCode(c.name, c.code)} · {c.name}</option>)}</select><button className="small ghost" disabled={busy || !pick} onClick={() => setAskDel(true)}>Remove</button></div>
       {askDel && chosen && <div className="delask" role="alertdialog"><span>Remove {chosen.name}? Its CSV and meta files are deleted from data/courses/.</span>
         <button className="small" disabled={busy} onClick={() => void del()}>{busy ? 'Removing...' : 'Yes, remove'}</button>
@@ -1030,7 +1085,7 @@ function CourseFiles() {
       {err && <p className="err small" role="alert">{err}</p>}
       {failed.length > 0 && <ul className="filefail">{failed.map(f => <li key={f.file}><b>{f.file}</b>: {f.error}</li>)}</ul>}
       </>}
-    </div>}
+    </div>, document.getElementById('cfhost') ?? document.body)}
   </span>
 }
 
@@ -1080,7 +1135,7 @@ function frameCfg(sc: Screen): { theme: string; home?: boolean; current?: number
     default: return null
   }
 }
-function Frame({ sc, onHome, onSemester, onSearchPick, routeKey, onSwipeBack, children }: { sc: Screen; onHome: () => void; onSemester: () => void; onSearchPick: (courseId: number, st: TeacherRow) => void; routeKey: string; onSwipeBack: () => void; children: React.ReactNode }) {
+function Frame({ sc, onHome, onSearchPick, routeKey, onSwipeBack, children }: { sc: Screen; onHome: () => void; onSemester: () => void; onSearchPick: (courseId: number, st: TeacherRow) => void; routeKey: string; onSwipeBack: () => void; children: React.ReactNode }) {
   const cfg = frameCfg(sc)
   const box = useRef<HTMLDivElement | null>(null)
   const [who, setWho] = useState<string | null | undefined>(whoCache ?? undefined)
@@ -1112,7 +1167,7 @@ function Frame({ sc, onHome, onSemester, onSearchPick, routeKey, onSwipeBack, ch
   // place when you move between the dashboard and the generator, and only what is inside it
   // changes. The logo never leaves the page, so there is nothing to flash.
   const rail = <><SideBrand gen={cfg.tool === 'generator'} /><HomeBtn onClick={onHome} /><div className="railsep" role="separator" /><RailCourses current={cfg.current} at={cfg.at} />{cfg.tool === 'generator' ? <GenRail /> : TOOLS_SECTION && <SideTools active={cfg.tool} />}</>
-  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} actions={<>{(() => { const sid = sc.s === 'overview' ? sc.id : sc.s === 'item' ? sc.course : null; return sid === null ? null : <StudentSearch id={sid} onPick={st => onSearchPick(sid, st)} /> })()}{sc.s === 'picker' ? <button className="small" onClick={onSemester}>Semester Report</button> : null}</>} /><aside className="siden">{rail}</aside><PhoneRail onHome={onHome}><RailCourses current={cfg.current} at={cfg.at} onItem={() => setRailOpen(false)} />{cfg.tool === 'generator' && <GenRail />}</PhoneRail>{children}</div>{edge}</FrameCtx.Provider>
+  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} actions={<>{sc.s === 'picker' ? <CourseSearch /> : null}{(() => { const sid = sc.s === 'overview' ? sc.id : sc.s === 'item' ? sc.course : null; return sid === null ? null : <StudentSearch id={sid} onPick={st => onSearchPick(sid, st)} /> })()}</>} /><aside className="siden">{rail}</aside><PhoneRail onHome={onHome}><RailCourses current={cfg.current} at={cfg.at} onItem={() => setRailOpen(false)} />{cfg.tool === 'generator' && <GenRail />}</PhoneRail>{children}</div>{edge}</FrameCtx.Provider>
 }
 
 // One graded item on its own, in the dashboard's own cards and bars: the class's numbers for that
@@ -1793,6 +1848,7 @@ function AllStudents({ o, items, views, onView, course }: { o: Overview; items: 
     <div className="mailbar"><input type="checkbox" aria-label="Select all" checked={allOn} onChange={() => setSel(allOn ? new Set() : new Set(rows.map(r => r.student_id)))} />{mailList.length === 0 ? <><button className={'mailgo' + (shake ? ' shake' : '')} title="Tick students first" onClick={noneTicked}>Email</button><button className={'mailgo' + (shake ? ' shake' : '')} title="Tick students first" onClick={noneTicked}>BCC</button></> : <><a className="mailgo" href={mailUrl} {...(tooLong ? { target: '_blank', rel: 'noopener noreferrer' } : {})} title="Write an email to the ticked students">Email ({mailList.length})</a><a className="mailgo" href={bccUrl} {...(tooLong ? { target: '_blank', rel: 'noopener noreferrer' } : {})} title="Write an email with the ticked students in BCC">BCC ({mailList.length})</a></>}
       <RosterBar course={course} sel={sel} clearSel={() => setSel(new Set())} />
     </div>
+    <p className="scrollhint">Swipe the table sideways for the rest of the columns →</p>
     <div className="allwrap"><table className="allt"><thead><tr><th scope="col" className="sticky sortable" tabIndex={0} aria-sort={asort(null)} onClick={() => setSort(null)} onKeyDown={ksort(null)} title="Sort A to Z by first name">Student{!sort && ' \u25B2'}</th>{cols.map(a => <th key={a.id} scope="col" className="sortable" tabIndex={0} aria-sort={asort(String(a.id))} onClick={() => clickSort(String(a.id))} onKeyDown={ksort(String(a.id))} title="Click to sort, click again to reverse">{a.name}{arrow(String(a.id))}<br /><small>/ {n2(a.max_points)}</small></th>)}<th scope="col" className="tot sortable" tabIndex={0} aria-sort={asort('total')} onClick={() => clickSort('total')} onKeyDown={ksort('total')} title="Click to sort, click again to reverse">Total{arrow('total')}</th></tr></thead>
       <tbody>{rows.map(s => { const v = views[s.student_id]; const by = new Map((v?.assessments ?? []).map(a => [a.id, a.my_points])); return <tr key={s.student_id}><td className="sticky"><label className="ckhit"><input type="checkbox" className="rowck" checked={sel.has(s.student_id)} onChange={() => toggle(s.student_id)} aria-label="Select" /></label><button className="namebtn" title={s.name} onClick={() => onView(s)}>{s.name || s.email}</button></td>{cols.map(a => { const p = by.get(a.id); return <td key={a.id}>{p === null || p === undefined ? <span className="muted">-</span> : n2(p)}</td> })}<td className="tot"><b>{pct1(s.percent_so_far)}</b><br /><small>{s.percent_so_far === null ? '' : n2(s.points) + ' pts'}</small></td></tr> })}</tbody></table></div></section>
 }

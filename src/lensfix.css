@@ -1,0 +1,92 @@
+/* Lens preview pass: one spacing scale, one card gap, one focus ring, and the add/remove panel in
+   the page flow instead of floating over it. Loaded last so it settles the layered theme files
+   without rewriting them. */
+
+/* ---- the scale: 8 inside a block, 12 from a heading to its group, 24 between sections ---- */
+:root{--sp-in:8px;--sp-tight:12px;--sp-block:24px;--gap-card:14px}
+
+/* the page title needs real air under the fixed action row */
+@media (min-width:900px){.coursewrap main.coursemain{padding-top:64px}.themed[data-theme] > main.wide{padding-top:64px}}
+.pagehead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 var(--sp-tight)}
+.pagehead h1{margin:0}
+.termblock{margin:0 0 var(--sp-block)}
+.termrow{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-tight);flex-wrap:wrap;margin:0 0 var(--sp-tight)}
+.termrow .termname{margin:0;font-size:12.5px}
+.overall{margin-top:var(--sp-block)}
+.overall>h2{margin:0 0 var(--sp-in)}
+
+/* one horizontal gap between cards, everywhere */
+.grid,.cards,.kpis,.sumcharts{gap:var(--gap-card)!important}
+
+/* A term row holds three cards at most, and the card is the same size whether the term carries
+   one course or three: the number of courses never changes the size, only the screen does. */
+.termgrid{grid-template-columns:repeat(3,minmax(0,1fr))!important;justify-content:start}
+@media (max-width:1099px){.termgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media (max-width:760px){.termgrid{grid-template-columns:minmax(0,1fr)!important}}
+
+/* six tiles wrap evenly: six wide, three in the middle, two on a phone */
+@media (min-width:1100px){.overall .kpis{grid-template-columns:repeat(6,minmax(0,1fr))!important}}
+@media (min-width:701px) and (max-width:1099px){.overall .kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media (max-width:700px){.overall .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+
+/* small print, but readable */
+.kpi em,.kpi small{font-size:12.5px!important}
+.dlegend,.glegend{font-size:12.5px!important}
+.gcard .glegend li b small{font-size:11.5px!important}
+
+/* both donut legends read the same way: a dot, the name, the value on the right */
+.dlegend{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;min-width:0}
+.dlegend li{display:flex;align-items:center;gap:8px;padding:3px 8px;border-radius:8px;min-width:0}
+.dlegend li i{flex:none;width:10px;height:10px;border-radius:50%}
+.dlegend li b{margin-left:auto!important;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dlegend .gl{flex:0 0 auto;min-width:0}
+.gcard .glegend{display:flex!important;flex-direction:column!important;gap:6px!important;background:none!important}
+.gcard .glegend li{justify-content:flex-start!important;white-space:nowrap}
+
+/* the header actions stay on one row at every width instead of stacking into a tall block */
+@media (max-width:899px){
+  header.top .topicons{flex-direction:row;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap}
+  header.top .topicons .coursefiles-btn,header.top .topicons .small{width:auto;font-size:11.5px;padding:5px 9px}
+  header.top .topicons .gearwrap{align-self:center}
+}
+@media (max-width:480px){
+  header.top .topicons{gap:4px}
+  header.top .topicons .coursefiles-btn,header.top .topicons .small{font-size:10.5px;padding:5px 7px}
+  /* the crest keeps its own room instead of running under the buttons, and the row wraps
+     rather than pushing anything off the edge when a screen carries the search control too */
+  header.top .brand{overflow:hidden;flex:0 0 auto;min-width:64px}
+  header.top .brand img.bcrest{height:26px;max-width:64px;object-fit:contain}
+  header.top .topicons{flex-wrap:wrap;row-gap:4px}
+}
+
+/* the add / remove panel sits in the page under the actions and pushes the page down: it covers
+   neither the term's report button nor the title, and nothing inside it is clipped */
+.cfhost:empty{display:none}
+.cfhost{display:flex;justify-content:flex-end;padding:8px 16px 0}
+@media (min-width:900px){.cfhost{padding:60px 48px 0}}
+.cfhost .cfpop{position:relative!important;inset:auto!important;top:auto!important;right:auto!important;width:min(460px,100%)!important;max-width:100%;max-height:none}
+.cfhost .cfpop.wide{width:min(560px,100%)!important}
+/* the file control gets the panel's full width, so a file name is never cut mid-word */
+.cfhost .cfrow{flex-wrap:wrap}
+.cfhost .cfrow.addrow{flex-direction:column;align-items:stretch;gap:6px}
+.cfhost .cfrow select{flex:0 0 auto;min-width:0;max-width:100%;height:34px}
+.cfhost .cfrow input[type=file]{max-width:100%;min-width:0;flex:0 0 auto;height:34px}
+@media (max-width:560px){
+  .cfhost .cfrow{flex-direction:column;align-items:stretch;gap:6px}
+  .cfhost .cfrow select,.cfhost .cfrow input,.cfhost .cfrow b{width:100%;max-width:100%;height:auto;min-height:34px}
+}
+
+/* the grades table says it scrolls instead of cutting a column in half */
+.scrollhint{display:none}
+@media (max-width:760px){
+  .scrollhint{display:block;margin:0 0 6px;font-size:12px;color:var(--mute)}
+  .allwrap{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 22px),transparent);scrollbar-width:thin}
+  .allwrap::-webkit-scrollbar{height:8px}
+  .allwrap::-webkit-scrollbar-thumb{background:#b9ad86;border-radius:8px}
+}
+
+/* one focus ring on every control, instead of the browser's hairline on some and a custom ring on others */
+:where(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid #0E156B!important;outline-offset:2px!important;box-shadow:none!important}
+.lx-in:focus,.ssearch.inline input:focus{outline:2px solid #0E156B!important;outline-offset:2px!important}
+
+

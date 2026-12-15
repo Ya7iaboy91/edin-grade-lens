@@ -806,6 +806,18 @@ export const api = {
     const items = itemsOf.get(id) ?? []
     return (enrolled.get(id) ?? []).filter(sid => droppedFor(course, items, sid).has(assessmentId)).length
   },
+  // The term the teacher picks for a course, kept in this browser beside the name and the code; the
+  // course list groups by it, so a course lands under the term it was filed against.
+  saveCourseTerm: async (id: number, term: string) => {
+    const course = data.courses.find(c => c.id === id)
+    if (!course) throw new Error('That course is not loaded any more.')
+    let over: Record<string, string> = {}
+    try { over = JSON.parse(localStorage.getItem('sd-course-term-v1') || '{}') as Record<string, string> } catch { over = {} }
+    over[course.name] = term
+    try { localStorage.setItem('sd-course-term-v1', JSON.stringify(over)) } catch { /* not kept */ }
+    course.term = term
+    return { ok: true }
+  },
   saveCourseName: async (id: number, name: string, code: string) => {
     const course = data.courses.find(c => c.id === id)
     if (!course) throw new Error('That course is not loaded any more.')
