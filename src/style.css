@@ -1115,13 +1115,67 @@ html[data-edin] .catkpi.catkpibtn,.catkpi.catkpibtn{background:#f8e9f0;border:1p
 .raildrawer .railkids{padding-left:12px}
 @media (max-width:899px){.viewas-loading-home{display:none}}
 
+/* The tab strip and the Course options button share one row: the strip scrolls sideways when the
+   five tabs need more room than is left, and the button keeps its place at the right instead of
+   being covered by the last tab. */
+@media (min-width:900px){
+  .tabrow .ovtabs{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:100%}
+  .tabrow .ovtabs::-webkit-scrollbar{display:none}
+  .tabrow .coptwrap{margin-left:auto}
+}
+
 /* At phone widths the drawer is the only rail; all five overview tabs fit on one row. */
 @media (max-width:899px){
   html[data-edin] .themed[data-screen="generator"] > .siden{display:none}
   .tabrow{display:grid;min-width:0;gap:6px}
-  .tabrow .coptwrap{grid-row:1}
+  .tabrow .coptwrap{grid-row:1;justify-self:end;margin-left:0}
   .tabrow .ovtabs{display:flex;flex-wrap:nowrap;gap:4px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
   .tabrow .ovtabs button,html[data-edin] .tabrow .ovtabs button{flex:1 0 auto;white-space:nowrap;padding:8px 3px;font-size:11.5px;text-align:center;margin:0}
   .tabrow .ovtabs .tabind{display:none}
   html[data-edin] .tabrow .ovtabs.has-ind button.on{background:#0E156B;border:1px solid #0E156B;box-shadow:none;color:#fff}
 }
+
+/* The four cards at the head of the Grades tab. Scoped to .allst so the .gcard panels
+   elsewhere (Students by letter and friends) keep their own layout. */
+.allst .gcards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.allst .gcard{display:flex;flex-direction:column;gap:3px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;text-align:left;font:inherit;color:var(--ink);min-width:0}
+.allst .gcard small{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);line-height:1.3}
+.allst .gcard b{font-size:22px;font-weight:700;line-height:1.2}
+.allst .gcard em{font-style:normal;font-size:11.5px;color:var(--mute);line-height:1.35}
+.allst .gcard .gp{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;font-size:16px}
+.allst .gcard .gok{color:#2e8b57}
+.allst .gcard .gpend{color:#6b7280}
+.allst .gcard .gbar{color:#cfc4b2;font-weight:400}
+.allst button.gcard{cursor:pointer;position:relative;padding-right:30px;box-shadow:0 1px 0 rgba(0,0,0,.03)}
+.allst button.gcard:hover{border-color:var(--or);box-shadow:0 3px 10px rgba(0,0,0,.07)}
+.allst button.gcard:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.allst .gmiss .gchev{position:absolute;right:11px;bottom:11px;font-size:12px;line-height:1;color:var(--mute);transition:transform .16s ease}
+.allst .gmiss:hover .gchev{color:var(--or)}
+.allst .gmiss[aria-expanded="true"] .gchev{transform:rotate(180deg)}
+.allst .gcard.ok{border-color:#bfe3cb;background:#f4fbf6}
+.allst .gcard.warn{border-color:#f1c7c1;background:#fdf4f2}
+.allst .gmisslist{grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:2px}
+.allst .gmisshead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.allst .gmisshead h3{margin:0;font-size:15px}
+.allst .gmisshead .gcount{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:rgba(179,38,30,.1);color:#b3261e;font-size:12px}
+.allst .gmissrows{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 18px}
+.allst .gmissrows li{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:2px 6px;padding:6px 0;border-top:1px solid rgba(0,0,0,.06);font-size:13px}
+.allst .gmissrows li b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.allst .gmissrows li span{color:var(--mute);flex:none}
+.allst .gmnote{margin:8px 0 0}
+@media (max-width:1100px){.allst .gcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.allst .gcards{grid-template-columns:1fr}.allst .gmissrows{grid-template-columns:1fr}}
+
+/* The course's own facts lead the Course Summary: one grid for all ten cards, every card the same
+   width and every row aligned. Five to a row on a wide screen, so the ten make two even rows and no
+   row is left with a card or two on its own. */
+.ovmain .summary .kpis{grid-template-columns:repeat(5,minmax(0,1fr))!important;align-items:stretch;grid-auto-rows:minmax(81px,auto)}
+/* the opened list is a row of its own: the cards above keep their own height instead of being
+   stretched to match it, so a card never looks like it is still open */
+.ovmain .summary .kpis > .lowlist{height:auto}
+@media (min-width:1360px){.ovmain .summary .kpis > *:not(.lowlist){height:auto;min-height:81px}}
+@media (max-width:1100px){.ovmain .summary .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+/* the credit hours field and its Save sit on one line: the tile is a fact like the others, not a form */
+.ovmain .summary .kpi b.chedit{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;font-size:20px}
+.ovmain .summary .kpi b.chedit input{width:56px;min-width:44px;flex:0 1 56px;max-width:64px;height:28px;padding:0 6px;font-size:16px}
+.ovmain .summary .kpi b.chedit .small{flex:none;padding:4px 8px;font-size:12px;line-height:1.15}

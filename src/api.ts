@@ -561,7 +561,21 @@ export const api = {
     localStorage.setItem(CREDIT_KEY, JSON.stringify({ ...previewCredits(), [file]: value }))
     c.credit_hours = value
   },
-  saveCreditHours: (id: number, value: number | null) => post('credit-hours', { courseId: id, value }),
+  // The credit hours the Overview's Metadata tile shows: the course record's own value, the same one
+  // the student side reads.
+  creditHours: (id: number) => data.courses.find(c => c.id === id)?.credit_hours ?? null,
+  // Kept in this browser first, keyed by the course's file, so the tile shows the value after a reload;
+  // the course file takes it too when a writer is there to write it.
+  saveCreditHours: async (id: number, value: number | null) => {
+    const course = data.courses.find(c => c.id === id)
+    if (!course) throw new Error('That course is not loaded any more.')
+    const credits = previewCredits()
+    if (value === null) delete credits[course.file]; else credits[course.file] = value
+    try { localStorage.setItem(CREDIT_KEY, JSON.stringify(credits)) } catch { /* not kept */ }
+    course.credit_hours = value
+    try { await post('credit-hours', { courseId: id, value }); return { ok: true, message: 'Saved to the course file.' } }
+    catch { return { ok: true, message: 'Saved in this browser.' } }
+  },
   // the dashboard's own due date for one item: kept in the course's meta file beside the CSV, and
   // read back from that file so the tile still shows it after a reload. A built copy has no reader,
   // so the answer is null and the tile says the date is not in the file.

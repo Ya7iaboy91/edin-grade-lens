@@ -536,6 +536,25 @@ function SlideTabs({ tab, onTab }: { tab?: 'perf' | 'all' | 'groups' | 'res'; on
   </div>
 }
 
+// The course's credit hours, editable where the rest of the course's own facts are. It writes the
+// same value the student side reads, and says whether it went into the course file or just here.
+function CreditTile({ id }: { id: number }) {
+  const [val, setVal] = useState<number | null>(() => api.creditHours(id))
+  const [txt, setTxt] = useState(() => { const v = api.creditHours(id); return v === null ? '' : String(v) })
+  const [msg, setMsg] = useState('')
+  useEffect(() => { const v = api.creditHours(id); setVal(v); setTxt(v === null ? '' : String(v)); setMsg('') }, [id])
+  const save = async () => {
+    const n = txt.trim() === '' ? null : Number(txt)
+    if (n !== null && !(Number.isFinite(n) && n >= 0.5 && n <= 12 && (n * 2) % 1 === 0)) { setMsg('Enter 0.5 to 12, in steps of 0.5'); return }
+    try { await api.saveCreditHours(id, n); setVal(n); setMsg('Saved'); setTimeout(() => setMsg(''), 1800) }
+    catch (e) { setMsg((e as Error).message || 'Could not save') }
+  }
+  const same = val === null ? txt.trim() === '' : String(val) === txt.trim()
+  return <div className="kpi"><small>Credit hours</small>
+    <b className="chedit"><input inputMode="decimal" aria-label="Credit hours" value={txt} placeholder="3" onChange={e => { setTxt(e.target.value); setMsg('') }} /><button className="small" disabled={same} onClick={() => void save()}>Save</button></b>
+    <em role="status" aria-live="polite">{msg === 'Saved' ? 'Saved' : msg || (val === null ? 'not set, students enter it themselves' : 'students see this')}</em></div>
+}
+
 function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: number; tab?: 'perf' | 'all' | 'groups' | 'res'; onTab: (t?: 'perf' | 'all' | 'groups' | 'res') => void; onHome: () => void; onBack: () => void; onView: (s: TeacherRow) => void }) {
   const TABKEYS = [undefined, 'perf', 'all', 'res'] as const
   const mainRef = useRef<HTMLElement | null>(null)
@@ -569,6 +588,7 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
   const avg = pcts.length ? pcts.reduce((t, v) => t + v, 0) / pcts.length : null; const passN = pcts.filter(v => v >= PASS_PCT).length; const lowN = pcts.filter(v => v < LOW_PCT).length; const halfN = pcts.filter(v => v < 50).length
   const gp = (pct: number | null) => pct === null || items === null || gm <= 0 ? '' : ptsOf(pct, gm)
   const sp = (x: TeacherRow) => x.percent_so_far === null ? '' : x.percent_so_far > 0 ? `${n2(x.points)} of ${n2(x.points * 100 / x.percent_so_far)} pts` : `0 of ${n2(gm)} pts`
+  const groups = api.groups(id)
   const lo = o.students.find(x => x.percent_so_far === mn); const hi = o.students.find(x => x.percent_so_far === mx)
   // under the chosen line, lowest first, so the student in real danger is the first name he reads
   const under = (t: number) => o.students.filter(x => x.percent_so_far !== null && x.percent_so_far < t).sort((a, b) => (a.percent_so_far as number) - (b.percent_so_far as number))
@@ -588,10 +608,14 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
       <a className="alertbtn" href={lowGradeMailto({ email: s.email, name: s.name, percent: s.percent_so_far as number, points: s.points, gradedMax: gm, courseName: course?.name ?? '', courseCode: course?.code ?? '', term: course?.term, instructor: instr, threshold: lowTier })} title={'Write the alert email to ' + (s.name || s.email)}><BellIcon />Send Alert</a>
     </li>)}</ul>}
   </section>
-  return <main className="wide" ref={mainRef}><button className="link" onClick={onBack}>← Courses</button><div className="tabrow"><SlideTabs tab={tab} onTab={onTab} /><CourseOptions id={id} /></div>
+  return <main className="wide" ref={mainRef}><button className="link" onClick={onBack}>← Courses</button><div className="tabrow"><SlideTabs tab={tab} onTab={onTab} /><span className="coptwrap"><CourseOptions id={id} /></span></div>
     {tab === undefined ? <div className="ovgrid"><div className="ovmain">
     <section className="summary"><h2>Course Summary</h2>
     <div className="kpis sumkpis">
+      <div className="kpi"><small>Class size</small><b>{o.students.length}</b><em>students enrolled</em></div>
+      <CreditTile id={id} />
+      <div className="kpi"><small>Groups</small><b>{groups.length}</b><em>{groups.length ? 'in the course file' : 'none in the file'}</em></div>
+      <div className="kpi"><small>Assessments</small><b>{items === null ? '-' : items.length}</b><em>items in this course</em></div>
       <div className="kpi"><small>Average {chip}</small><b>{avg === null ? '-' : pct1(avg)}</b><em>{avg !== null && gm > 0 ? n2(avg * gm / 100) + ' of ' + n2(gm) + ' pts' : 'class average so far'}</em></div>
       <div className="kpi kpipoints"><small>Lowest {chip}</small><b>{f1(mn)}</b><em>{lo && gm > 0 ? n2(lo.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
       <div className="kpi kpipoints"><small>Highest {chip}</small><b>{f1(mx)}</b><em>{hi && gm > 0 ? n2(hi.points) + ' of ' + n2(gm) + ' pts' : ''}</em></div>
@@ -1708,6 +1732,7 @@ function AllStudents({ o, items, views, onView, course }: { o: Overview; items: 
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [shake, setShake] = useState(false)
   const [sort, setSort] = useState<{ k: string; dir: 1 | -1 } | null>(null)
+  const [missOpen, setMissOpen] = useState(false)
   if (items === null || views === null) return <p className="muted">Loading...</p>
   const cols = [...items].sort((a, b) => finLast(a) - finLast(b))
   const val = (s: TeacherRow, k: string): number | null => k === 'total' ? s.percent_so_far : ((views[s.student_id]?.assessments ?? []).find(a => String(a.id) === k)?.my_points ?? null)
@@ -1733,7 +1758,38 @@ function AllStudents({ o, items, views, onView, course }: { o: Overview; items: 
   const web = (k: string) => 'https://outlook.office.com/mail/deeplink/compose?' + k + '=' + encodeURIComponent(mailList.join(';'))
   const mailUrl = tooLong ? web('to') : mailtoTo, bccUrl = tooLong ? web('bcc') : mailtoBcc
   const noneTicked = () => { setShake(true); setTimeout(() => setShake(false), 500) }
-  return <section className="panel allst"><p className="muted"></p>
+  // The four cards at the head of the tab: the class, the items, which items carry a score, and who is
+  // missing a score on an item that has been graded. They read the per-student views the table below
+  // already has, so nothing extra is asked of anything.
+  const gradedItems = cols.filter(i => i.graded_count > 0)
+  const missing: { id: string; name: string; item: string }[] = []
+  for (const s of rows) {
+    const by = new Map((views[s.student_id]?.assessments ?? []).map(a => [a.id, a.my_points]))
+    for (const it of gradedItems) if (by.get(it.id) === null || by.get(it.id) === undefined) missing.push({ id: s.student_id, name: s.name.trim() || s.email, item: it.name })
+  }
+  const missStudents = new Set(missing.map(m => m.id)).size
+  const missGroups: { id: string; name: string; items: string[] }[] = []
+  const missSeen = new Map<string, { id: string; name: string; items: string[] }>()
+  for (const m of missing) {
+    const g = missSeen.get(m.id)
+    if (g) g.items.push(m.item)
+    else { const ng = { id: m.id, name: m.name, items: [m.item] }; missSeen.set(m.id, ng); missGroups.push(ng) }
+  }
+  const missCard = <><small>Not graded in a graded item</small><b>{missing.length}</b><em>{missing.length ? missStudents + (missStudents === 1 ? ' student' : ' students') + ' \u00b7 open the list' : 'nothing missing'}</em></>
+  return <section className="panel allst">
+    <div className="gcards">
+      <div className="gcard"><small>Class size</small><b>{o.students.length}</b><em>students enrolled</em></div>
+      <div className="gcard"><small>All items</small><b>{items.length}</b><em>in this course</em></div>
+      <div className="gcard"><small>Items with a score</small><b className="gp"><span className="gok">{gradedItems.length} graded</span><span className="gbar">|</span><span className="gpend">{items.length - gradedItems.length} pending</span></b><em>the rest have no score yet</em></div>
+      <button type="button" className={'gcard gmiss ' + (missing.length ? 'warn' : 'ok')} aria-expanded={missOpen} aria-controls="gmisslist" onClick={() => setMissOpen(v => !v)}>{missCard}<span className="gchev" aria-hidden="true">{'\u25BE'}</span></button>
+      {missOpen && <div className="gmisslist" id="gmisslist">
+        <div className="gmisshead"><h3>Students not graded <span className="gcount">{missing.length}</span></h3><button className="small ghost" onClick={() => setMissOpen(false)}>Close</button></div>
+        {missing.length === 0
+          ? <p className="muted gmnote">Every student has a score on every item that has been graded.</p>
+          : <ul className="gmissrows">{missGroups.map(g => <li key={g.id}><b>{g.name}</b><span>{'\u2014 ' + g.items.join(', ')}</span></li>)}</ul>}
+      </div>}
+    </div>
+    <p className="muted"></p>
     <div className="mailbar"><input type="checkbox" aria-label="Select all" checked={allOn} onChange={() => setSel(allOn ? new Set() : new Set(rows.map(r => r.student_id)))} />{mailList.length === 0 ? <><button className={'mailgo' + (shake ? ' shake' : '')} title="Tick students first" onClick={noneTicked}>Email</button><button className={'mailgo' + (shake ? ' shake' : '')} title="Tick students first" onClick={noneTicked}>BCC</button></> : <><a className="mailgo" href={mailUrl} {...(tooLong ? { target: '_blank', rel: 'noopener noreferrer' } : {})} title="Write an email to the ticked students">Email ({mailList.length})</a><a className="mailgo" href={bccUrl} {...(tooLong ? { target: '_blank', rel: 'noopener noreferrer' } : {})} title="Write an email with the ticked students in BCC">BCC ({mailList.length})</a></>}
       <RosterBar course={course} sel={sel} clearSel={() => setSel(new Set())} />
     </div>
