@@ -1,9 +1,9 @@
 # EDIN grade lens
 
-The colleague-facing copy of the teacher dashboard: the standalone app, deployed at
-**https://edin-lens-preview.vercel.app** (Vercel project `edin-lens-preview`).
-It is its own app and its own project. The live address `edin-grade-lens.vercel.app` is only
-updated when Yahia says يلا.
+The colleague-facing copy of the teacher dashboard: the standalone app, previewed at
+**https://ya7iaboy91.github.io/edin-lens-preview/** (GitHub Pages, repository `edin-lens-preview`).
+There is no Vercel project for the preview any more: it was removed on 15 December, so the preview
+is Pages only. The live address `edin-grade-lens.vercel.app` is only updated when Yahia says يلا.
 
 Source: `student-dashboard-standalone` at commit 5a35e09, which is the commit the old lens build
 came from, so the design is exactly the one he approved. Three changes on top of it:
