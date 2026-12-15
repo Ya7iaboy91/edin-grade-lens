@@ -46,7 +46,9 @@
 /* the header actions stay on one row at every width instead of stacking into a tall block */
 @media (max-width:899px){
   header.top .topicons{flex-direction:row;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap}
-  header.top .topicons .coursefiles-btn,header.top .topicons .small{width:auto;font-size:11.5px;padding:5px 9px}
+  header.top .topicons .coursefiles-btn,header.top .topicons .small{width:auto;height:44px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;padding:0 12px}
+  header.top .topicons .hicon,header.top .topicons .gear.hicon{width:44px;height:44px;font-size:20px;display:inline-flex;align-items:center;justify-content:center}
+  header.top .navbtn{width:44px;height:44px}
   header.top .topicons .gearwrap{align-self:center}
 }
 /* a phone gets one header row: the crest, the search control, the primary action and one menu.
