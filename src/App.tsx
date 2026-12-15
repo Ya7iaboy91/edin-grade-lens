@@ -1071,7 +1071,7 @@ function CourseFiles() {
               {termYears().map(y => <option key={y} value={String(y)}>{y}</option>)}
             </select>
           </div>
-          {pv.term ? <p className="cfmnote">The file says {pv.term}. Pick a term to file it somewhere else.</p> : null}
+          {pv.term && pv.term !== (termSeason && termYear ? termSeason + ' ' + termYear : '') ? <p className="cfmnote">The file says {pv.term}. Pick a term to file it somewhere else.</p> : null}
         </div>}
         {/* The three ways only appear when the file duplicates a course that is already here: a file that
             brings a new course has nothing to reconcile, so it is just the file and Create. */}
