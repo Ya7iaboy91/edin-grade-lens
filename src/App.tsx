@@ -115,7 +115,7 @@ function useClose(open: boolean, close: () => void, sel: string) {
   }, [open, sel])
 }
 const HomeIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /><path d="M10 19.5v-5h4v5" /></svg>
-const HomeBtn = (_p: { onClick?: () => void }) => <button className="homebtn" onClick={() => { location.hash = '/courses' }}>{HomeIcon}<span>Home</span></button>
+const HomeBtn = ({ onClick }: { onClick: () => void }) => <button type="button" className="homebtn" onClick={onClick}>{HomeIcon}<span>Home</span></button>
 const ResourcesEmpty = () => <section className="panel resempty"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" /><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" /></svg><h3>Resources</h3><p className="muted">Nothing here yet. Course resources will appear here soon.</p></section>
 const PersonIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 20c1.6-3.2 4.6-5 8-5s6.4 1.8 8 5" /></svg>
 const SearchIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="16.5" y1="16.5" x2="21" y2="21" /></svg>
@@ -409,14 +409,14 @@ function CourseScreen({ sc, onHome, onBack, onTab }: { sc: Extract<Screen, { s: 
   useEffect(() => { api.courseScores(sc.id, sc.viewAs?.student_id).then(setCs).catch(() => setCs(null)) }, [sc.id, sc.viewAs?.student_id])
   useEffect(() => { api.itemRank(sc.id, sc.viewAs?.student_id).then(setRk).catch(() => setRk([])) }, [sc.id, sc.viewAs?.student_id])
   useEffect(() => { api.itemBins(sc.id, sc.viewAs?.student_id).then(setRanks).catch(() => setRanks([])) }, [sc.id, sc.viewAs?.student_id])
-  if (!v) return <><Top onHome={onHome} /><main className="wide">{vErr ? <section className="panel"><p className="err" role="status">This course could not load. <button className="small" onClick={() => setVTry(t => t + 1)}>Try again</button></p></section> : <CourseSkeleton />}</main></>
+  if (!v) return <><Top onHome={onHome} /><PhoneRail onHome={onHome}><RailCourses current={sc.id} /></PhoneRail><main className="wide"><div className="viewas-loading-home"><HomeBtn onClick={onHome} /></div>{vErr ? <section className="panel"><p className="err" role="status">This course could not load. <button className="small" onClick={() => setVTry(t => t + 1)}>Try again</button></p></section> : <CourseSkeleton />}</main></>
   const tabs = ['Overview', ...v.assessments.map(a => a.name), 'Resources']
   tabCount.current = tabs.length
   return <div className="coursewrap" data-theme={themeOf(sc.id)}>
     {sc.viewAs && <div className="viewas">Viewing as {vname || 'student'}. Read only. This is exactly what the student sees. <button onClick={onBack}>Exit</button></div>}
-    <Top onHome={onHome} /><main className="coursemain"><div className="clayout">
-      <aside className="siden"><SideBrand />
-        {tabs.map((t, i) => <button key={t} className={i === tab ? 'on' : ''} onClick={() => setTab(i)}>{t}</button>)}{!sc.viewAs && <SideCourses />}</aside>
+    <Top onHome={onHome} /><PhoneRail onHome={onHome}><RailCourses current={sc.id} onItem={() => setRailOpen(false)} /></PhoneRail><main className="coursemain"><div className="clayout">
+      <aside className="siden"><SideBrand /><HomeBtn onClick={onHome} />
+        {tabs.map((t, i) => <button key={t} className={i === tab ? 'on' : ''} onClick={() => setTab(i)}>{t}</button>)}<RailCourses current={sc.id} /></aside>
       <div className="cbody" ref={bodyRef}><button className="link" onClick={onBack}>← Back</button>
       <small className="muted">{courseCode(v.course.name, v.course.code)} · {v.course.term} · {v.course.instructor}</small>
       <h1>{v.course.name}</h1>
@@ -452,7 +452,6 @@ function CourseScreen({ sc, onHome, onBack, onTab }: { sc: Extract<Screen, { s: 
             <div className="stats fourcards">
                         <div className="stat trendcard"><small>Trend</small>{trendPts.length ? <>{trendDir && <span className={`dir ${trendDir}`} aria-hidden="true">{trendDir === 'down' ? '\u2212' : trendDir === 'up' ? '+' : '='}</span>}<TrendSpark values={trendPts} />{tr !== null && <em>{pct1(avgp(last2))} lately · {pct1(avgp(prev))} before</em>}</> : <><b>-</b><span className="note">not enough graded items yet</span></>}</div>
             <div className="stat"><small>Next grade</small><b>{next === null ? (mp === null ? '-' : 'A+ reached') : n2(needPts ?? 0) + ' pts'}</b>{next && <em>to reach {next[1]} ({pct1(next[0])})</em>}</div>
-            <div className="stat"><small>Credit hours</small><b>{v.course.credit_hours ?? '-'}</b><em>{v.course.credit_hours ? 'set by your instructor' : 'not set yet'}</em></div>
             <div className="stat"><small>You beat</small><b>{pct1(beat)}</b>{beat !== null && <em>of the class</em>}</div>
             </div></> })()}
         {(() => { const reg = v.assessments.filter(a => !a.is_bonus); const tm = reg.reduce((t, a) => t + a.max_points, 0); const gm = reg.filter(a => a.graded_count > 0).reduce((t, a) => t + a.max_points, 0); if (tm <= 0) return null; const done = Math.round(100 * gm / tm)
@@ -601,7 +600,6 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
       {lowTier === LOW_PCT && lowPanel}
       <button type="button" className={'kpi warn kpibtn' + (lowTier === 50 ? ' on' : '')} aria-expanded={lowTier === 50} aria-controls="lowlist" title={under(50).length ? 'Show the ' + under(50).length + ' student' + (under(50).length === 1 ? '' : 's') + ' below 50%' : 'No student is below 50%'} onClick={() => setLowTier(t => t === 50 ? null : 50)}><span className="kpihead"><small>Below 50% {chip}</small><i className="kpi-chev" aria-hidden="true">{lowTier === 50 ? '\u25B4' : '\u25BE'}</i></span><b>{halfN}</b><em>{pcts.length ? pct1(100 * halfN / pcts.length) : pct1(0)} of {pcts.length} students</em></button>
       {lowTier === 50 && lowPanel}
-      <CreditCard id={id} name={course?.name ?? ''} />
     </div></section>
     <div className="sumcharts sumdonuts">{done !== null && <section className="panel progress pcompact"><h3>Course progress</h3><div className="ringrow"><SegRing pct={done} label={done + ' percent of the course is graded'} tip={gItems.length + ' of ' + (items ?? []).length + ' items graded so far'} /><ul className="dlegend"><li><span><b>{pct1(done)}</b> of the course is done</span></li><li><span><b>{gItems.length} of {(items ?? []).length}</b> items graded</span></li></ul></div></section>}
       <section className="panel"><h3>Students by quartile</h3><div className="ringrow"><SegQuart label="Share of students in each quartile group" parts={[{ v: o.students.filter(x => x.bucket === 'above Q3').length, c: 'var(--rq1)', d: 'var(--rq2)', name: 'Q4 (top)', tip: o.students.filter(x => x.bucket === 'above Q3').map(x => x.name || x.email).join('\n') }, { v: o.students.filter(x => x.bucket === 'Q2 to Q3').length, c: 'var(--rq3)', d: 'var(--rq4)', name: 'Q3', tip: o.students.filter(x => x.bucket === 'Q2 to Q3').map(x => x.name || x.email).join('\n') }, { v: o.students.filter(x => x.bucket === 'Q1 to Q2').length, c: 'var(--rq5)', d: 'var(--rq6)', name: 'Q2', tip: o.students.filter(x => x.bucket === 'Q1 to Q2').map(x => x.name || x.email).join('\n') }, { v: o.students.filter(x => x.bucket === 'below Q1').length, c: 'var(--rq7)', d: 'var(--rq8)', name: 'Q1 (bottom)', tip: o.students.filter(x => x.bucket === 'below Q1').map(x => x.name || x.email).join('\n') }]} center={String(o.students.filter(x => x.bucket !== 'no scores').length)} /><ul className="dlegend">{[['Q4 (top)', 'above Q3', 'var(--rq1)'], ['Q3', 'Q2 to Q3', 'var(--rq3)'], ['Q2', 'Q1 to Q2', 'var(--rq5)'], ['Q1 (bottom)', 'below Q1', 'var(--rq7)']].map(([nm, bk, c], qi) => { const n = o.students.filter(x => x.bucket === bk).length, st = pcts.length ? stats(pcts) : null, top = st ? [st.max, st.q3, st.med, st.q1][qi] : null; return <li key={bk}><i style={{ background: c }} />{nm}<b>{top !== null ? `${pct1(top)} (${n} stu)` : n}</b></li> })}</ul></div></section>
@@ -689,36 +687,8 @@ function SideBrand({ gen }: { gen?: boolean }) {
 // Everything here saves into the files in data/courses/ through the dev server. A built copy has
 // no writer, so each control reports the read-only message instead of pretending to save.
 
-// Credit hours for this course: one value in the course's meta file.
-function CreditCard({ id, name }: { id: number; name: string }) {
-  const [val, setVal] = useState<number | null | undefined>(undefined)
-  const [txt, setTxt] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
-  // the file is the record: read it back when a writer is there, so a saved value shows after a reload
-  useEffect(() => {
-    let live = true
-    api.courseMeta(id).then(m => { if (!live) return; setVal(m.credit_hours); setTxt(m.credit_hours === null ? '' : String(m.credit_hours)) }).catch(() => setVal(null))
-    api.courseMetaFromFile(id, name).then(r => { if (!live || !r.read) return; setVal(r.credit_hours); setTxt(r.credit_hours === null ? '' : String(r.credit_hours)) }).catch(() => {})
-    return () => { live = false }
-  }, [id, name])
-  const save = async () => {
-    const raw = txt.trim()
-    const n = raw === '' ? null : Number(raw)
-    if (n !== null && !(n > 0 && n <= 12)) { setMsg('Credit hours must be between 0.5 and 12, or empty.'); return }
-    setBusy(true); setMsg('')
-    try { const r = await api.saveCreditHours(id, n); setVal(n); setMsg(r.message); setTimeout(() => location.reload(), 1200) }
-    catch (x) { setMsg((x as Error).message) } finally { setBusy(false) }
-  }
-  return <div className="kpi"><small>Credit hours</small>{/* no Save button in this tile: the value saves itself when the field is left or Enter is pressed */}
-    <b className="chedit"><input inputMode="decimal" aria-label="Credit hours" value={txt} placeholder="3"
-      onChange={e => { setTxt(e.target.value); setMsg('') }}
-      onBlur={() => { if (!busy && val !== undefined && String(val ?? '') !== txt.trim()) void save() }}
-      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} /><button className="small credsave" disabled={busy || val === undefined || String(val ?? '') === txt.trim()} onClick={() => void save()}>{busy ? 'Saving...' : 'Save'}</button></b><em role="status" aria-live="polite">{msg || (val === null ? 'not set yet' : 'from the course file')}</em></div>
-}
-
 // The item's due date, as this dashboard keeps it: the teacher picks a date and it lands in the
-// course's meta file beside the CSV, through the same writer the credit hours tile uses. No grade
+// course's meta file beside the CSV, through the local writer when available. No grade
 // export carries a due date and nothing here writes to D2L, so the tile says whose date it is, and
 // with none set it says why the tile is empty rather than showing a blank.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -944,6 +914,7 @@ function CourseFiles() {
   // a new course is created with the name and the code typed here, seeded from the file
   const [newName, setNewName] = useState('')
   const [newCode, setNewCode] = useState('')
+  const [creditHours, setCreditHours] = useState('')
   const fileRef = useRef<HTMLInputElement | null>(null)
   useClose(open, () => setOpen(false), '.cfwrap')
   useEffect(() => { try { sessionStorage.removeItem('sd-course-failed') } catch { /* nothing kept */ } }, [])
@@ -962,16 +933,21 @@ function CourseFiles() {
       const text = decodeCsvBytes(await f.arrayBuffer())
       const p = api.previewAdd(f.name, text)
       setPv(p); setPend({ name: f.name, text }); setMode('merge'); setConfirm('')
-      setNewName(p.name); setNewCode(p.code)
+      setNewName(p.name); setNewCode(p.code); setCreditHours('')
     } catch (x) { setErr((x as Error).message) } finally { setBusy(false); if (fileRef.current) fileRef.current.value = '' }
   }
   const takePending = async () => {
     if (!pend) return
+    const credits = creditHours.trim() === '' ? null : Number(creditHours)
+    if (!pv?.match && credits !== null && (!Number.isFinite(credits) || credits < 0.5 || credits > 12 || credits * 2 % 1 !== 0)) { setErr('Enter credit hours from 0.5 to 12 in steps of 0.5, or leave it blank.'); return }
     setBusy(true); setErr('')
     try {
       const r = await api.applyAdd(pend.name, pend.text, mode)
       // a course that did not exist yet takes the name and code typed in the panel
-      if (!pv?.match && r.ids?.length) await api.saveCourseName(r.ids[0], newName, newCode)
+      if (!pv?.match && r.ids?.length) {
+        if (credits !== null) api.keepPreviewCreditHours(pend.name, credits)
+        await api.saveCourseName(r.ids[0], newName, newCode)
+      }
       setFailed(r.failed ?? [])
       if ((r.added ?? []).length) keep(r.failed ?? [])
       setPend(null); setPv(null); location.reload()
@@ -993,6 +969,7 @@ function CourseFiles() {
         {pv.match ? <p className="cfmline"><b>{pv.code}</b>{pv.name ? ' · ' + pv.name : ''}{pv.term ? ' · ' + pv.term : ''}</p> : <div className="cfmfields">
           <label className="coptf">Course name<input value={newName} maxLength={90} onChange={e => setNewName(e.target.value)} aria-label="Course name" /></label>
           <label className="coptf">Course code<input value={newCode} maxLength={12} onChange={e => setNewCode(e.target.value)} aria-label="Course code" /></label>
+          <label className="coptf">Credit hours (optional)<input type="number" min="0.5" max="12" step="0.5" value={creditHours} onChange={e => setCreditHours(e.target.value)} /></label>
           {pv.term ? <p className="cfmnote">Term: {pv.term}</p> : null}
         </div>}
         {/* The three ways only appear when the file duplicates a course that is already here: a file that
@@ -1069,6 +1046,7 @@ function PlannerScreen({ course, onHome }: { course?: number; onHome: () => void
 function frameCfg(sc: Screen): { theme: string; home?: boolean; current?: number; tool?: string; at?: number } | null {
   switch (sc.s) {
     case 'picker': return { theme: '6', home: true }
+    case 'report': case 'semester': return { theme: '6' }
     case 'planner': return { theme: '6', home: true }
     case 'load': return { theme: '6', tool: 'load' }
     case 'appraisal': return { theme: '6', tool: 'appraisal' }
@@ -1109,8 +1087,8 @@ function Frame({ sc, onHome, onSemester, onSearchPick, routeKey, onSwipeBack, ch
   // The rail is drawn here, once, for every framed screen: the same aside element stays in
   // place when you move between the dashboard and the generator, and only what is inside it
   // changes. The logo never leaves the page, so there is nothing to flash.
-  const rail = <><SideBrand gen={cfg.tool === 'generator'} /><AllCoursesBtn onClick={onHome} /><div className="railsep" role="separator" />{cfg.tool === 'generator' ? <GenRail /> : cfg.current ? <CourseItems id={cfg.current} at={cfg.at} /> : <><RailCourses current={cfg.current} />{TOOLS_SECTION && <SideTools active={cfg.tool} />}</>}</>
-  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} actions={<>{(() => { const sid = sc.s === 'overview' ? sc.id : sc.s === 'item' ? sc.course : null; return sid === null ? null : <StudentSearch id={sid} onPick={st => onSearchPick(sid, st)} /> })()}{sc.s === 'picker' ? <button className="small" onClick={onSemester}>Semester Report</button> : null}</>} /><aside className="siden">{rail}</aside><PhoneRail onHome={onHome}>{cfg.tool === 'generator' ? <GenRail /> : cfg.current ? <CourseItems id={cfg.current} at={cfg.at} /> : <RailCourses current={cfg.current} />}</PhoneRail>{children}</div>{edge}</FrameCtx.Provider>
+  const rail = <><SideBrand gen={cfg.tool === 'generator'} /><HomeBtn onClick={onHome} /><div className="railsep" role="separator" /><RailCourses current={cfg.current} at={cfg.at} />{cfg.tool === 'generator' ? <GenRail /> : TOOLS_SECTION && <SideTools active={cfg.tool} />}</>
+  return <FrameCtx.Provider value={{ known: true }}><div className="themed" data-theme={cfg.theme} data-screen={cfg.tool === 'generator' ? 'generator' : undefined} ref={box}><Top onHome={onHome} actions={<>{(() => { const sid = sc.s === 'overview' ? sc.id : sc.s === 'item' ? sc.course : null; return sid === null ? null : <StudentSearch id={sid} onPick={st => onSearchPick(sid, st)} /> })()}{sc.s === 'picker' ? <button className="small" onClick={onSemester}>Semester Report</button> : null}</>} /><aside className="siden">{rail}</aside><PhoneRail onHome={onHome}><RailCourses current={cfg.current} at={cfg.at} onItem={() => setRailOpen(false)} />{cfg.tool === 'generator' && <GenRail />}</PhoneRail>{children}</div>{edge}</FrameCtx.Provider>
 }
 
 // One graded item on its own, in the dashboard's own cards and bars: the class's numbers for that
@@ -1349,10 +1327,10 @@ function useRailOpen(): [boolean, (v: boolean) => void] {
 function PhoneRail({ onHome, children }: { onHome: () => void; children: React.ReactNode }) {
   const [open, setOpen] = useRailOpen()
   useEffect(() => {
-    const close = () => setOpen(false)
+    const close = () => { if (!/^#\/overview\/\d+$/.test(location.hash)) setOpen(false) }
     window.addEventListener('hashchange', close)
     return () => window.removeEventListener('hashchange', close)
-  }, [])
+  }, [setOpen])
   useEffect(() => {
     if (!open) return
     const prev = document.body.style.overflow
@@ -1360,12 +1338,12 @@ function PhoneRail({ onHome, children }: { onHome: () => void; children: React.R
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     window.addEventListener('keydown', esc)
     return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', esc) }
-  }, [open])
+  }, [open, setOpen])
   return <>
     {open && <div className="railscrim" onClick={() => setOpen(false)} />}
     <div id="raildrawer" className={'raildrawer' + (open ? ' open' : '')} role="dialog" aria-label="Courses and items" aria-hidden={!open}>
       <div className="rdhead"><span>Menu</span><button className="rdclose" onClick={() => setOpen(false)} aria-label="Close the course menu">✕</button></div>
-      <AllCoursesBtn onClick={() => { setOpen(false); onHome() }} />
+      <HomeBtn onClick={() => { setOpen(false); onHome() }} />
       <div className="railsep" role="separator" />
       {children}
     </div>
@@ -1379,7 +1357,7 @@ function Shell({ onHome, onBack, narrow, home, tool, actions, children }: { onHo
   const fr = useContext(FrameCtx)
   if (fr) return fr.known ? <main className={'wide' + (narrow ? ' nr' : '')}>{children}</main> : <main className={narrow ? 'narrow' : undefined}>{children}</main>
   if (!known) return <><Top onHome={onHome} actions={actions} /><main className={narrow ? 'narrow' : undefined}>{children}</main></>
-  return <div className="themed" data-theme="6"><Top onHome={onHome} actions={actions} /><aside className="siden"><SideBrand /><AllCoursesBtn onClick={onHome} /><div className="railsep" role="separator" />{TOOLS_SECTION && <SideTools active={tool} />}<RailCourses /></aside><PhoneRail onHome={onHome}><RailCourses /></PhoneRail>    <main className={'wide' + (narrow ? ' nr' : '')}>{children}</main></div>
+  return <div className="themed" data-theme="6"><Top onHome={onHome} actions={actions} /><aside className="siden"><SideBrand /><HomeBtn onClick={onHome} /><div className="railsep" role="separator" />{TOOLS_SECTION && <SideTools active={tool} />}<RailCourses /></aside><PhoneRail onHome={onHome}><RailCourses /></PhoneRail>    <main className={'wide' + (narrow ? ' nr' : '')}>{children}</main></div>
 }
 
 // The Tools section of the side panel is hidden at the owner's request. The component, the routes
@@ -1388,64 +1366,32 @@ const TOOLS_SECTION = false
 
 // The rail the owner asked for: brand, then one way back to the course list on every screen,
 // then a divider, then either the courses or the items of the course you are inside.
-function AllCoursesBtn({ onClick }: { onClick: () => void }) {
-  return <button className="railall" onClick={onClick}>All Courses</button>
-}
-
-function RailCourses({ current }: { current?: number }) {
+function RailCourses({ current, at, onItem }: { current?: number; at?: number; onItem?: () => void }) {
   const [cs, setCs] = useState<CourseRow[] | null>(coursesCache)
   useEffect(() => { api.teacherCourses().then(c => { coursesCache = c; setCs(c) }).catch(() => setCs([])) }, [])
   if (cs === null) return <div className="scourses"><small>Courses</small><div className="railempty">Loading...</div></div>
   if (!cs.length) return <div className="scourses"><small>Courses</small><div className="railempty">No courses yet. Add a grade file from the courses page.</div></div>
-  return <div className="scourses"><small>Courses</small>{cs.map(c => <button key={c.id} className={c.id === current ? 'on' : ''} onClick={() => { location.hash = 'course-' + c.id }}>{courseCode(c.name, c.code)}</button>)}</div>
+  return <div className="scourses"><small>Courses</small>{cs.map(c => <div key={c.id} className="railcourse">
+    <button type="button" className={'railpar' + (c.id === current ? ' on' : '')} aria-expanded={c.id === current} onClick={() => { location.hash = '/overview/' + c.id }}>{courseCode(c.name, c.code)}</button>
+    {c.id === current && <CourseItems key={c.id} id={c.id} at={at} onItem={onItem} />}
+  </div>)}</div>
 }
 
-// What the course you are inside is made of: its assignments and exams, as a plain list, not a
-// second copy of the grades table. The course's own code (the same label the course list shows) is the
-// parent row and the items hang under it as children, so the rail reads as one tree, not a flat group.
-function CourseItems({ id, at }: { id: number; at?: number }) {
-  const [items, setItems] = useState<{ name: string; category: string }[] | null>(null)
-  const [label, setLabel] = useState<string | null>(() => {
-    const c = coursesCache?.find(x => x.id === id)
-    return c ? courseCode(c.name, c.code) : null
-  })
-  useEffect(() => {
-    let live = true
-    void (async () => {
-      try {
-        const cs = await api.teacherCourses()
-        coursesCache = cs
-        const c = cs.find(x => x.id === id)
-        if (live && c) setLabel(courseCode(c.name, c.code))
-        const ov = await api.teacherOverview(id)
-        const first = ov.students[0]
-        const v = first ? await api.teacherViewAs(id, first.student_id) : null
-        if (live) setItems((v?.assessments ?? []).map(a => ({ name: a.name, category: a.category || '' })))
-      } catch { if (live) setItems([]) }
-    })()
-    return () => { live = false }
-  }, [id])
-  return <div className="scourses">
-    <button className={'railpar' + (at === undefined ? ' on' : '')} onClick={() => { location.hash = '/overview/' + id }}>{label ?? ''}</button>
-    <div className="railkids">
-      {items === null ? <div className="railempty">Loading...</div>
-        : !items.length ? <div className="railempty">No items yet. They appear here once the course's grade file carries assessments.</div>
-        : (() => {
-          // one group per category, in the order the categories first appear, so the rail reads as the
-          // course's own structure. An item with no category goes into its own group rather than
-          // disappearing.
-          const order: string[] = []
-          items.forEach(it => { if (!order.includes(it.category)) order.push(it.category) })
-          return order.map(cat => {
-            const rows = items.map((it, i) => ({ it, i })).filter(r => r.it.category === cat)
-            const tint = cat ? 't' + (order.filter(Boolean).indexOf(cat) % 4) : 'none'
-            return <div key={cat || '(none)'} className={'railgrp ' + tint}>
-              <div className="railghead">{cat || 'No category'}</div>
-              {rows.map(r => <button key={r.it.name + r.i} className={r.i === at ? 'on' : ''} onClick={() => { location.hash = '/item/' + id + '/' + r.i }}>{r.it.name}</button>)}
-            </div>
-          })
-        })()}
-    </div>
+function CourseItems({ id, at, onItem }: { id: number; at?: number; onItem?: () => void }) {
+  const items = api.railItems(id)
+  const [open, setOpen] = useState<Set<string>>(() => new Set())
+  const cats = [...new Set(items.map(i => i.category))]
+  return <div className="railkids">
+    {!items.length && <div className="railempty">No items yet. They appear here once the course's grade file carries assessments.</div>}
+    {cats.map(cat => {
+      const isOpen = open.has(cat), tint = cat ? 't' + (cats.filter(Boolean).indexOf(cat) % 4) : 'none'
+      return <div key={cat} className={'railgrp ' + tint}>
+        <button type="button" className="railghead" aria-expanded={isOpen} onClick={() => setOpen(previous => { const next = new Set(previous); if (next.has(cat)) next.delete(cat); else next.add(cat); return next })}>
+          {cat || 'No category'}<span className="chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+        </button>
+        {isOpen && items.map((it, i) => it.category === cat && <button type="button" key={i} className={'railitem' + (i === at ? ' on' : '')} onClick={() => { location.hash = '/item/' + id + '/' + i; onItem?.() }}>{it.name}</button>)}
+      </div>
+    })}
   </div>
 }
 

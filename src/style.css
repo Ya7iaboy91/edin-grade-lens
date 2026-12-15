@@ -1104,3 +1104,24 @@ html[data-edin] .catkpi.catkpibtn,.catkpi.catkpibtn{background:#f8e9f0;border:1p
 .cfmfields{display:grid;gap:8px}
 .cfmfields .coptf{display:grid;gap:4px;font-size:12px;color:var(--mute)}
 .cfmfields .coptf input{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;color:var(--ink);background:var(--card)}
+
+
+/* One Home control and a course/category/item tree on both rail surfaces. */
+.raildrawer .homebtn,.viewas-loading-home .homebtn{display:flex;align-items:center;gap:10px;padding:8px;border:0;background:none;font:inherit;color:var(--ink);cursor:pointer;text-align:left}
+.raildrawer .homebtn{width:100%;margin:8px 0 2px}
+.raildrawer .homebtn svg,.viewas-loading-home .homebtn svg{flex:0 0 auto}
+.siden .railcourse > .railpar,.raildrawer .railcourse > .railpar{width:100%;text-align:left}
+.siden .railgrp button.railghead,.raildrawer .railgrp button.railghead{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font-size:9.5px;font-weight:800;text-transform:uppercase}
+.raildrawer .railkids{padding-left:12px}
+@media (max-width:899px){.viewas-loading-home{display:none}}
+
+/* At phone widths the drawer is the only rail; all five overview tabs fit on one row. */
+@media (max-width:899px){
+  html[data-edin] .themed[data-screen="generator"] > .siden{display:none}
+  .tabrow{display:grid;min-width:0;gap:6px}
+  .tabrow .coptwrap{grid-row:1}
+  .tabrow .ovtabs{display:flex;flex-wrap:nowrap;gap:4px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .tabrow .ovtabs button,html[data-edin] .tabrow .ovtabs button{flex:1 0 auto;white-space:nowrap;padding:8px 3px;font-size:11.5px;text-align:center;margin:0}
+  .tabrow .ovtabs .tabind{display:none}
+  html[data-edin] .tabrow .ovtabs.has-ind button.on{background:#0E156B;border:1px solid #0E156B;box-shadow:none;color:#fff}
+}

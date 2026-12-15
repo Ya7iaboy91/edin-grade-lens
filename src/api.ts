@@ -264,6 +264,11 @@ const announce = () => { if (typeof window !== 'undefined') window.dispatchEvent
 // storage - some setups block it for file:// pages - the courses still work, they just do not survive
 // a reload, and the page says so instead of pretending.
 const STORE_KEY = 'sd-course-files-v1'
+const CREDIT_KEY = 'sd-preview-course-credits-v1'
+function previewCredits(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem(CREDIT_KEY) || '{}') || {} } catch { return {} }
+}
+
 let storedFiles: { name: string; text: string }[] = []
 let storageOK = true
 
@@ -321,7 +326,7 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
     const existing = work.courses.find(c => c.file === parsed.file)
     if (existing) dropCourse(work, existing.id)
     const courseId = nextId++
-    work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: parsed.credit_hours, weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } })
+    work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: previewCredits()[parsed.file] ?? parsed.credit_hours, weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } })
     // a dashboard copy carries its settings in a block after the grades: apply them before the course
     // is built, so the name, the categories, the rules and the dates all come back with the file
     const st = parsed.settings
@@ -548,6 +553,13 @@ export const api = {
     if (!stu) return Promise.reject(new Error('No such student.'))
     const courses = data.enrollments.filter(e => e.student_id === id).map(e => courseView(e.course_id, id))
     return Promise.resolve({ id: stu.id, name: stu.full_name, email: stu.email, signed_up: true, code: null, courses })
+  },
+  railItems: (id: number) => (itemsOf.get(id) ?? []).map(it => ({ name: it.name, category: it.category ?? '' })),
+  keepPreviewCreditHours: (file: string, value: number) => {
+    const c = data.courses.find(c => c.file === file)
+    if (!c) throw new Error('That course is not loaded.')
+    localStorage.setItem(CREDIT_KEY, JSON.stringify({ ...previewCredits(), [file]: value }))
+    c.credit_hours = value
   },
   saveCreditHours: (id: number, value: number | null) => post('credit-hours', { courseId: id, value }),
   // the dashboard's own due date for one item: kept in the course's meta file beside the CSV, and
