@@ -839,7 +839,7 @@ export const api = {
   previewAdd: (name: string, text: string) => {
     const parsed = parseCourseFile(name, text)
     const hit = matchCourse(parsed)
-    if (!hit) return { code: parsed.code, name: parsed.name, term: parsed.term, students: parsed.students.length, items: parsed.items.length, match: null, graded: 0, gradedStudents: 0, remove: [] as { name: string; max_points: number; graded_count: number }[], add: parsed.items.length, newStudents: parsed.students.length }
+    if (!hit) return { code: parsed.code, name: parsed.name, term: parsed.term, students: parsed.students.length, items: parsed.items.length, match: null, graded: 0, gradedStudents: 0, remove: [] as { name: string; max_points: number; graded_count: number }[], add: parsed.items.length, newStudents: parsed.students.length, mineItems: 0, mineStudents: 0 }
     const mine = data.assessments.filter(a => a.course_id === hit.id)
     const ids = new Set(mine.map(a => a.id))
     const rows = data.scores.filter(x => ids.has(x.assessment_id))
@@ -859,6 +859,7 @@ export const api = {
       match: { id: hit.id, code: hit.code, name: hit.name, file: hit.file },
       graded, gradedStudents, remove, add, newStudents,
       keptStudents: [...mineEmails].filter(e => e && !fileEmails.has(e)).length,
+      mineItems: mine.length, mineStudents: mineEmails.size,
     }
   },
   // take the file into the course it belongs to, the way the chosen option says
@@ -866,6 +867,26 @@ export const api = {
     const parsed = parseCourseFile(name, text)
     const hit = matchCourse(parsed)
     if (!hit || mode === 'merge' && !hit) return { ...addCoursesFromFiles([{ name, text }]), merged: null as null | ReturnType<typeof mergeTable> }
+    // Replace is the file and nothing else: the course is thrown away and the file becomes it, as if
+    // it were added for the first time. Only what lives outside the file - the name, the short code,
+    // the credit hours and the term - is carried over, so no item, student, group or setting of the
+    // old file can survive into the new one.
+    if (mode === 'replace') {
+      const rawName = hit.name, keepTerm = hit.term
+      const keepName = shownName(hit), keepCode = shownCode(hit)
+      const credits = previewCredits()[hit.file] ?? hit.credit_hours
+      const fileName = hit.file
+      delete catRules[rawName]; delete dropRules[rawName]; delete highRules[rawName]; delete dueStore[rawName]
+      keepCatStore(); keepDropStore(); keepHighStore(); keepDueStore()
+      if (credits !== null && credits !== undefined) api.keepPreviewCreditHours(fileName, credits)
+      const out = addCoursesFromFiles([{ name: fileName, text }])
+      const id = out.ids?.[0]
+      if (id) {
+        await api.saveCourseName(id, keepName, keepCode)
+        if (keepTerm) await api.saveCourseTerm(id, keepTerm)
+      }
+      return { ...out, merged: null as null | ReturnType<typeof mergeTable> }
+    }
     const stored = storedFiles.find(f => f.name === hit.file)
     const baseText = stored ? stored.text : (await api.exportCourse(hit.id)).text
     const eol = /\r\n/.test(baseText) ? '\r\n' : '\n'

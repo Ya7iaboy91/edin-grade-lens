@@ -1060,10 +1060,10 @@ function CourseFiles() {
             brings a new course has nothing to reconcile, so it is just the file and Create. */}
         {pv.match && <p className="cfmnote">{pv.code} already exists: its name stays as it is, and Course options is where the name, the short code and the term change.</p>}
         {pv.match && <label className="cfmopt"><input type="radio" name="cfmode" checked={mode === 'merge'} onChange={() => { setMode('merge'); setConfirm('') }} /><span><b>Merge</b> (default): updates the grades in the file, adds new students and new items, deletes nothing.</span></label>}
-        {pv.match && <label className="cfmopt"><input type="radio" name="cfmode" checked={mode === 'replace'} onChange={() => { setMode('replace'); setConfirm('') }} /><span><b>Replace</b>: clears every grade in this course first, then writes what is in the file.</span></label>}
+        {pv.match && <label className="cfmopt"><input type="radio" name="cfmode" checked={mode === 'replace'} onChange={() => { setMode('replace'); setConfirm('') }} /><span><b>Replace</b>: starts the course over from this file. Its items, grades, students and groups go, and the file becomes the course. The name, the code, the credit hours and the term stay.</span></label>}
         {pv.match && <label className="cfmopt"><input type="radio" name="cfmode" checked={mode === 'sync'} onChange={() => { setMode('sync'); setConfirm('') }} /><span><b>Sync to file</b>: makes the course match the file - it adds what is new, updates the grades, and removes the items that are not in the file, with the grades inside them. Students are kept.</span></label>}
         {mode === 'replace' && pv.match && <div className="cfmwarn">
-          <p>This clears {pv.graded} grades across {pv.gradedStudents} students. Students who are not in the file stay in the course with no grades. Type <b>{pv.code}</b> to confirm.</p>
+          <p>This removes {pv.mineItems} item{pv.mineItems === 1 ? '' : 's'} and {pv.mineStudents} student{pv.mineStudents === 1 ? '' : 's'} with their {pv.graded} grade{pv.graded === 1 ? '' : 's'}, then loads the file. The name, the code, the credit hours and the term stay. Type <b>{pv.code}</b> to confirm.</p>
           <input value={confirm} onChange={e => setConfirm(e.target.value)} placeholder={pv.code} aria-label={'Type ' + pv.code + ' to confirm'} />
         </div>}
         {mode === 'sync' && pv.match && <div className="cfmwarn">
