@@ -59,6 +59,7 @@
   header.top .brand span{display:none}
   header.top .brand img.bcrest{height:28px;max-width:72px;object-fit:contain}
   header.top .topicons{flex-wrap:nowrap;gap:4px;min-width:0;align-items:center}
+  header.top .navbtn{width:44px;height:44px}
   header.top .topicons>.surveybtn{display:none}
   header.top .topicons .coursefiles-btn{height:44px;padding:0 12px;font-size:12px;border-radius:12px}
   header.top .topicons .hicon,header.top .topicons .gear.hicon{width:44px;height:44px;font-size:20px;display:inline-flex;align-items:center;justify-content:center}
