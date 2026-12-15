@@ -364,13 +364,18 @@ function Picker({ onHome, onPick, onSemester }: { onHome: () => void; onPick: (i
   const byTerm = (t: string) => (cs ?? []).filter(c => ((c.term ?? '').trim() || 'No term') === t)
   // one colour per course: the same eight hues the student dashboard uses, on the card's left edge
   const hue = (id: number) => ((cs ?? []).findIndex(x => x.id === id) % 8) + 1
+  // A term folds away on its chevron. Nothing starts folded: a course that is there is never hidden
+  // until the teacher closes its term, and the row itself - term, report button - always stays.
+  const [shut, setShut] = useState<Set<string>>(() => new Set())
+  const fold = (t: string) => setShut(prev => { const next = new Set(prev); if (next.has(t)) next.delete(t); else next.add(t); return next })
   return <><Shell onHome={onHome} home><div className="pagehead"><h1 style={{ margin: 0 }}>Courses</h1></div>
     {listErr && <p className="err" role="status">Could not load your courses. <button className="small" onClick={() => { setCs(null); setListTry(t => t + 1) }}>Try again</button></p>}
-    {terms.map(t => <section key={t} className="termblock">
-      <div className="termrow"><h2 className="termname">{t}</h2><button className="small termreport" onClick={onSemester}>Semester Report</button></div>
-      <div className="grid termgrid">{byTerm(t).map(c => <button key={c.id} className="card course" data-cc={hue(c.id)} onClick={() => onPick(c.id)}><small>{courseCode(c.name, c.code)}</small><h2>{c.name}</h2>
-        <CourseStats id={c.id} /></button>)}</div>
-    </section>)}
+    {terms.map((t, ti) => { const open = !shut.has(t), gridId = 'termgrid-' + ti
+      return <section key={t} className={'termblock' + (open ? '' : ' shut')}>
+      <div className="termrow"><span className="termfold"><button className="termtoggle" aria-expanded={open} aria-controls={gridId} aria-label={(open ? 'Hide the courses of ' : 'Show the courses of ') + t} title={(open ? 'Hide ' : 'Show ') + t} onClick={() => fold(t)}><span className="chev" aria-hidden="true">{open ? '\u25BE' : '\u25B8'}</span></button><h2 className="termname">{t}</h2></span><button className="small termreport" onClick={onSemester}>Semester Report</button></div>
+      {open && <div className="grid termgrid" id={gridId}>{byTerm(t).map(c => <button key={c.id} className="card course" data-cc={hue(c.id)} onClick={() => onPick(c.id)}><small>{courseCode(c.name, c.code)}</small><h2>{c.name}</h2>
+        <CourseStats id={c.id} /></button>)}</div>}
+    </section> })}
     {terms.length === 0 && <div className="termrow"><h2 className="termname">{cs === null ? 'Your courses' : cs.length === 0 ? 'No courses yet' : 'No term'}</h2><button className="small termreport" onClick={onSemester}>Semester Report</button></div>}
     {cs && cs.length === 0 && <CourseUpload />}
     <OverallAnalysis /></Shell></>

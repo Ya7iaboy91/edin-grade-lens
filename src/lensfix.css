@@ -89,4 +89,10 @@
 :where(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid #0E156B!important;outline-offset:2px!important;box-shadow:none!important}
 .lx-in:focus,.ssearch.inline input:focus{outline:2px solid #0E156B!important;outline-offset:2px!important}
 
-
+/* A term row folds its courses away on a chevron beside the term's name. The row keeps its own
+   height, so the term and its report button never move: only the courses under it go. */
+.termrow .termfold{display:flex;align-items:center;gap:8px;min-width:0;flex:0 1 auto}
+.termtoggle{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--mute);font-size:11px;line-height:1;cursor:pointer}
+.termtoggle:hover{background:#0000000a;color:var(--ink)}
+.termtoggle .chev{display:block;transform:translateY(-1px)}
+.termblock.shut{margin-bottom:var(--sp-block)}
