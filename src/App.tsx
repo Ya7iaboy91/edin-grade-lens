@@ -231,7 +231,8 @@ function Top({ onHome, extra, actions }: { onHome: () => void; extra?: React.Rea
   const [railOpen, openRail] = useRailOpen()
   return <><header className="top"><button className="navbtn" aria-expanded={railOpen} aria-controls="raildrawer" aria-label={railOpen ? 'Close the course menu' : 'Open the course menu'} onClick={() => openRail(!railOpen)}>
     <span className="navbars" aria-hidden="true"><i /><i /><i /></span>
-  </button><button className="brand" onClick={onHome}><img className="bcrest" src={crest ? crestLogo : edinLogo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons">{actions}<button className="coursefiles-btn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = location.pathname.replace(/[^/]*$/, '') + 'survey/' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
+  </button><button className="brand" onClick={onHome}><img className="bcrest" src={crest ? crestLogo : edinLogo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} /><span>Teacher Dashboard</span></button>{extra}<span className="topicons">{actions}<button className="coursefiles-btn surveybtn" aria-label="Survey" title="Short feedback form" onClick={() => { location.href = location.pathname.replace(/[^/]*$/, '') + 'survey/' }}>Survey</button><CourseFiles /><span className="gearwrap"><button className="gear hicon" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>⚙</button>{menu && <div className="menu" role="menu">
+    <button role="menuitem" className="surveyonly" onClick={() => { setMenu(false); location.href = location.pathname.replace(/[^/]*$/, '') + 'survey/' }}>Survey</button>
     <button role="menuitem" onClick={() => { setMenu(false); location.hash = '/planner' }}>GPA Planner</button>
     <button role="menuitem" onClick={e => { e.stopPropagation(); setMenu(false); setPicker(true) }}>Change theme</button>
     </div>}{picker && <ThemePicker theme={theme} onPick={pickTheme} onClose={() => setPicker(false)} />}</span></span></header><div id="cfhost" className="cfhost" /></>}
@@ -1035,7 +1036,7 @@ function CourseFiles() {
   const chosen = cs.find(c => String(c.id) === pick)
   return <span className="cfwrap">
     <button className="coursefiles-btn" aria-label="Add or remove courses" title="Add or remove courses" aria-expanded={open} onClick={() => { setOpen(!open); setErr('') }}>
-      Add / Remove Courses
+      <span className="cflong">Add / Remove Courses</span><span className="cfshort">Add / Remove</span>
     </button>
     {open && createPortal(<div className={'cfpop' + (pend ? ' wide' : '')} role="dialog" aria-label="Add or remove courses">
       {pend && pv ? <div className="cfmerge">
