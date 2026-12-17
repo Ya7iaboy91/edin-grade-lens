@@ -1811,6 +1811,7 @@ function AllStudents({ o, items, views, onView, course }: { o: Overview; items: 
   const [shake, setShake] = useState(false)
   const [sort, setSort] = useState<{ k: string; dir: 1 | -1 } | null>(null)
   const [missOpen, setMissOpen] = useState(false)
+  const [pendOpen, setPendOpen] = useState(false)
   if (items === null || views === null) return <p className="muted">Loading...</p>
   const cols = [...items].sort((a, b) => finLast(a) - finLast(b))
   const val = (s: TeacherRow, k: string): number | null => k === 'total' ? s.percent_so_far : ((views[s.student_id]?.assessments ?? []).find(a => String(a.id) === k)?.my_points ?? null)
@@ -1840,6 +1841,7 @@ function AllStudents({ o, items, views, onView, course }: { o: Overview; items: 
   // missing a score on an item that has been graded. They read the per-student views the table below
   // already has, so nothing extra is asked of anything.
   const gradedItems = cols.filter(i => i.graded_count > 0)
+  const pendingItems = cols.filter(i => i.graded_count === 0)
   const missing: { id: string; name: string; item: string }[] = []
   for (const s of rows) {
     const by = new Map((views[s.student_id]?.assessments ?? []).map(a => [a.id, a.my_points]))
@@ -1857,8 +1859,12 @@ function AllStudents({ o, items, views, onView, course }: { o: Overview; items: 
   return <section className="panel allst">
     <div className="gcards">
       <div className="gcard"><small>Class size</small><b>{o.students.length}</b><em>students enrolled</em></div>
-      <div className="gcard"><small>All items</small><b>{items.length}</b><em>in this course</em></div>
-      <div className="gcard"><small>Items with a score</small><b className="gp"><span className="gok">{gradedItems.length} graded</span><span className="gbar">|</span><span className="gpend">{items.length - gradedItems.length} pending</span></b><em>the rest have no score yet</em></div>
+      <div className="gcard"><small># Assessments</small><b>{items.length}</b><em>in this course</em></div>
+      <div className={'gcard gpendcard' + (pendOpen ? ' open' : '')}>
+        <button type="button" className="gpendbtn" aria-expanded={pendOpen} aria-controls="gpendlist" title="Show the items that have no score yet" onClick={() => setPendOpen(v => !v)}><small>Items with a score</small><b className="gp"><span className="gok">{gradedItems.length} graded</span><span className="gbar">|</span><span className="gpend">{pendingItems.length} pending</span></b><em>the rest have no score yet</em></button>
+        {pendOpen && <ul className="gpendlist" id="gpendlist">{pendingItems.length ? pendingItems.map(i => <li key={i.id}>{i.name}</li>) : <li className="gpnone">Every item has a score.</li>}</ul>}
+        <span className="gchev" aria-hidden="true">{'\u25BE'}</span>
+      </div>
       <button type="button" className={'gcard gmiss ' + (missing.length ? 'warn' : 'ok')} aria-expanded={missOpen} aria-controls="gmisslist" onClick={() => setMissOpen(v => !v)}>{missCard}<span className="gchev" aria-hidden="true">{'\u25BE'}</span></button>
       {missOpen && <div className="gmisslist" id="gmisslist">
         <div className="gmisshead"><h3>Students not graded <span className="gcount">{missing.length}</span></h3><button className="small ghost" onClick={() => setMissOpen(false)}>Close</button></div>

@@ -1149,8 +1149,10 @@ html[data-edin] .catkpi.catkpibtn,.catkpi.catkpibtn{background:#f8e9f0;border:1p
 .allst button.gcard{cursor:pointer;position:relative;padding-right:30px;box-shadow:0 1px 0 rgba(0,0,0,.03)}
 .allst button.gcard:hover{border-color:var(--or);box-shadow:0 3px 10px rgba(0,0,0,.07)}
 .allst button.gcard:focus-visible{outline:2px solid var(--or);outline-offset:2px}
-.allst .gmiss .gchev{position:absolute;right:11px;bottom:11px;font-size:12px;line-height:1;color:var(--mute);transition:transform .16s ease}
-.allst .gmiss:hover .gchev{color:var(--or)}
+/* Both cards in this row carry their chevron in the same corner, closed or open: the card is the
+   positioning box, so the chevron stays put when the list inside grows. */
+.allst .gcard .gchev{position:absolute;right:11px;bottom:11px;font-size:12px;line-height:1;color:var(--mute);transition:transform .16s ease}
+.allst .gcard:hover .gchev{color:var(--or)}
 .allst .gmiss[aria-expanded="true"] .gchev{transform:rotate(180deg)}
 .allst .gcard.ok{border-color:#bfe3cb;background:#f4fbf6}
 .allst .gcard.warn{border-color:#f1c7c1;background:#fdf4f2}
@@ -1158,11 +1160,25 @@ html[data-edin] .catkpi.catkpibtn,.catkpi.catkpibtn{background:#f8e9f0;border:1p
 .allst .gmisshead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .allst .gmisshead h3{margin:0;font-size:15px}
 .allst .gmisshead .gcount{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:rgba(179,38,30,.1);color:#b3261e;font-size:12px}
+/* Four cells to a line, each one free to wrap inside itself. The item list used to be flex:none,
+   so a long list kept its full width and ran straight over the next student's name; now both halves
+   of a cell can shrink, and the list wraps onto as many lines as it needs. */
 .allst .gmissrows{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 18px}
-.allst .gmissrows li{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:2px 6px;padding:6px 0;border-top:1px solid rgba(0,0,0,.06);font-size:13px}
-.allst .gmissrows li b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.allst .gmissrows li span{color:var(--mute);flex:none}
+.allst .gmissrows li{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:2px 6px;padding:6px 0;border-top:1px solid rgba(0,0,0,.06);font-size:13px;min-width:0}
+.allst .gmissrows li b{font-weight:600;flex:0 1 auto;min-width:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.allst .gmissrows li span{color:var(--mute);flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .allst .gmnote{margin:8px 0 0}
+/* The "Items with a score" card is a control now: the same card, with a button filling it, and the
+   items that still have no score listed inside the card itself when it is open. */
+.allst .gpendcard{padding:0;position:relative}
+.allst .gpendbtn{display:flex;flex-direction:column;gap:3px;align-items:flex-start;width:100%;padding:12px 30px 12px 14px;border:0;border-radius:12px;background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.allst .gpendbtn:hover{background:rgba(0,0,0,.02)}
+.allst .gpendbtn:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.allst .gpendcard.open .gchev{transform:rotate(180deg)}
+.allst .gpendlist{list-style:none;margin:0;padding:0 14px 10px;display:flex;flex-wrap:wrap;gap:3px 10px;font-size:12px;line-height:1.35;color:var(--mute)}
+.allst .gpendlist li{min-width:0;overflow-wrap:anywhere;display:flex;gap:5px;align-items:baseline}
+.allst .gpendlist li::before{content:'\00b7';color:var(--line);font-weight:700}
+.allst .gpendlist .gpnone::before{content:none}
 @media (max-width:1100px){.allst .gcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.allst .gcards{grid-template-columns:1fr}.allst .gmissrows{grid-template-columns:1fr}}
 
