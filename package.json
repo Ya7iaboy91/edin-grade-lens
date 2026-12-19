@@ -6,7 +6,7 @@
   "scripts": {
     "data": "node scripts/build-data.mjs",
     "dev": "node generator/build.mjs && vite --port 5173 --strictPort",
-    "build": "node generator/build.mjs && tsc --noEmit && vite build",
+    "build": "node generator/build.mjs && node generator/embed.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
     "build:single": "vite build --config vite.singlefile.config.ts",
     "check:csv": "node --experimental-strip-types scripts/check-csv.mjs"
