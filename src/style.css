@@ -499,6 +499,14 @@ html[data-mode="dark"] .themepick>small{color:#9a9684}
 .rptctlrow .coptwrap{margin-left:0}
 .rptopen{padding:7px 14px;border:1px solid var(--or);border-radius:999px;background:var(--or);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 .rptopen:hover{filter:brightness(1.06)}
+/* The Course Report button and the Course options button share the right end of the tab row on a
+   wide screen; on a phone they move to their own row above the tabs, the place the dashboard gives
+   them, because the two buttons and the tab strip do not fit on one line there. */
+.coptphone{display:none}
+.coptdesk{display:flex;align-items:center;gap:8px;margin-left:auto;flex:0 0 auto}
+.coptdesk .coptwrap,.coptphone .coptwrap{margin-left:0}
+@media (min-width:900px){.rptctlrow{display:none}}
+@media (max-width:899px){.rptctlrow{display:flex}.coptphone{display:flex;align-items:center;gap:8px}.coptdesk{display:none}}
 main.rpt{max-width:860px;margin:0 auto}
 .rpthead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .rpthead h1{font-size:26px;margin:0}

@@ -27,7 +27,7 @@ let whoCache: 'instructor' | 'ta' | 'student' | null = 'instructor'
 let coursesCache: CourseRow[] | null = null
 const statsCache = new Map<number, any>(); const ptsCache = new Map<number, string>(); let overallCache: TeacherOverall | null = null
 const whoAmI = (): Promise<'instructor' | 'ta' | 'student' | null> => Promise.resolve('instructor')
-type Screen = { s: 'generator' } | { s: 'item'; course: number; at: number } | { s: 'appraisal' } | { s: 'semester' } | { s: 'report'; id: number } | { s: 'planner'; course?: number } | { s: 'load' } | { s: 'picker'; role: Role } | { s: 'course'; role: Role; id: number; viewAs?: TeacherRow; fromProfile?: string; tab?: number; fromTab?: 'perf' | 'all' | 'groups' | 'res' } | { s: 'overview'; id: number; tab?: 'perf' | 'all' | 'groups' | 'res' }
+type Screen = { s: 'generator' } | { s: 'item'; course: number; at: number } | { s: 'appraisal' } | { s: 'semester' } | { s: 'report'; id: number; from?: 'semester' | 'overview' } | { s: 'planner'; course?: number } | { s: 'load' } | { s: 'picker'; role: Role } | { s: 'course'; role: Role; id: number; viewAs?: TeacherRow; fromProfile?: string; tab?: number; fromTab?: 'perf' | 'all' | 'groups' | 'res' } | { s: 'overview'; id: number; tab?: 'perf' | 'all' | 'groups' | 'res' }
 
 // A stable key per screen so the content transition can tell one route from the next.
 const routeKey = (sc: Screen) => {
@@ -50,7 +50,7 @@ const toHash = (s: Screen): string => {
     case 'load': return '#/load'
     case 'appraisal': return '#/appraisal'
     case 'semester': return '#/semester'
-    case 'report': return '#/report/' + s.id
+    case 'report': return '#/report/' + s.id + (s.from === 'overview' ? '/from/overview' : '')
     case 'item': return '#/item/' + s.course + '/' + s.at
     case 'overview': return '#/overview/' + s.id + (s.tab ? '/tab/' + s.tab : '')
     case 'course': {
@@ -73,7 +73,7 @@ const parseHash = (h: string): Screen => {
   if (k === 'load') return { s: 'load' }
   if (k === 'appraisal') return { s: 'appraisal' }
   if (k === 'semester') return { s: 'semester' }
-  if (k === 'report' && num(p[1])) return { s: 'report', id: num(p[1])! }
+  if (k === 'report' && num(p[1])) return { s: 'report', id: num(p[1])!, from: p[2] === 'from' && p[3] === 'overview' ? 'overview' : undefined }
   if (k === 'item' && num(p[1]) && p[2] !== undefined && /^\d+$/.test(p[2])) return { s: 'item', course: num(p[1])!, at: Number(p[2]) }
   if (k === 'planner') return { s: 'planner', course: num(p[1]) ?? undefined }
   const vi = p.indexOf('view'); const ph = (sid: string): TeacherRow => ({ student_id: sid, name: '', email: '', group: null, points: 0, percent_so_far: null, rank: 0, bucket: 'no scores' })
@@ -285,9 +285,9 @@ function AppInner() {
   if (sc.s === 'item') return <ItemScreen course={sc.course} at={sc.at} onBack={() => setSc({ s: 'overview', id: sc.course })} />
   if (sc.s === 'appraisal') return <Shell onHome={home} tool="appraisal"><AppraisalTool onCourse={id => setSc({ s: 'overview', id })} /></Shell>
   if (sc.s === 'semester') return <Shell onHome={home} tool=""><SemesterReport onBack={() => setSc({ s: 'picker', role: 'teacher' })} onCourse={id => setSc({ s: 'report', id })} /></Shell>
-  if (sc.s === 'report') return <Shell onHome={home} tool=""><CourseReport id={sc.id} onBack={() => setSc({ s: 'semester' })} /></Shell>
+  if (sc.s === 'report') return <Shell onHome={home} tool=""><CourseReport id={sc.id} onBack={() => setSc(sc.from === 'overview' ? { s: 'overview', id: sc.id } : { s: 'semester' })} /></Shell>
   if (sc.s === 'picker') return <Picker onHome={home} onPick={id => setSc({ s: 'overview', id })} onSemester={() => setSc({ s: 'semester' })} />
-  if (sc.s === 'overview') return <TeacherOverview id={sc.id} tab={sc.tab} onTab={t => setSc({ s: 'overview', id: sc.id, tab: t })} onHome={home} onBack={() => setSc({ s: 'picker', role: 'teacher' })} onView={st => setSc({ s: 'course', role: 'teacher', id: sc.id, viewAs: st, fromTab: sc.tab })} />
+  if (sc.s === 'overview') return <TeacherOverview id={sc.id} tab={sc.tab} onTab={t => setSc({ s: 'overview', id: sc.id, tab: t })} onHome={home} onBack={() => setSc({ s: 'picker', role: 'teacher' })} onReport={() => setSc({ s: 'report', id: sc.id, from: 'overview' })} onView={st => setSc({ s: 'course', role: 'teacher', id: sc.id, viewAs: st, fromTab: sc.tab })} />
   return <CourseScreen sc={sc} onTab={i => setSc({ ...sc, tab: i })} onHome={home} onBack={() => setSc({ s: 'overview', id: sc.id, tab: sc.fromTab })} />
   }
   return <Frame key={ver} sc={sc} onHome={home} onSemester={() => setSc({ s: 'semester' })}
@@ -600,7 +600,7 @@ function CreditTile({ id }: { id: number }) {
     <em role="status" aria-live="polite">{msg === 'Saved' ? 'Saved' : msg || (val === null ? 'not set, students enter it themselves' : 'students see this')}</em></div>
 }
 
-function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: number; tab?: 'perf' | 'all' | 'groups' | 'res'; onTab: (t?: 'perf' | 'all' | 'groups' | 'res') => void; onHome: () => void; onBack: () => void; onView: (s: TeacherRow) => void }) {
+function TeacherOverview({ id, tab, onTab, onHome, onBack, onView, onReport }: { id: number; tab?: 'perf' | 'all' | 'groups' | 'res'; onTab: (t?: 'perf' | 'all' | 'groups' | 'res') => void; onHome: () => void; onBack: () => void; onView: (s: TeacherRow) => void; onReport: () => void }) {
   const TABKEYS = [undefined, 'perf', 'all', 'res'] as const
   const mainRef = useRef<HTMLElement | null>(null)
   useTabSwipe({
@@ -653,7 +653,9 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
       <a className="alertbtn" href={lowGradeMailto({ email: s.email, name: s.name, percent: s.percent_so_far as number, points: s.points, gradedMax: gm, courseName: course?.name ?? '', courseCode: course?.code ?? '', term: course?.term, instructor: instr, threshold: lowTier })} title={'Write the alert email to ' + (s.name || s.email)}><BellIcon />Send Alert</a>
     </li>)}</ul>}
   </section>
-  return <main className="wide" ref={mainRef}><button className="link" onClick={onBack}>← Courses</button><div className="tabrow"><SlideTabs tab={tab} onTab={onTab} /><span className="coptwrap"><CourseOptions id={id} /></span></div>
+  // Course Report sits beside Course options, exactly as the dashboard has it: in the tab row on a
+  // wide screen, and in its own row above the tabs on a phone, where the two would not fit there.
+  return <main className="wide" ref={mainRef}><button className="link" onClick={onBack}>← Courses</button><div className="rptctlrow"><span className="coptphone"><button className="rptopen" onClick={onReport}>Course Report</button><CourseOptions id={id} /></span></div><div className="tabrow"><SlideTabs tab={tab} onTab={onTab} /><span className="coptdesk"><button className="rptopen" onClick={onReport}>Course Report</button><CourseOptions id={id} /></span></div>
     {tab === undefined ? <div className="ovgrid"><div className="ovmain">
     <section className="summary"><h2>Course Summary</h2>
     <div className="kpis sumkpis">
