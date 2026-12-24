@@ -1121,7 +1121,7 @@ function CourseFiles() {
         <button className="small ghost" disabled={busy} onClick={() => setAskDel(false)}>Cancel</button></div>}
       {busy && <p className="small">Working...</p>}
       {err && <p className="err small" role="alert">{err}</p>}
-      {failed.length > 0 && <ul className="filefail">{failed.map(f => <li key={f.file}><b>{f.file}</b>: {f.error}</li>)}</ul>}
+      {failed.length > 0 && <ul className="filefail" role="status">{failed.map(f => <li key={f.file}><b>{f.file}</b>: {f.error}</li>)}</ul>}
       </>}
     </div>, document.getElementById('cfhost') ?? document.body)}
   </span>

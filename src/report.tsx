@@ -913,7 +913,7 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
         </p>
         {exportOf(editing) !== null && saved.manual[editing] !== null && saved.manual[editing] !== undefined &&
           <button className="figedit-reset" onClick={() => resetToExport(editing)}>Use export value ({one(exportOf(editing) as number)}{unit(editing)})</button>}
-        {msg && <p className="err">{msg}</p>}
+        {msg && <p className="err" role="alert">{msg}</p>}
       </div>}
     </section>
 

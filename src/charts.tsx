@@ -1,5 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { Assessment, CourseScores, ItemBins, ItemRank } from './types'
+
+// A chart is a single line of text to a screen reader. The numbers behind its bars go into a table
+// that is hidden on screen but read out, and the chart points at it with aria-describedby, so the
+// shape and the values are both reachable.
+function ChartData({ id, caption, head, rows }: { id: string; caption: string; head: string[]; rows: (string | number)[][] }) {
+  return <table className="sr-only" id={id}>
+    <caption>{caption}</caption>
+    <thead><tr>{head.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
+    <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => j === 0 ? <th key={j} scope="row">{c}</th> : <td key={j}>{c}</td>)}</tr>)}</tbody>
+  </table>
+}
 const f = (n: number | null | undefined, d = 1) => n === null || n === undefined ? '-' : String(Math.round(n * 10 ** d) / 10 ** d)
 const pct1 = (n: number | null | undefined) => n === null || n === undefined ? '-' : n.toFixed(1) + '%'
 
@@ -41,6 +52,7 @@ export function Bar({ a }: { a: Assessment }) {
 // Frequency polygon for ONE item: x = score bins (10% wide), y = number of students. Only counts, no names or individual scores.
 // My own bin is marked in a different color with my score beside it.
 export function ItemPolygon({ a, r }: { a: Assessment; r: ItemBins }) {
+  const uid = useId().replace(/:/g, '')
   const W = 440, H = 300, L = 44, R = 16, T = 34, B = 74, pw = W - L - R, ph = H - T - B
   const ymax = Math.max(2, ...r.bins), yt = ymax <= 6 ? 1 : ymax <= 12 ? 2 : 5
   const x = (i: number) => L + (i + 0.5) * pw / 10, y = (v: number) => T + ph - v / (Math.ceil(ymax / yt) * yt) * ph
@@ -51,7 +63,9 @@ export function ItemPolygon({ a, r }: { a: Assessment; r: ItemBins }) {
   const ticks: number[] = []; for (let v = 0; v <= top; v += yt) ticks.push(v)
   const lab = (i: number) => i === 9 ? '90+' : `${i * 10}`
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart itempoly" role="img" aria-label={`${a.name}: score distribution, ${r.n} students graded`}>
+    <>
+    <ChartData id={uid} caption={`${a.name}: students in each ten percent band`} head={['Band', 'Students']} rows={r.bins.map((v, i) => [i === 9 ? '90% and up' : `${i * 10} to ${i * 10 + 10}%`, v])} />
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart itempoly" role="img" aria-label={`${a.name}: score distribution, ${r.n} students graded`} aria-describedby={uid}>
       {ticks.map(v => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--cv-eadfce)" /><text x={L - 8} y={y(v) + 4} textAnchor="end" fill="var(--cv-8a7a68)" fontSize={12}>{v}</text></g>)}
       <line x1={L} x2={L} y1={T} y2={T + ph} stroke="var(--cv-cfc2b1)" />
       <line x1={L} x2={W - R} y1={T + ph} y2={T + ph} stroke="var(--cv-cfc2b1)" />
@@ -65,6 +79,7 @@ export function ItemPolygon({ a, r }: { a: Assessment; r: ItemBins }) {
       <text x={L + pw / 2} y={T + ph + 56} textAnchor="middle" fill="var(--cv-2b2118)" fontSize={14} fontWeight={700}>{a.name}</text>
       <text x={12} y={T + ph / 2} textAnchor="middle" fill="var(--cv-8a7a68)" fontSize={12} transform={`rotate(-90 12 ${T + ph / 2})`}>Number of students</text>
     </svg>
+    </>
   )
 }
 
@@ -280,6 +295,7 @@ export function ItemHist({ a, r }: { a: Assessment; r: ItemRank }) {
   return <HistChart pct={r.scores.map(v => Math.min(100, v / mx * 100))} mine={a.my_points === null ? null : Math.min(100, a.my_points / mx * 100)} xLabel={`Score (% of ${mx} points)`} title={`${a.name}: class distribution`} />
 }
 export function HistChart({ pct, mine, xLabel, title, tall }: { pct: number[]; mine: number | null; xLabel: string; title: string; tall?: boolean }) {
+  const uid = useId().replace(/:/g, '')
   const W = 440, H = tall ? 385 : 270, L = 40, R = 16, T = 30, B = 62, pw = W - L - R, ph = H - T - B
   const bins = Array.from({ length: 10 }, () => 0); pct.forEach(v => { bins[Math.min(9, Math.floor(v / 10))]++ })
   const n = pct.length, mean = pct.reduce((s, v) => s + v, 0) / n
@@ -291,7 +307,9 @@ export function HistChart({ pct, mine, xLabel, title, tall }: { pct: number[]; m
   const ymax = Math.ceil(top), x = (v: number) => L + v / 100 * pw, y = (c: number) => T + ph - c / ymax * ph
   const yt = Array.from({ length: ymax + 1 }, (_, i) => i).filter(i => ymax <= 6 || i % 2 === 0)
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart itempoly" role="img" aria-label={title}>
+    <>
+    <ChartData id={uid} caption={`${title || xLabel}: students in each ten percent band`} head={['Band', 'Students']} rows={bins.map((c, i) => [i === 9 ? '90% and up' : `${i * 10} to ${i * 10 + 10}%`, c])} />
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart itempoly" role="img" aria-label={title} aria-describedby={uid}>
       {yt.map(i => <g key={i}><line x1={L} x2={W - R} y1={y(i)} y2={y(i)} stroke="var(--cv-efe6d8)" /><text x={L - 6} y={y(i) + 4} textAnchor="end" fontSize={12} fill="var(--cv-8a7a68)">{i}</text></g>)}
       <text x={4} y={T - 14} fontSize={12} fontWeight={700} fill="var(--cv-8a7a68)">Students</text>
       {bins.map((c, i) => c === 0 ? null : <rect key={i} x={x(i * 10) + 1} y={y(c)} width={pw / 10 - 2} height={T + ph - y(c)} fill={i === myBin ? 'var(--cv-e0642b)' : 'var(--cv-232463)'} fillOpacity={i === myBin ? 0.9 : 0.75} />)}
@@ -302,11 +320,13 @@ export function HistChart({ pct, mine, xLabel, title, tall }: { pct: number[]; m
       <text x={L + pw / 2} y={T + ph + 32} textAnchor="middle" fontSize={12} fill="var(--cv-8a7a68)">{xLabel}</text>
       <text x={L + pw / 2} y={T + ph + 52} textAnchor="middle" fontSize={14} fontWeight={700} fill="var(--cv-2b2118)">{title}</text>
     </svg>
+    </>
   )
 }
 
 // Course summary charts (teacher). Class level per assessment, and the spread of everyone's percent so far.
 export function ClassTrend({ items, current }: { items: Assessment[]; current?: number }) {
+  const uid = useId().replace(/:/g, '')
   const g = items.filter(a => a.graded_count > 0 && a.class_average_points !== null && a.max_points > 0)
   if (g.length === 0) return <p className="muted">No graded items yet.</p>
   const k = g.length, W = 400, L = 40, R = 18, T = 46, rot = k > 4, B = rot ? 92 : 56, H = 246 + (rot ? 30 : 0), pw = W - L - R, ph = H - T - B
@@ -343,7 +363,9 @@ export function ClassTrend({ items, current }: { items: Assessment[]; current?: 
     }
   })
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Class average on each graded assessment">
+    <>
+    <ChartData id={uid} caption="Class average on each graded assessment" head={['Assessment', 'Class average']} rows={g.map((a, i) => [a.name, pct1(v[i])])} />
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Class average on each graded assessment" aria-describedby={uid}>
       {[0, 25, 50, 75, 100].map(t => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--cv-e4d9b4)" /><text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize={12} fill="var(--cv-6b6240)">{t}</text></g>)}
       <text x={4} y={T - 32} fontSize={12} fontWeight={700} fill="var(--cv-4b5a22)">Class average (%)</text>
       {/* the item this page is about gets a guide down the plot, a bigger marker and a bolder label,
@@ -356,6 +378,7 @@ export function ClassTrend({ items, current }: { items: Assessment[]; current?: 
       {labels.map(l => <text key={l.i} x={l.cx} y={l.cy} textAnchor="middle" fontSize={g[l.i].id === current ? 13 : 12} fontWeight={800} fill={g[l.i].id === current ? 'var(--cv-e0642b)' : 'var(--cv-8b1e3f)'} stroke="var(--card)" strokeWidth={3} paintOrder="stroke">{pct1(v[l.i])}</text>)}
       {g.map((a, i) => <text key={a.id} x={x(i)} y={T + ph + 16} fontSize={12} fontWeight={a.id === current ? 800 : 400} fill={a.id === current ? 'var(--cv-e0642b)' : 'var(--cv-4b4630)'} textAnchor={rot ? 'end' : 'middle'} transform={rot ? `rotate(-35 ${x(i)} ${T + ph + 16})` : undefined}>{a.name}</text>)}
     </svg>
+    </>
   )
 }
 export function BoxPlot({ pct, q1, med, q3, max = 100, fmt = pct1 }: { pct: number[]; q1: number; med: number; q3: number; max?: number; fmt?: (v: number) => string }) {
@@ -444,6 +467,7 @@ export function HistDensity({ pts, q1, med, q3, max, fmt }: { pts: number[]; q1:
 }
 
 export function DistChart({ pct, title, xLabel, mean, median, curve }: { pct: number[]; title: string; xLabel: string; mean?: number; median?: number; curve?: boolean }) {
+  const uid = useId().replace(/:/g, '')
   const W = 440, H = title ? 270 : 230, L = 40, R = 16, T = 24, B = title ? 62 : 44, pw = W - L - R, ph = H - T - B
   const bins = Array.from({ length: 10 }, () => 0); pct.forEach(v => { bins[Math.min(9, Math.max(0, Math.floor(v / 10)))]++ })
   const n = pct.length, mu = pct.reduce((s, v) => s + v, 0) / Math.max(1, n); const sd = Math.sqrt(pct.reduce((s, v) => s + (v - mu) ** 2, 0) / Math.max(1, n - 1))
@@ -451,7 +475,9 @@ export function DistChart({ pct, title, xLabel, mean, median, curve }: { pct: nu
   const ymax = Math.max(2, Math.ceil(Math.max(...bins, ...(curve ? cv.map(p => p.c) : [0])))), x = (v: number) => L + v / 100 * pw, y = (c: number) => T + ph - c / ymax * ph
   const yt = Array.from({ length: ymax + 1 }, (_, i) => i).filter(i => ymax <= 6 || i % 2 === 0)
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={title || xLabel}>
+    <>
+    <ChartData id={uid} caption={`${title || xLabel}: students in each ten percent band`} head={['Band', 'Students']} rows={bins.map((c, i) => [i === 9 ? '90% and up' : `${i * 10} to ${i * 10 + 10}%`, c])} />
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={title || xLabel} aria-describedby={uid}>
       {yt.map(i => <g key={i}><line x1={L} x2={W - R} y1={y(i)} y2={y(i)} stroke="var(--cv-e4d9b4)" /><text x={L - 6} y={y(i) + 4} textAnchor="end" fontSize={12} fill="var(--cv-6b6240)">{i}</text></g>)}
       <text x={4} y={T - 10} fontSize={12} fontWeight={700} fill="var(--cv-4b5a22)">Students</text>
       {bins.map((c, i) => c === 0 ? null : <g key={i}><rect x={x(i * 10) + 1} y={y(c)} width={pw / 10 - 2} height={T + ph - y(c)} fill="var(--cv-4b5a22)" fillOpacity={0.8} /><text x={x(i * 10) + pw / 20} y={y(c) - 4} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--cv-2b2f12)">{c}</text></g>)}
@@ -463,6 +489,7 @@ export function DistChart({ pct, title, xLabel, mean, median, curve }: { pct: nu
       <text x={L + pw / 2} y={T + ph + 31} textAnchor="middle" fontSize={12} fill="var(--cv-6b6240)">{xLabel}</text>
       {title && <text x={L + pw / 2} y={T + ph + 52} textAnchor="middle" fontSize={14} fontWeight={700} fill="var(--cv-2b2118)">{title}</text>}
     </svg>
+    </>
   )
 }
 
