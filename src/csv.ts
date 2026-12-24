@@ -9,7 +9,7 @@
 //  2. a plain sheet: the first column is the student, every other column an assessment.
 // Anything malformed throws with the file name and line, the way the data build fails.
 
-export type ParsedItem = { col: number; name: string; max_points: number; category: string | null; is_bonus: boolean; weight?: number; guessedCat?: boolean }
+export type ParsedItem = { col: number; name: string; max_points: number; category: string | null; is_bonus: boolean; weight?: number; cat_weight?: number; guessedCat?: boolean }
 export type ParsedStudent = { email: string; full_name: string; group: string | null; scores: Record<string, number> }
 export type ParsedCourse = {
   file: string
@@ -48,9 +48,76 @@ const IGNORED = /^(total|total \(|totals|average|avg|mean|final grade|grade|over
 const IGNORED_NORM = /(^total$|^totals$|^average$|^avg$|^mean$|^grade$|^overall$|^subtotal$|finalcalculatedgrade|finaladjustedgrade|calculatedgrade|adjustedgrade|finalgrade|endofcline|endofline)/
 const isIgnored = (h: string) => IGNORED.test(h.trim()) || IGNORED_NORM.test(norm(h))
 
-const BS_ITEM = /^(.+?) Points Grade <Numeric MaxPoints:([\d.]+)(?: Category:([^>]+))?>$/
+// A D2L item column carries its settings inside the header's angle brackets, in no fixed order and
+// mixed with settings this app does not use: "Quiz 1 Points Grade <Numeric MaxPoints:7.5 Weight:50
+// Category:Quizzes CategoryWeight:15>". They are read one at a time instead of matching the whole
+// header, so an item that leaves its category out still gives up its maximum and its weight.
+const BS_ITEM = /^(.+?)\s+Points Grade\s*<([^>]*)>$/i
 const BS_POINTS = /^(.+?)\s+Points Grade\b/i
 const PLAIN_MAX = /^(.*?)\s*\((\d+(?:\.\d+)?)\)$/
+
+function readItemAttrs(inside: string) {
+  const num = (re: RegExp) => { const m = re.exec(inside); const v = m ? Number(m[1]) : NaN; return Number.isFinite(v) ? v : null }
+  const max = num(/MaxPoints\s*:\s*([\d.]+)/i)
+  const catWeight = num(/CategoryWeight\s*:\s*([\d.]+)/i)
+  // the category name runs to the next setting or the end, and may hold spaces ("Final Exam")
+  const catM = /(?:^|\s)Category\s*:\s*(.+?)(?=\s+(?:CategoryWeight|Weight|MaxPoints)\s*:|$)/i.exec(inside)
+  const weightM = /(?:^|\s)Weight\s*:\s*([\d.]+)/i.exec(inside.replace(/CategoryWeight\s*:\s*[\d.]+/ig, ' '))
+  const weight = weightM ? Number(weightM[1]) : NaN
+  return { max, weight: Number.isFinite(weight) ? weight : null, catWeight, category: catM ? catM[1].trim() : '' }
+}
+
+// Two names are the same category when they read the same once case and punctuation are gone, or
+// when one is the other with a plural on the end: "Quiz 3" fits "Quizzes", "Assignment" fits
+// "Assignments", "Midterm Exam" fits "Midterm".
+const catKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '')
+function categoryMatch(name: string, category: string): number {
+  const cat = catKey(category)
+  if (!cat) return 0
+  const whole = catKey(name)
+  if (whole && whole === cat) return 1000 + cat.length
+  const first = catKey((name.match(/[A-Za-z0-9]+/) ?? [''])[0])
+  if (!first) return 0
+  const tail = cat.startsWith(first) ? cat.slice(first.length) : first.startsWith(cat) ? first.slice(cat.length) : null
+  return tail !== null && tail.length <= 3 ? cat.length : 0
+}
+
+// D2L's weights describe a shape, not a total. A category's CategoryWeight says how much of the
+// course it is worth and its items split that between them by their own Weight, but an export can
+// leave a category out or write weights that add up to more than 100. The course has to add up to
+// exactly 100 either way, so the category weights are rescaled to 100 - a bonus item stays outside
+// them, on top - and every item takes its share of its own category.
+function applyCategoryWeights(items: ParsedItem[]): boolean {
+  if (!items.some(it => it.cat_weight !== undefined || it.weight !== undefined)) return false
+  const cats = new Map<string, { weight: number; items: ParsedItem[] }>()
+  for (const it of items) {
+    if (it.is_bonus || !it.category) continue
+    const k = catKey(it.category)
+    const c = cats.get(k) ?? { weight: 0, items: [] }
+    c.items.push(it)
+    if (it.cat_weight !== undefined && it.cat_weight > c.weight) c.weight = it.cat_weight
+    cats.set(k, c)
+  }
+  for (const c of cats.values()) {
+    if (c.weight > 0) continue
+    // a category the file gave no weight of its own is worth what its items say, or what they are out of
+    const byItem = c.items.reduce((t, it) => t + (it.weight ?? 0), 0)
+    c.weight = byItem > 0 ? byItem : c.items.reduce((t, it) => t + it.max_points, 0)
+  }
+  const total = [...cats.values()].reduce((t, c) => t + c.weight, 0)
+  if (!(total > 0)) return false
+  for (const c of cats.values()) {
+    c.weight = 100 * c.weight / total
+    const everyWeighed = c.items.every(it => it.weight !== undefined)
+    const sumW = c.items.reduce((t, it) => t + (it.weight ?? 0), 0)
+    for (const it of c.items) {
+      it.weight = c.items.length === 1 ? c.weight
+        : everyWeighed && sumW > 0 ? c.weight * (it.weight as number) / sumW
+        : c.weight / c.items.length
+    }
+  }
+  return true
+}
 
 const fail = (msg: string): never => { throw new Error(msg) }
 
@@ -204,6 +271,9 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
   const guessed: string[] = []
   const skipped: string[] = []
   let firstDataRow = 1
+  // weights: a row whose first cell is "Weight"
+  const weightRow = rows.find(r => /^weights?( %)?$/i.test((r.cells[0] || '').trim()))
+  let derivedWeights = false
 
   if (isBrightspace) {
     // A column of names or IDs is never an assessment, even when its header is one we do not know.
@@ -223,25 +293,29 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
       if (!h) continue
       if (isMeta(h)) continue
       if (isIgnored(h)) continue
-      let name = '', max: number | null = null, category: string | null = null, guessedCat = false
+      let name = '', max: number | null = null, category: string | null = null
+      let catWeight: number | null = null, itemWeight: number | null = null
       const m = BS_ITEM.exec(h)
-      const p = BS_POINTS.exec(h)
       if (m) {
-        name = m[1].trim(); max = Number(m[2])
-        if (m[3]) category = m[3].trim()
-        else { category = guessCategory(name); guessedCat = true }
-      } else if (p) {
-        // "... Points Grade" with the maximum written somewhere else, or nowhere
-        name = p[1].trim()
-        const mi = maxColOf(name)
-        if (mi >= 0 && Number.isFinite(Number((rows[1]?.cells[mi] ?? '').trim()))) max = Number((rows[1].cells[mi] || '').trim())
-        category = guessCategory(name); guessedCat = true
+        name = m[1].trim()
+        const a = readItemAttrs(m[2])
+        max = a.max
+        category = a.category || null
+        catWeight = a.catWeight
+        itemWeight = a.weight
       } else {
-        const b = PLAIN_MAX.exec(h)
-        if (!b && colIsText(i)) { skipped.push(h); continue }
-        name = (b ? b[1] : h).trim()
-        if (b) max = Number(b[2])
-        category = guessCategory(name); guessedCat = true
+        const p = BS_POINTS.exec(h)
+        if (p) {
+          // "... Points Grade" with the maximum written somewhere else, or nowhere
+          name = p[1].trim()
+          const mi = maxColOf(name)
+          if (mi >= 0 && Number.isFinite(Number((rows[1]?.cells[mi] ?? '').trim()))) max = Number((rows[1].cells[mi] || '').trim())
+        } else {
+          const b = PLAIN_MAX.exec(h)
+          if (!b && colIsText(i)) { skipped.push(h); continue }
+          name = (b ? b[1] : h).trim()
+          if (b) max = Number(b[2])
+        }
       }
       if (!name) continue
       if (max === null) {
@@ -251,13 +325,30 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
         if (!(Number.isFinite(v) && v > 0)) guessed.push(name)
       }
       if (!Number.isFinite(max) || max <= 0) fail(`${file}: item "${name}" has max points "${max}", which is not a positive number`)
-      items.push({ col: i, name, max_points: max, category, is_bonus: /bonus/i.test(name), guessedCat })
+      items.push({ col: i, name, max_points: max, category, is_bonus: /bonus/i.test(name), weight: itemWeight ?? undefined, cat_weight: catWeight ?? undefined, guessedCat: false })
     }
-    // When the export names categories itself, an item it leaves untagged has no category: guessing
-    // one from its name would invent a group the teacher never made. Guessing is only for files that
-    // carry no categories at all.
-    const named = items.some(it => it.category && !it.guessedCat)
-    if (named) for (const it of items) if (it.guessedCat) it.category = null
+    // An export is not always clean: an item can carry a weight and no category at all. Rather than
+    // refuse the file or leave the item outside every category, file it where the file itself says it
+    // belongs - under a category of this same file whose name fits the item ("Assignment" under
+    // "Assignments", "Quiz 3" under "Quizzes"), and failing that under a category of its own named
+    // after the item, carrying the item's weight. A bonus item is never filed: it sits on top of the
+    // 100, not inside it.
+    const declared = new Map<string, string>()
+    for (const it of items) if (it.category && !it.is_bonus && !declared.has(catKey(it.category))) declared.set(catKey(it.category), it.category)
+    for (const it of items) {
+      if (it.is_bonus) { it.category = null; continue }
+      if (it.category) continue
+      let best: { name: string; score: number } | null = null
+      for (const c of declared.values()) {
+        const score = categoryMatch(it.name, c)
+        if (score > 0 && (!best || score > best.score)) best = { name: c, score }
+      }
+      it.category = best ? best.name : (guessCategory(it.name) ?? it.name)
+    }
+    // a bonus item sits on top of the 100, so it never carries a weight inside it
+    for (const it of items) if (it.is_bonus) it.weight = undefined
+    // the file's own category weights, rescaled to 100; a Weight row, if the file has one, wins
+    if (!weightRow) derivedWeights = applyCategoryWeights(items)
     if (!items.length) fail(`${file}: no graded item columns were found after the student columns (${head.filter(h => !isMeta(h)).join(', ') || 'none'})`)
   } else {
     // plain sheet: first column is the student, the rest are assessments
@@ -285,21 +376,19 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
     seenName.set(k, it.col)
   }
 
-  // weights: a row whose first cell is "Weight"
+  // A Weight row says how much each item is worth. Whatever it adds up to, the course is rescaled to
+  // 100 rather than refused: the file's own total is not something the app has to trust.
   let weights: Record<string, number> | null = null
-  const weightRow = rows.find(r => /^weights?( %)?$/i.test((r.cells[0] || '').trim()))
   if (weightRow) {
     weights = {}
     for (const it of items) {
       const raw = (weightRow.cells[it.col] || '').trim()
-      if (raw === '') fail(`${file}: the Weight row has no weight for "${it.name}" (line ${weightRow.line})`)
-      const v = Number(raw)
+      const v = raw === '' ? 0 : Number(raw)
       if (!Number.isFinite(v) || v < 0) fail(`${file}: the Weight row has "${raw}" for "${it.name}", which is not a number of 0 or more`)
       weights[it.name] = v
     }
     const totalW = Object.values(weights).reduce((t, v) => t + v, 0)
-    if (Math.abs(totalW - 100) > 0.001) fail(`${file}: the weights add up to ${totalW}, not 100. Fix them, or remove them to weight by points.`)
-    for (const it of items) it.weight = weights[it.name]
+    if (totalW > 0) for (const it of items) it.weight = 100 * weights[it.name] / totalW
   }
 
   // who a row belongs to
@@ -326,7 +415,9 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
     if (weightRow && cells === weightRow.cells) return
     if (cells.length !== head.length) fail(`${file}: line ${line} has ${cells.length} fields, the header has ${head.length}. The file is truncated or has a stray comma.`)
     const id = idOf(cells)
-    if (!id.name) fail(`${file}: line ${line} has no student name`)
+    // An export can lose its identity columns and keep the marks. The row is still a student, so it
+    // is numbered rather than refused: the course imports and the marks stay readable.
+    if (!id.name) id.name = `Student ${students.length + 1}`
     const email = id.email || id.name.toLowerCase().replace(/[^a-z0-9]+/g, '.') + '@example.test'
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail(`${file}: line ${line} has "${id.email}", which is not an email address`)
     if (seenEmail.has(email)) fail(`${file}: ${email} appears twice (lines ${seenEmail.get(email)} and ${line})`)
@@ -367,7 +458,7 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
     max_total: total,
     cap_total: true,
     credit_hours: null,
-    weighted: !!weights,
+    weighted: !!weights || derivedWeights,
     items,
     students,
     guessed_max: guessed,
