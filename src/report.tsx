@@ -776,6 +776,8 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
   const [editing, setEditing] = useState<FigureKey | null>(null)
   const [draft, setDraft] = useState('')
   const [msg, setMsg] = useState('')
+  const editBox = useRef<HTMLDivElement | null>(null)
+  const editFrom = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     api.teacherCourses().then(l => {
@@ -808,18 +810,37 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
     'pass rate ' + pctTxt(pass),
   ].join(', ') + (attendance !== null && lectures !== null ? '. Attendance ' + one(attendance) + '% over ' + lectures + ' lectures.' : attendance !== null ? '. Attendance ' + one(attendance) + '%.' : '.')
 
-  const startEdit = (k: FigureKey) => { setEditing(k); const v = value(k); setDraft(v === null ? '' : String(v)); setMsg('') }
+  const startEdit = (k: FigureKey) => { editFrom.current = document.activeElement as HTMLElement | null; setEditing(k); const v = value(k); setDraft(v === null ? '' : String(v)); setMsg('') }
+  // The dialog holds the keyboard while it is open: Escape closes it, Tab turns inside it instead of
+  // walking off into the page behind it, and the card that opened it takes the focus back when it goes.
+  const closeEdit = () => { setEditing(null); setMsg(''); requestAnimationFrame(() => editFrom.current?.focus()) }
+  useEffect(() => {
+    if (!editing) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEdit(); return }
+      if (e.key !== 'Tab') return
+      const box = editBox.current
+      if (!box) return
+      const f = Array.from(box.querySelectorAll<HTMLElement>('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])')).filter(el => !el.hasAttribute('disabled') && el.offsetParent !== null)
+      if (!f.length) return
+      const first = f[0], last = f[f.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [editing])
   const commit = () => {
     if (!editing) return
     const raw = draft.trim()
-    if (raw === '') { const next = { ...saved, manual: { ...saved.manual } }; delete next.manual[editing]; store(next); setEditing(null); return }
+    if (raw === '') { const next = { ...saved, manual: { ...saved.manual } }; delete next.manual[editing]; store(next); closeEdit(); return }
     const n = Number(raw.replace(',', '.'))
     if (!isFinite(n) || n < 0) { setMsg('Enter a number.'); return }
     if ((editing === 'mean' || editing === 'pass' || editing === 'attendance') && n > 100) { setMsg('A percentage is between 0 and 100.'); return }
     store({ ...saved, manual: { ...saved.manual, [editing]: n } })
-    setEditing(null)
+    closeEdit()
   }
-  const resetToExport = (k: FigureKey) => { const next = { ...saved, manual: { ...saved.manual } }; delete next.manual[k]; store(next); setEditing(null) }
+  const resetToExport = (k: FigureKey) => { const next = { ...saved, manual: { ...saved.manual } }; delete next.manual[k]; store(next); closeEdit() }
 
   const row = (): ReportRow => ({
     code: course?.code ?? '', name: course?.name ?? '', term, instructor,
@@ -876,14 +897,14 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
         {(['mean', 'attendance', 'pass', 'lectures'] as FigureKey[]).map(k => <FigureCard key={k} label={label[k]} value={value(k)} unit={unit(k)}
           manual={saved.manual[k] !== null && saved.manual[k] !== undefined} exportValue={exportOf(k)} onEdit={() => startEdit(k)} />)}
       </div>
-      {editing && <div className="figedit" role="dialog" aria-label={'Edit ' + editingTitle}>
+      {editing && <div className="figedit" role="dialog" aria-modal="true" aria-label={'Edit ' + editingTitle} ref={editBox}>
         <div className="figedit-h"><b>{editingTitle}</b>{saved.manual[editing] !== null && saved.manual[editing] !== undefined && <i className="rptchip">Manual</i>}
-          <button className="figedit-x" aria-label="Close" onClick={() => setEditing(null)}>×</button></div>
+          <button className="figedit-x" aria-label="Close" onClick={closeEdit}>×</button></div>
         <div className="figedit-row">
           <input inputMode="decimal" aria-label={editingTitle} value={draft} onChange={e => { setDraft(e.target.value); setMsg('') }} autoFocus />
           {editing !== 'lectures' && <span className="figedit-u">%</span>}
           <button className="small" onClick={commit}>Save</button>
-          <button className="small ghost" onClick={() => setEditing(null)}>Cancel</button>
+          <button className="small ghost" onClick={closeEdit}>Cancel</button>
         </div>
         <p className="muted figedit-note">
           {exportOf(editing) === null

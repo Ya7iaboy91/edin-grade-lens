@@ -128,6 +128,8 @@ function StudentSearch({ id, onPick }: { id: number; onPick: (st: TeacherRow) =>
   const [q, setQ] = useState('')
   const [rows, setRows] = useState<TeacherRow[]>([])
   const [err, setErr] = useState('')
+  // The hit the arrow keys are on, so the list can be walked from the keyboard and Enter can take it.
+  const [at, setAt] = useState(-1)
   // A query shorter than two letters, and the moment a search is in flight, used to leave the panel
   // blank: it read as a search that returned nothing. Both now say what they are.
   const [busy, setBusy] = useState(false)
@@ -141,17 +143,28 @@ function StudentSearch({ id, onPick }: { id: number; onPick: (st: TeacherRow) =>
   }, [q, open, id])
   const term = q.trim().toLowerCase()
   const hits = term.length >= 2 ? rows.filter(s => (s.name || '').toLowerCase().includes(term) || (s.email || '').toLowerCase().includes(term)).slice(0, 8) : []
+  const pick = (s: TeacherRow) => { setOpen(false); setQ(''); setAt(-1); onPick(s) }
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') { setOpen(false); return }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!hits.length) return
+      e.preventDefault()
+      setAt(i => e.key === 'ArrowDown' ? (i + 1) % hits.length : (i <= 0 ? hits.length - 1 : i - 1))
+      return
+    }
+    if (e.key === 'Enter' && at >= 0 && hits[at]) { e.preventDefault(); pick(hits[at]) }
+  }
   return <span className="searchwrap">
     <span className={open ? 'spill open' : 'spill'}>
       {open && <div className="ssearch inline">
-        <input autoFocus value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}
+        <input autoFocus value={q} onChange={e => { setQ(e.target.value); setAt(-1) }} onKeyDown={onKey}
           placeholder="Find a student: type a name or email" aria-label="Find a student" autoComplete="off" />
-        <div className="sresults">
+        <div className="sresults" role="status" aria-live="polite">
           {err && <p className="err">{err}</p>}
           {!err && term.length < 2 && <p className="muted nores">Type at least two letters to search.</p>}
           {!err && term.length >= 2 && busy && <p className="muted nores">Searching...</p>}
           {!err && term.length >= 2 && !busy && hits.length === 0 && <p className="muted nores">No student found.</p>}
-          {hits.length > 0 && <ul className="hits">{hits.map(s => <li key={s.student_id}><button className="hit" onClick={() => { setOpen(false); setQ(''); onPick(s) }}>{s.name || s.email}<br /><small className="muted">{s.email}</small></button></li>)}</ul>}
+          {hits.length > 0 && <ul className="hits">{hits.map((s, i) => <li key={s.student_id}><button className={'hit' + (i === at ? ' on' : '')} aria-current={i === at ? 'true' : undefined} onClick={() => pick(s)}>{s.name || s.email}<br /><small className="muted">{s.email}</small></button></li>)}</ul>}
         </div>
       </div>}
       <button className="hicon circ" aria-label="Search" aria-expanded={open} onClick={() => setOpen(v => !v)}>{SearchIcon}</button>

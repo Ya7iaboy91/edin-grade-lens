@@ -530,7 +530,7 @@ main.rpt{max-width:860px;margin:0 auto}
 .rptchip{font-style:normal;font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--mute);background:var(--card)}
 .figedit{border:1px solid var(--or);border-radius:14px;padding:12px 14px;margin-top:10px}
 .figedit-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.figedit-x{margin-left:auto;border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--mute)}
+.figedit-x{margin:-3px -3px -3px auto;padding:3px;border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--mute)}
 .figedit-row{display:flex;align-items:center;gap:8px}
 .figedit-row input{width:92px;margin:0}
 .figedit-u{font-weight:700;color:var(--mute)}
@@ -1218,3 +1218,5 @@ html[data-edin] .catkpi.catkpibtn,.catkpi.catkpibtn{background:#f8e9f0;border:1p
 /* one small red dot on the add row, so the way in reads as the thing to press */
 .addrow b{display:inline-flex;align-items:center;gap:7px}
 .adddot{width:8px;height:8px;border-radius:50%;background:var(--acc,#8F0D40);display:inline-block}
+/* The search hit the arrow keys are on, marked the same way a focused control is. */
+.hit.on{outline:2px solid var(--ink);outline-offset:1px}
