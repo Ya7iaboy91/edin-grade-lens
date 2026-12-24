@@ -530,7 +530,7 @@ main.rpt{max-width:860px;margin:0 auto}
 .rptchip{font-style:normal;font-size:11px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--mute);background:var(--card)}
 .figedit{border:1px solid var(--or);border-radius:14px;padding:12px 14px;margin-top:10px}
 .figedit-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.figedit-x{margin:-3px -3px -3px auto;padding:3px;border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--mute)}
+.figedit-x{margin:-3px -3px -3px auto;padding:3px;min-width:24px;min-height:24px;border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--mute)}
 .figedit-row{display:flex;align-items:center;gap:8px}
 .figedit-row input{width:92px;margin:0}
 .figedit-u{font-weight:700;color:var(--mute)}
