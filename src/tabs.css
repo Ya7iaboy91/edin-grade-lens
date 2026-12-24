@@ -1,0 +1,51 @@
+/* The course tabs: text and a small icon each, and one thin bar under the active label that slides
+   to the next one instead of a folder tab jumping. Ported from the dashboard's tab row as shape and
+   behaviour only - geometry, alignment and keyboard. Every colour here is the theme's own token, so
+   EDIN and Coral paint the row in their own accent and nothing new arrives with the port. */
+
+/* The icon and the label are one line, 8px apart, whichever width the row is at. */
+.tabrow .ovtabs > button{
+  position:relative;z-index:1;
+  display:inline-flex!important;align-items:center!important;gap:8px!important;line-height:1.2;
+}
+.tabrow .ovtabs .tabico{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;flex:0 0 18px;align-self:center;transform:translateY(-0.5px);
+}
+.tabrow .ovtabs .tabico svg{display:block;width:18px;height:18px}
+.tabrow .ovtabs .tablbl{display:inline-block;line-height:1.1;vertical-align:baseline}
+/* Focus: the app's own ring, a touch further out, with the row's corner. */
+.tabrow .ovtabs > button:focus-visible{outline-offset:3px!important;border-radius:2px}
+
+/* Desktop: the row is the tabs and nothing else, and the bar is the only thing under the active one.
+   The phone keeps the filled active tab it has today, so all of this starts where that ends. */
+@media (min-width:900px){
+  .tabrow .ovtabs{
+    position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:22px;
+    border:0!important;padding:0!important;margin:0 0 14px;
+    background:none!important;box-shadow:none!important;
+  }
+  .tabrow .ovtabs > button{
+    border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;
+    padding:7px 2px 9px!important;margin:0!important;text-decoration:none!important;
+  }
+  .tabrow .ovtabs > button:hover{background:none!important}
+  /* The active tab is the accent itself now that the tab fill behind it is gone: the same accent it was
+     painted in before, read from the theme rather than written here. The two theme selectors are here
+     because EDIN pins the active tab to a filled navy chip with !important; the row, not the theme, owns
+     the active tab's shape now. */
+  .tabrow .ovtabs.has-ind > button.on,
+  html[data-edin] .tabrow .ovtabs.has-ind > button.on,
+  html[data-reel] .tabrow .ovtabs.has-ind > button.on{
+    color:var(--tabon,var(--or,currentColor))!important;
+    border:0!important;background:none!important;box-shadow:none!important;text-decoration:none!important;
+  }
+  /* One bar, under the label, 2px, in that same accent. */
+  .tabrow .ovtabs > .tabind{
+    position:absolute;left:0;z-index:0;height:2px!important;
+    background:var(--tabon,var(--or,currentColor))!important;
+    border:0!important;border-radius:2px!important;box-shadow:none!important;pointer-events:none;
+  }
+}
+
+@media (prefers-reduced-motion:reduce){.tabrow .ovtabs > .tabind{transition:none!important}}

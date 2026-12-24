@@ -8,6 +8,7 @@ import './edin.css'
 import './reel.css'
 import './picker.css'
 import './lensfix.css'
+import './tabs.css'
 import { initMotion } from './motion'
 initMotion()
 // Two themes, the user's choice from the gear menu: EDIN (the default, navy) and Coral (the reel's

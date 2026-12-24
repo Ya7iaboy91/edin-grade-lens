@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { decodeCsvBytes, type MergeMode } from './csv'
-import { contentIn, slideIndicator } from './spring'
+import { contentIn } from './spring'
+import { TabRow } from './TabRow'
 import { attachSwipeBack, type SwipeBack } from './swipe'
 import { useTabSwipe } from './tabswipe'
 import { createPortal, flushSync } from 'react-dom'
@@ -576,22 +577,15 @@ function lowGradeMailto(o: { email: string; name: string | null; percent: number
   const subject = `${o.courseCode ? o.courseCode + ': ' : ''}your current grade in ${o.courseName}`
   return `mailto:${encodeURIComponent(o.email).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\r\n'))}`
 }
-// One row of tabs with a single indicator that slides between them instead of jumping.
+// The course tabs: text and a small icon each, with one thin bar under the active tab that slides to
+// the next one. The row itself is TabRow, which carries the shape and the keyboard behaviour; this
+// only says which tabs a course has.
+type CourseTab = 'perf' | 'all' | 'groups' | 'res'
 const COURSE_TABS = [[undefined, 'Overview'], ['perf', 'Analytics'], ['all', 'Grades'], ['groups', 'Groups'], ['res', 'Resources']] as const
-function SlideTabs({ tab, onTab }: { tab?: 'perf' | 'all' | 'groups' | 'res'; onTab: (t?: 'perf' | 'all' | 'groups' | 'res') => void }) {
-  const box = useRef<HTMLDivElement | null>(null)
-  const ind = useRef<HTMLSpanElement | null>(null)
-  useEffect(() => { slideIndicator(box.current, ind.current, true) }, [tab])
-  useEffect(() => {
-    slideIndicator(box.current, ind.current, false)
-    const ro = new ResizeObserver(() => slideIndicator(box.current, ind.current, false))
-    if (box.current) ro.observe(box.current)
-    return () => ro.disconnect()
-  }, [])
-  return <div className="ovtabs has-ind" role="tablist" ref={box}>
-    <span className="tabind" ref={ind} aria-hidden="true" />
-    {COURSE_TABS.map(([k, l]) => <button key={l} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => onTab(k)}>{l}</button>)}
-  </div>
+function SlideTabs({ tab, onTab }: { tab?: CourseTab; onTab: (t?: CourseTab) => void }) {
+  return <TabRow label="Course sections" active={tab ?? 'ov'}
+    items={COURSE_TABS.map(([k, l]) => ({ key: k ?? 'ov', label: l }))}
+    onPick={k => onTab(k === 'ov' ? undefined : k as CourseTab)} />
 }
 
 // The course's credit hours, editable where the rest of the course's own facts are. It writes the
@@ -620,12 +614,7 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView, onReport }: {
     surface: () => mainRef.current,
     index: () => Math.max(0, TABKEYS.indexOf(tab as typeof TABKEYS[number])),
     count: () => TABKEYS.length,
-    onChange: i => onTab(TABKEYS[i]),
-    indicator: () => {
-      const box = document.querySelector('.ovtabs') as HTMLElement | null
-      const ind = box?.querySelector('.tabind') as HTMLElement | null
-      return box && ind ? { box, ind } : null
-    }
+    onChange: i => onTab(TABKEYS[i])
   })
   const [o, setO] = useState<Overview | null>(null)
   const [course, setCourse] = useState<CourseRow | undefined>()
