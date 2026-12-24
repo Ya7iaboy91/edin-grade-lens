@@ -22,7 +22,7 @@
 @media (min-width:900px){
   .tabrow .ovtabs{
     position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:22px;
-    border:0!important;padding:0!important;margin:0 0 14px;
+    border:0!important;padding:0!important;margin:6px 0 14px;
     background:none!important;box-shadow:none!important;
   }
   .tabrow .ovtabs > button{
