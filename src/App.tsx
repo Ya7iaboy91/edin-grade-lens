@@ -359,7 +359,7 @@ function CourseUpload() {
     </div>
     <input ref={inputRef} type="file" accept=".csv,text/csv" multiple style={{ display: 'none' }} onChange={e => void take(e.target.files)} />
     {msg && <p className="small" role="status">{msg}</p>}
-    {failed.length > 0 && <ul className="filefail">{failed.map(f => <li key={f.file}><b>{f.file}</b>: {f.error}</li>)}</ul>}
+    {failed.length > 0 && <ul className="filefail" role="status">{failed.map(f => <li key={f.file}><b>{f.file}</b>: {f.error}</li>)}</ul>}
   </section>
 }
 
