@@ -522,7 +522,9 @@ function OverallAnalysis() {
   const slow = useSlowLoad(!d)
   if (err) return <section className="panel"><h2>Overall Analysis</h2><p className="err" role="status">This section could not load. <button className="small" onClick={() => { setErr(false); setD(null); setTick(t => t + 1) }}>Try again</button></p></section>
   if (!d) return <section className="panel"><h2>Overall Analysis</h2><p className="muted">{slow ? 'Overall analysis is taking longer than expected. Your data is still loading.' : 'Loading...'}</p></section>
-  const vis = d.courses.filter(c => c.n >= MIN)
+  // Every course this teacher has, at its own numbers: the small-group rule belongs to the college
+  // aggregates, not to a teacher's own dashboard.
+  const vis = d.courses
   if (!vis.length) return null
   const one = (x: number) => (Math.round(x * 10) / 10).toFixed(1)
   const share = (a: number, b: number) => pct1(b ? 100 * a / b : 0)
@@ -1606,7 +1608,10 @@ function RailCourses({ current, at, onItem }: { current?: number; at?: number; o
   useEffect(() => { api.teacherCourses().then(c => { coursesCache = c; setCs(c) }).catch(() => setCs([])) }, [])
   if (cs === null) return <div className="scourses"><small>Courses</small><div className="railempty">Loading...</div></div>
   if (!cs.length) return <div className="scourses"><small>Courses</small><div className="railempty">No courses yet. Add a grade file from the courses page.</div></div>
-  return <div className="scourses"><small>Courses</small>{cs.map(c => <div key={c.id} className="railcourse">
+  // The rail lists the courses by the code it prints on them, the same order the statistics table
+  // opens in, so the two never disagree; two courses with one code fall back to the name.
+  const byCode = [...cs].sort((a, b) => courseCode(a.name, a.code).localeCompare(courseCode(b.name, b.code), undefined, { numeric: true }) || a.name.localeCompare(b.name))
+  return <div className="scourses"><small>Courses</small>{byCode.map(c => <div key={c.id} className="railcourse">
     <button type="button" className={'railpar' + (c.id === current ? ' on' : '')} aria-expanded={c.id === current} onClick={() => { location.hash = '/overview/' + c.id }}>{courseCode(c.name, c.code)}</button>
     {c.id === current && <CourseItems key={c.id} id={c.id} at={at} onItem={onItem} />}
   </div>)}</div>
