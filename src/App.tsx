@@ -522,10 +522,11 @@ function OverallAnalysis() {
   const slow = useSlowLoad(!d)
   if (err) return <section className="panel"><h2>Overall Analysis</h2><p className="err" role="status">This section could not load. <button className="small" onClick={() => { setErr(false); setD(null); setTick(t => t + 1) }}>Try again</button></p></section>
   if (!d) return <section className="panel"><h2>Overall Analysis</h2><p className="muted">{slow ? 'Overall analysis is taking longer than expected. Your data is still loading.' : 'Loading...'}</p></section>
-  // Every course this teacher has, at its own numbers: the small-group rule belongs to the college
-  // aggregates, not to a teacher's own dashboard.
-  const vis = d.courses
+  // Every course this teacher has, at its own numbers, and in one order everywhere on the screen:
+  // the small-group rule belongs to the college aggregates, not to a teacher's own dashboard.
+  const vis = [...d.courses].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }) || a.name.localeCompare(b.name))
   if (!vis.length) return null
+  const mine = { ...d, courses: vis }
   const one = (x: number) => (Math.round(x * 10) / 10).toFixed(1)
   const share = (a: number, b: number) => pct1(b ? 100 * a / b : 0)
   const n = vis.reduce((a, c) => a + c.n, 0)
@@ -547,10 +548,10 @@ function OverallAnalysis() {
     text: { code: 'All courses', n: String(d.enrolled), mean: pct1(wmean), min: pct1(Math.min(...vis.map(c => c.min))), max: pct1(Math.max(...vis.map(c => c.max))), pass: share(pass, n), b25: share(b25, n), b50: share(b50, n), items: gradedAll + ' of ' + totalAll, done: pct1(vis.reduce((a, c) => a + c.graded_pct * c.n, 0) / n) },
     data: { code: 'All courses', n: d.enrolled, mean: r1(wmean), min: r1(Math.min(...vis.map(c => c.min))), max: r1(Math.max(...vis.map(c => c.max))), pass: r1(n ? 100 * pass / n : 0), b25: r1(n ? 100 * b25 / n : 0), b50: r1(n ? 100 * b50 / n : 0), items: gradedAll + ' of ' + totalAll, done: r1(vis.reduce((a, c) => a + c.graded_pct * c.n, 0) / n) },
   }
-  return <div className="overall faculty"><FacultyOverview d={d} mine
+  return <div className="overall faculty"><FacultyOverview d={mine} mine
     kpis={<Kpi l="Below 25%" v={share(b25, n)} e={b25 + (b25 === 1 ? ' student' : ' students')} warn />}
     donutExtra={<section className="panel"><h3>Spread across your courses</h3><div className="histwrap"><Hist bins={d.pooledBins} label="Histogram of percent so far across your courses" /></div></section>}
-    aside={<section className="panel"><h3>Class average on each graded assessment</h3><p className="muted">One line per course. Only assessments with at least {MIN} students graded.</p><AssessmentLines series={series} /><Legend cs={vis} compact /></section>} />
+    aside={<section className="panel"><h3>Class average on each graded assessment</h3><p className="muted">One line per course. Only assessments with at least {MIN} students graded.</p><AssessmentLines series={series} /><Legend cs={vis} compact all /></section>} />
     <section className="panel"><CourseStatsPanel rows={courseStats} total={allStats} /></section></div>}
 
 function useSlowLoad(active: boolean, ms = 20000) {

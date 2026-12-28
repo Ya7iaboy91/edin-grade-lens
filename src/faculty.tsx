@@ -69,9 +69,11 @@ function Lines({ cs }: { cs: FCourse[] }) {
     {Array.from({ length: mx }, (_, i) => <text key={i} x={x(i)} y={H - 10} textAnchor="middle" fontSize="10" fill="var(--cv-6f6a50)">{'#' + (i + 1)}</text>)}</svg>
 }
 
-export function Legend({ cs, compact }: { cs: FCourse[]; compact?: boolean }) {
-  if (compact) return <ul className="flegend row">{cs.filter(ok).map((c, i) => <li key={c.id}><i style={{ background: courseColor(c.id) }} /><b>{c.code.replace('SAMPLE-', 'C')}</b></li>)}</ul>
-  return <ul className="flegend">{cs.filter(ok).map((c, i) => <li key={c.id}><i style={{ background: courseColor(c.id) }} />{c.code.replace('SAMPLE-', 'C')} <small>{c.name}</small></li>)}</ul>
+// every course is named, unless the caller is the college view, which hides the small groups
+export function Legend({ cs, compact, all }: { cs: FCourse[]; compact?: boolean; all?: boolean }) {
+  const list = all ? cs : cs.filter(ok)
+  if (compact) return <ul className="flegend row">{list.map((c, i) => <li key={c.id}><i style={{ background: courseColor(c.id) }} /><b>{c.code.replace('SAMPLE-', 'C')}</b></li>)}</ul>
+  return <ul className="flegend">{list.map((c, i) => <li key={c.id}><i style={{ background: courseColor(c.id) }} />{c.code.replace('SAMPLE-', 'C')} <small>{c.name}</small></li>)}</ul>
 }
 
 function Donuts({ d, title, mine, extra }: { d: FacultyData; title?: string; mine?: boolean; extra?: React.ReactNode }) {
