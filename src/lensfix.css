@@ -119,3 +119,37 @@
 .cfmset ul{margin:0 0 6px;padding-inline-start:18px}
 .cfmset li{font-size:12.5px;line-height:1.5}
 .cfmset p{margin:0;font-size:12px;color:#6b6459}
+
+
+/* The Course statistics table sorts on any heading: the heading is a control, so it takes the
+   pointer, a hover shade and the keyboard's Enter or Space, and it shows which way it is sorted. */
+.faculty .ftable th.sortable{cursor:pointer;user-select:none}
+.faculty .ftable th.sortable:hover{filter:brightness(1.12)}
+.faculty .ftable th.sortable:focus-visible{outline:3px solid #191713;outline-offset:-3px}
+
+/* The Course statistics table's gear: a small panel under the gear, as wide as its rows, one tight
+   row per column - handle, tick, and the column's name in a thin field. Edits wait for Save, and
+   closing the panel without it leaves the table as it was. */
+.stathead{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.stathead h3{margin:0}
+.stathead-r{display:flex;align-items:center;gap:8px;flex:none}
+.stathead-r .statdl{height:28px;display:inline-flex;align-items:center;padding:0 10px;font-size:12px;line-height:1}
+.statwrap{position:relative;flex:none}
+.statgear{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--mute);font-size:14px;line-height:1;cursor:pointer}
+.statgear:hover{color:var(--ink);background:#0000000a}
+.statgear[aria-expanded="true"]{border-color:var(--acc,#8F0D40);color:var(--acc,#8F0D40)}
+.statscrim{position:fixed;inset:0;z-index:40}
+.statpop{position:absolute;right:0;top:calc(100% + 6px);z-index:41;width:272px;padding:6px 10px 8px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 26px #0000001f}
+.statcol{display:flex;align-items:center;gap:10px;height:32px;border-bottom:1px solid #f1ece3}
+.statcol.dragging{background:#faf7f2}
+.statgrip{flex:none;width:12px;cursor:grab;color:var(--mute);font-size:12px;line-height:1;user-select:none}
+.statgrip:active{cursor:grabbing}
+.statcol input[type="checkbox"]{flex:none;margin:0;width:14px;height:14px}
+.statname{flex:1 1 auto;min-width:0;width:auto;margin:0;height:24px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font:inherit;font-size:12.5px;line-height:22px}
+.statname:focus{outline:2px solid #0E156B;outline-offset:1px;border-color:transparent}
+.statacts{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:8px 0 0}
+.statacts .small{font-size:12px;padding:4px 10px}
+
+.faculty .ftable th.sortable{cursor:pointer;user-select:none}
+.faculty .ftable th.sortable:hover{filter:brightness(1.12)}
+.faculty .ftable th.sortable:focus-visible{outline:3px solid #191713;outline-offset:-3px}

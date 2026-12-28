@@ -396,6 +396,125 @@ function Picker({ onHome, onPick, onSemester }: { onHome: () => void; onPick: (i
     <OverallAnalysis /></Shell></>
 }
 
+// The Course statistics table's columns, and the shape the browser keeps them in: the order of the
+// list is the order of the table, and a name is what the heading and the sheet both carry.
+type StatCol = { id: string; name: string; on: boolean }
+type StatRow = { text: Record<string, string>; data: Record<string, string | number> }
+const STAT_COLS: StatCol[] = [
+  { id: 'code', name: 'Course', on: true }, { id: 'n', name: 'Students', on: true }, { id: 'mean', name: 'Average', on: true },
+  { id: 'min', name: 'Lowest', on: true }, { id: 'max', name: 'Highest', on: true }, { id: 'pass', name: 'Pass %', on: true },
+  { id: 'b25', name: '<25%', on: true }, { id: 'b50', name: '<50%', on: true }, { id: 'items', name: 'Items', on: true }, { id: 'done', name: '% done', on: true },
+]
+const STAT_COLS_KEY = 'lens.courseStatsColumns'
+
+// A saved set wins over the default: its own order, its own names, its own ticks. A column the app no
+// longer has is dropped, and one it has gained is added at the end, so an older saved set never hides
+// a new column or loses the table.
+function loadStatCols(): StatCol[] {
+  let saved: unknown = null
+  try { saved = JSON.parse(localStorage.getItem(STAT_COLS_KEY) || 'null') } catch { saved = null }
+  const list = Array.isArray(saved) ? saved as { id?: unknown; name?: unknown; on?: unknown }[] : []
+  const out: StatCol[] = []
+  for (const x of list) {
+    const base = STAT_COLS.find(c => c.id === x.id)
+    if (!base || out.some(c => c.id === base.id)) continue
+    out.push({ id: base.id, name: typeof x.name === 'string' && x.name.trim() ? x.name : base.name, on: typeof x.on === 'boolean' ? x.on : true })
+  }
+  for (const c of STAT_COLS) if (!out.some(x => x.id === c.id)) out.push({ ...c })
+  return out
+}
+
+// One row per course plus the combined row. A heading sorts the table and a second click reverses it;
+// the gear ticks a column away, renames it and drags it to another place. The set is kept in the
+// browser, so the table comes back the way it was left.
+function CourseStatsPanel({ rows, total }: { rows: StatRow[]; total: StatRow }) {
+  const [cols, setCols] = useState<StatCol[]>(loadStatCols)
+  const [draft, setDraft] = useState<StatCol[] | null>(null)
+  const [sort, setSort] = useState<{ id: string; dir: 1 | -1 }>({ id: 'code', dir: 1 })
+  const [drag, setDrag] = useState<string | null>(null)
+  useEffect(() => { try { localStorage.setItem(STAT_COLS_KEY, JSON.stringify(cols)) } catch { /* this browser will not keep it */ } }, [cols])
+  const shown = cols.filter(c => c.on)
+  // a hidden column cannot be the one the table is sorted on: the first visible column takes over
+  const sortId = shown.some(c => c.id === sort.id) ? sort.id : (shown[0] ? shown[0].id : 'code')
+  const onSort = (id: string) => setSort(p => p.id === id ? { id, dir: p.dir === 1 ? -1 : 1 } : { id, dir: 1 })
+  const sorted = [...rows].sort((a, b) => {
+    const x = a.data[sortId], y = b.data[sortId]
+    const step = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })
+    return step * sort.dir
+  })
+  // The gear works on a draft: the ticks, the names and the order sit in the panel until Save is
+  // pressed, and closing the panel without it leaves the table exactly as it was.
+  const open = draft !== null
+  const edit = draft ?? cols
+  const setDraftCol = (id: string, patch: Partial<StatCol>) => setDraft(d => (d ?? cols).map(c => c.id === id ? { ...c, ...patch } : c))
+  const moveInDraft = (from: string, to: string) => setDraft(d => {
+    const list = (d ?? cols).slice()
+    const i = list.findIndex(c => c.id === from), j = list.findIndex(c => c.id === to)
+    if (i < 0 || j < 0 || i === j) return d ?? cols
+    const [x] = list.splice(i, 1); list.splice(j, 0, x); return list
+  })
+  const nudgeInDraft = (id: string, by: number) => setDraft(d => {
+    const list = (d ?? cols).slice()
+    const i = list.findIndex(c => c.id === id), j = i + by
+    if (i < 0 || j < 0 || j >= list.length) return d ?? cols
+    const [x] = list.splice(i, 1); list.splice(j, 0, x); return list
+  })
+  const nameOf = (c: StatCol) => { const t = c.name.trim(); return t || (STAT_COLS.find(x => x.id === c.id) || c).name }
+  const save = () => { if (draft && draft.some(c => c.on)) { setCols(draft.map(c => ({ ...c, name: nameOf(c) }))); setDraft(null) } }
+  // Download data: the table as it reads on screen - the same headings, the same columns in the same
+  // order, the same rows in the same order - as one sheet in an Excel workbook.
+  const downloadStats = async () => {
+    const XLSX = await import('xlsx')
+    const head = shown.map(c => c.name)
+    const body = [...sorted, total].map(r => shown.map(c => r.data[c.id] ?? ''))
+    const ws = XLSX.utils.aoa_to_sheet([head, ...body])
+    ws['!cols'] = head.map((h, i) => ({ wch: i === 0 ? 16 : Math.max(String(h).length + 2, 11) }))
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Course statistics')
+    const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer
+    const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'course-statistics.xlsx'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 4000)
+  }
+  return <>
+    <div className="stathead"><h3>Course statistics</h3>
+      <div className="stathead-r">
+      <button type="button" className="small statdl" title="Download this table as an Excel sheet" onClick={() => void downloadStats()}>Download data</button>
+      <div className="statwrap">
+        <button type="button" className="statgear" aria-expanded={open} aria-controls="statpop" aria-label="Choose, rename and reorder the columns" title="Choose the columns" onClick={() => setDraft(d => d ? null : cols)}>{'\u2699'}</button>
+        {open && <>
+          <div className="statscrim" onClick={() => setDraft(null)} />
+          <div className="statpop" id="statpop" role="group" aria-label="Columns of the table">
+            {edit.map(c => <div key={c.id} className={'statcol' + (drag === c.id ? ' dragging' : '')} draggable
+              onDragStart={() => setDrag(c.id)} onDragEnd={() => setDrag(null)}
+              onDragOver={e => { e.preventDefault(); if (drag && drag !== c.id) moveInDraft(drag, c.id) }}>
+              <span className="statgrip" role="button" tabIndex={0} aria-label={'Move ' + c.name} title="Drag to move this column"
+                onKeyDown={e => { if (e.key === 'ArrowUp') { e.preventDefault(); nudgeInDraft(c.id, -1) } if (e.key === 'ArrowDown') { e.preventDefault(); nudgeInDraft(c.id, 1) } }}>{'\u2630'}</span>
+              <input type="checkbox" checked={c.on} aria-label={'Show ' + c.name} disabled={c.on && edit.filter(x => x.on).length === 1} onChange={() => setDraftCol(c.id, { on: !c.on })} />
+              <input className="statname" aria-label={'Name of ' + c.name} value={c.name} onChange={e => setDraftCol(c.id, { name: e.target.value })} />
+            </div>)}
+            <div className="statacts">
+              <button type="button" className="small ghost" onClick={() => setDraft(STAT_COLS.map(c => ({ ...c })))}>Reset columns</button>
+              <button type="button" className="small" disabled={!edit.some(c => c.on)} onClick={save}>Save</button>
+            </div>
+          </div>
+        </>}
+      </div></div></div>
+    <p className="muted">One row per course, plus all courses combined.</p>
+    <div className="ftable-wrap"><table className="ftable"><thead><tr>{shown.map(c => {
+      const on = sortId === c.id
+      return <th key={c.id} scope="col" className="sortable" tabIndex={0} aria-sort={on ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'} title="Click to sort, click again to reverse" onClick={() => onSort(c.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSort(c.id) } }}>{c.name}{on ? (sort.dir === 1 ? ' \u25B2' : ' \u25BC') : ''}</th>
+    })}</tr></thead>
+      <tbody>{[...sorted, total].map((r, i) => <tr key={i}>{shown.map(c => <td key={c.id}>{r.text[c.id] ?? ''}</td>)}</tr>)}</tbody></table></div>
+  </>
+}
+
 // Teacher home: the same aggregate cards as the faculty overview, pooled over this teacher's own courses only.
 function OverallAnalysis() {
   const [d, setD] = useState<TeacherOverall | null>(overallCache); const [err, setErr] = useState(false); const [tick, setTick] = useState(0)
@@ -413,14 +532,24 @@ function OverallAnalysis() {
   const it = (id: number) => d.items[id] ?? { graded: 0, total: 0 }
   const gradedAll = vis.reduce((a, c) => a + it(c.id).graded, 0), totalAll = vis.reduce((a, c) => a + it(c.id).total, 0)
   const series: Series[] = vis.map(c => ({ id: c.id, code: c.code, name: c.name, points: c.levels }))
-  const head = ['Course', 'Students', 'Average', 'Lowest', 'Highest', 'Pass %', '<25%', '<50%', 'Items', '% done']
-  const rows = [...vis.map(c => [c.code, c.n, pct1(c.mean), pct1(c.min), pct1(c.max), share(c.pass_n, c.n), share(c.below25_n, c.n), share(c.below50_n, c.n), it(c.id).graded + ' of ' + it(c.id).total, pct1(c.graded_pct)]),
-    ['All courses', d.enrolled, pct1(wmean), pct1(Math.min(...vis.map(c => c.min))), pct1(Math.max(...vis.map(c => c.max))), share(pass, n), share(b25, n), share(b50, n), gradedAll + ' of ' + totalAll, pct1(vis.reduce((a, c) => a + c.graded_pct * c.n, 0) / n)]]
+  // The Course statistics table: one row per course and the combined row under it. Each figure is
+  // carried twice, the way the screen prints it and as the number itself, so a column sorts by the
+  // number and the sheet carries the number while the table keeps its rounding.
+  const r1 = (x: number) => Math.round(x * 10) / 10
+  const courseStats: StatRow[] = vis.map(c => ({
+    text: { code: c.code, n: String(c.n), mean: pct1(c.mean), min: pct1(c.min), max: pct1(c.max), pass: share(c.pass_n, c.n), b25: share(c.below25_n, c.n), b50: share(c.below50_n, c.n), items: it(c.id).graded + ' of ' + it(c.id).total, done: pct1(c.graded_pct) },
+    data: { code: c.code, n: c.n, mean: r1(c.mean), min: r1(c.min), max: r1(c.max), pass: r1(c.n ? 100 * c.pass_n / c.n : 0), b25: r1(c.n ? 100 * c.below25_n / c.n : 0), b50: r1(c.n ? 100 * c.below50_n / c.n : 0), items: it(c.id).graded + ' of ' + it(c.id).total, done: r1(c.graded_pct) },
+  }))
+  // The combined row is a total, not a course: it stays at the bottom whatever the sort.
+  const allStats: StatRow = {
+    text: { code: 'All courses', n: String(d.enrolled), mean: pct1(wmean), min: pct1(Math.min(...vis.map(c => c.min))), max: pct1(Math.max(...vis.map(c => c.max))), pass: share(pass, n), b25: share(b25, n), b50: share(b50, n), items: gradedAll + ' of ' + totalAll, done: pct1(vis.reduce((a, c) => a + c.graded_pct * c.n, 0) / n) },
+    data: { code: 'All courses', n: d.enrolled, mean: r1(wmean), min: r1(Math.min(...vis.map(c => c.min))), max: r1(Math.max(...vis.map(c => c.max))), pass: r1(n ? 100 * pass / n : 0), b25: r1(n ? 100 * b25 / n : 0), b50: r1(n ? 100 * b50 / n : 0), items: gradedAll + ' of ' + totalAll, done: r1(vis.reduce((a, c) => a + c.graded_pct * c.n, 0) / n) },
+  }
   return <div className="overall faculty"><FacultyOverview d={d} mine
     kpis={<Kpi l="Below 25%" v={share(b25, n)} e={b25 + (b25 === 1 ? ' student' : ' students')} warn />}
     donutExtra={<section className="panel"><h3>Spread across your courses</h3><div className="histwrap"><Hist bins={d.pooledBins} label="Histogram of percent so far across your courses" /></div></section>}
     aside={<section className="panel"><h3>Class average on each graded assessment</h3><p className="muted">One line per course. Only assessments with at least {MIN} students graded.</p><AssessmentLines series={series} /><Legend cs={vis} compact /></section>} />
-    <section className="panel"><h3>Course statistics</h3><p className="muted">One row per course, plus all courses combined.</p><Table head={head} rows={rows} /></section></div>}
+    <section className="panel"><CourseStatsPanel rows={courseStats} total={allStats} /></section></div>}
 
 function useSlowLoad(active: boolean, ms = 20000) {
   const [slow, setSlow] = useState(false)
