@@ -12,7 +12,9 @@
     "check:csv": "node --experimental-strip-types scripts/check-csv.mjs",
     "check:grades": "node --experimental-strip-types --import ./scripts/lib/register.mjs scripts/check-grades.mjs",
     "check:roundtrip": "node --experimental-strip-types --import ./scripts/lib/register.mjs scripts/check-roundtrip.mjs",
-    "check:diff": "node --experimental-strip-types --import ./scripts/lib/register.mjs scripts/diff-builds.mjs"
+    "check:diff": "node --experimental-strip-types --import ./scripts/lib/register.mjs scripts/diff-builds.mjs",
+    "check:deploy": "node scripts/verify-deploy.mjs",
+    "check": "npm run check:csv && npm run check:grades && npm run check:roundtrip"
   },
   "dependencies": {
     "react": "^18.3.1",
