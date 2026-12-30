@@ -357,8 +357,10 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
       if (st.course.term !== undefined) parsed.term = st.course.term ?? ''
       if (st.course.credit_hours !== undefined) parsed.credit_hours = st.course.credit_hours ?? null
     }
-    const courseId = nextId++
-    work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: st?.course?.credit_hours !== undefined ? (st.course.credit_hours ?? null) : (previewCredits()[parsed.file] ?? parsed.credit_hours), weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } })
+    // The file's own settings are read into the stores BEFORE the course is built, because the course
+    // takes its drop rules from them. Reading them afterwards left a copy opened on a new machine with
+    // the teacher's rules in the store but not on the course, so the class showed different numbers
+    // until the same file was added a second time.
     if (st) {
       if (st.item_category) catRules[parsed.name] = { ...(catRules[parsed.name] ?? {}), ...st.item_category }
       if (st.drop_lowest) dropRules[parsed.name] = { ...st.drop_lowest }
@@ -366,6 +368,8 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
       if (st.item_due) dueStore[parsed.name] = { ...(dueStore[parsed.name] ?? {}), ...st.item_due }
       keepCatStore(); keepDropStore(); keepHighStore(); keepDueStore()
     }
+    const courseId = nextId++
+    work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: st?.course?.credit_hours !== undefined ? (st.course.credit_hours ?? null) : (previewCredits()[parsed.file] ?? parsed.credit_hours), weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } })
     const over = catRules[parsed.name] ?? {}
     parsed.items.forEach((it, i) => work.assessments.push({ id: courseId * 1000 + i + 1, course_id: courseId, name: it.name, category: over[it.name] ?? it.category, max_points: it.max_points, is_bonus: it.is_bonus, weight: it.weight ?? null, sort_order: i }))
     for (const s of parsed.students) {

@@ -1,10 +1,10 @@
 name: Publish to GitHub Pages
 
-# The site is built here from source, so nothing built is committed. The base path is the project
-# page's own folder: https://ya7iaboy91.github.io/edin-grade-lens/
+# The site is built here from source on the preview branch, so nothing built is committed. The base
+# path is the project page's own folder: https://ya7iaboy91.github.io/edin-grade-lens/
 on:
   push:
-    branches: [main]
+    branches: [preview]
   workflow_dispatch:
 
 permissions:
