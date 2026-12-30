@@ -376,8 +376,12 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
     if (!/\.csv$/i.test(f.name)) { failed.push({ file: f.name, error: 'Only .csv grade files can be added.' }); continue }
     let parsed
     try { parsed = parseCourseFile(f.name, f.text) } catch (e) { failed.push({ file: f.name, error: (e as Error).message }); continue }
-    // the same file name replaces the course it made last time, so a corrected export does not double up
+    // the same file name replaces the course it made last time, so a corrected export does not double
+    // up. It keeps its id and its place in the list: the id is the course's address in the page's hash,
+    // and the order of this list is the order on screen, so a sync must not move the course to the end
+    // and leave an open #/overview/<n> pointing at a different course.
     const existing = work.courses.find(c => c.file === parsed.file)
+    const at = existing ? work.courses.findIndex(c => c.id === existing.id) : -1
     if (existing) dropCourse(work, existing.id)
     // A dashboard copy carries its settings in a block after the grades. The course's own name, code,
     // term and credit hours are applied to the parsed file BEFORE the course is built, so the record
@@ -401,8 +405,10 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
       if (st.item_due) dueStore[parsed.name] = { ...(dueStore[parsed.name] ?? {}), ...st.item_due }
       keepCatStore(); keepDropStore(); keepHighStore(); keepDueStore()
     }
-    const courseId = nextId++
-    work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: st?.course?.credit_hours !== undefined ? (st.course.credit_hours ?? null) : (previewCredits()[parsed.file] ?? parsed.credit_hours), weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } })
+    const courseId = existing ? existing.id : nextId++
+    const built: Course = { id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: st?.course?.credit_hours !== undefined ? (st.course.credit_hours ?? null) : (previewCredits()[parsed.file] ?? parsed.credit_hours), weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } }
+    if (at >= 0) work.courses.splice(at, 0, built)
+    else work.courses.push(built)
     const over = catRules[parsed.name] ?? {}
     parsed.items.forEach((it, i) => work.assessments.push({ id: courseId * 1000 + i + 1, course_id: courseId, name: it.name, category: over[it.name] ?? it.category, max_points: it.max_points, is_bonus: it.is_bonus, weight: it.weight ?? null, sort_order: i }))
     for (const s of parsed.students) {
@@ -425,9 +431,13 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
     }
     reindex()
     if (!restore) {
-      const names = new Set(files.filter(f => /\.csv$/i.test(f.name)).map(f => f.name))
-      const kept = storedFiles.filter(s => !names.has(s.name)).concat(files.filter(f => /\.csv$/i.test(f.name)))
-      writeStore(kept)
+      const incoming = files.filter(f => /\.csv$/i.test(f.name))
+      const byName = new Map(incoming.map(f => [f.name, f]))
+      // a file that was already here is written over in its own place, so the list keeps its order on
+      // the next load too; only a file new to this browser joins at the end
+      const replaced = storedFiles.map(s => byName.get(s.name) ?? s)
+      const fresh = incoming.filter(f => !storedFiles.some(s => s.name === f.name))
+      writeStore(replaced.concat(fresh))
     }
     void hydrateFromFile()
     announce()
