@@ -1223,3 +1223,8 @@ html[data-edin] .catkpi.catkpibtn,.catkpi.catkpibtn{background:#f8e9f0;border:1p
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 /* The search hit the arrow keys are on, marked the same way a focused control is. */
 .hit.on{outline:2px solid var(--ink);outline-offset:1px}
+
+/* The on-screen keyboard covers the bottom of the page. --kb is how much it took (set by the app from the
+   visual viewport), so a popover that opens downward stops above it instead of running under it. */
+.menu,.coptpop{max-height:calc(100dvh - var(--kb,0px) - 40px);overflow:auto}
+.searchwrap .spill.open{max-height:calc(100dvh - var(--kb,0px) - 70px);overflow:auto}
