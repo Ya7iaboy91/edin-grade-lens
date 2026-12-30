@@ -283,16 +283,49 @@ let storageOK = true
 function storageAvailable() {
   try { const k = STORE_KEY + '-probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true } catch { return false }
 }
-function readStore(): { name: string; text: string }[] {
+// The revision this tab last saw. A second tab writing the same store moves it on, and this tab then
+// knows the list it remembers is stale and must not overwrite what the other tab added.
+let storeRev = 0
+
+function readStoreRaw(): { files: { name: string; text: string }[]; rev: number } {
   try {
     const raw = localStorage.getItem(STORE_KEY)
-    if (!raw) return []
-    const v = JSON.parse(raw)
-    return Array.isArray(v) ? v.filter(f => f && typeof f.name === 'string' && typeof f.text === 'string') : []
-  } catch { return [] }
+    if (!raw) return { files: [], rev: 0 }
+    const v = JSON.parse(raw) as unknown
+    // the first version of this store was a bare array of files, with no revision on it
+    const list: unknown[] = Array.isArray(v) ? v : Array.isArray((v as { files?: unknown[] })?.files) ? (v as { files: unknown[] }).files : []
+    const rev = Array.isArray(v) ? 0 : Math.max(0, Math.floor(Number((v as { rev?: number })?.rev) || 0))
+    const files = list.filter((f): f is { name: string; text: string } =>
+      !!f && typeof (f as { name?: unknown }).name === 'string' && typeof (f as { text?: unknown }).text === 'string')
+    return { files, rev }
+  } catch { return { files: [], rev: 0 } }
 }
 function writeStore(files: { name: string; text: string }[]) {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(files)); storedFiles = files; return true } catch { return false }
+  try {
+    const live = readStoreRaw()
+    let next = files
+    if (live.rev !== storeRev) {
+      // Another tab wrote since this one last looked, so the list in hand is a memory, not the store.
+      // What this tab meant to do is applied to the live list instead: the names it dropped go, the
+      // files it added or changed are written over, and everything the other tab added is left alone.
+      const was = new Map(storedFiles.map(f => [f.name, f.text]))
+      const now = new Map(files.map(f => [f.name, f.text]))
+      const dropped = new Set([...was.keys()].filter(n => !now.has(n)))
+      const upsert = files.filter(f => was.get(f.name) !== f.text)
+      const kept = live.files.filter(f => !dropped.has(f.name))
+      for (const f of upsert) {
+        const at = kept.findIndex(k => k.name === f.name)
+        if (at >= 0) kept[at] = f
+        else kept.push(f)
+      }
+      next = kept
+    }
+    const rev = live.rev + 1
+    localStorage.setItem(STORE_KEY, JSON.stringify({ rev, files: next }))
+    storedFiles = next
+    storeRev = rev
+    return true
+  } catch { return false }
 }
 
 // Drop one course out of a working copy of the dataset.
@@ -430,8 +463,23 @@ function removeCourseLocal(id: number) {
 // declared here, above the first call, so the guard is initialised before it is read
 let hydrating = false
 storageOK = storageAvailable()
-storedFiles = readStore()
+{
+  const held = readStoreRaw()
+  storedFiles = held.files
+  storeRev = held.rev
+}
 if (storedFiles.length) addCoursesFromFiles(storedFiles, true)
+// Another tab wrote the store: take its version, so the next write from here rebases on it instead of
+// overwriting it. Nothing on screen moves by itself; the page re-reads when it next asks.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e: Event) => {
+    const key = (e as StorageEvent).key
+    if (key && key !== STORE_KEY) return
+    const held = readStoreRaw()
+    storedFiles = held.files
+    storeRev = held.rev
+  })
+}
 // and then take the categories and rules from the course file, which is the record
 void hydrateFromFile()
 
