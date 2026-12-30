@@ -1,7 +1,7 @@
 name: Publish to GitHub Pages
 
 # The site is built here from source on the preview branch, so nothing built is committed. The base
-# path is the project page's own folder: https://ya7iaboy91.github.io/edin-grade-lens-preview/
+# path is the project page's own folder: https://ya7iaboy91.github.io/edin-grade-lens/
 on:
   push:
     branches: [preview]
@@ -27,7 +27,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Build
-        run: npm run build -- --base=/edin-grade-lens-preview/
+        run: npm run build -- --base=/edin-grade-lens/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
