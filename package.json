@@ -14,9 +14,10 @@
     "check:roundtrip": "node --experimental-strip-types --import ./scripts/lib/register.mjs scripts/check-roundtrip.mjs",
     "check:diff": "node --experimental-strip-types --import ./scripts/lib/register.mjs scripts/diff-builds.mjs",
     "check:deploy": "node scripts/verify-deploy.mjs",
-    "check": "npm run check:csv && npm run check:store && npm run check:fonts && npm run check:grades && npm run check:roundtrip",
+    "check": "npm run check:csv && npm run check:store && npm run check:architecture && npm run check:fonts && npm run check:grades && npm run check:roundtrip",
     "check:store": "node --experimental-strip-types --import ./scripts/lib/register.mjs scripts/check-store.mjs",
-    "check:fonts": "node --experimental-strip-types --import ./scripts/lib/register.mjs scripts/check-fonts.mjs"
+    "check:fonts": "node --experimental-strip-types --import ./scripts/lib/register.mjs scripts/check-fonts.mjs",
+    "check:architecture": "node --experimental-strip-types --import ./scripts/lib/register.mjs scripts/check-architecture.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

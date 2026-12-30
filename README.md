@@ -53,6 +53,9 @@ npm run build && npm run check:deploy   # is the live page the build that was ju
   is not lost when another tab writes, and a synced course keeps its address and its place in the list.
 - `scripts/check-fonts.mjs` holds the Cairo fallback in place: every stack that names Cairo names the
   face carrying its measurements, so the swap from the system font moves nothing.
+- `scripts/check-architecture.mjs` holds the shape the other checks depend on: the CSV reader and the
+  grade scale import nothing, the data layer imports no screen and no React, and the files that touch
+  the browser's storage are exactly the ones listed there.
 - `scripts/check-grades.mjs` puts forty generated gradebooks through the app and asserts the rules
   that must hold for all of them: percentages between 0 and 100, ties sharing a rank, quartiles in
   order, the student page and the class page agreeing, dropping the lowest never lowering a score.
