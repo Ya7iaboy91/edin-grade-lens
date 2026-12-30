@@ -10,7 +10,7 @@
 // Anything malformed throws with the file name and line, the way the data build fails.
 
 export type ParsedItem = { col: number; name: string; max_points: number; category: string | null; is_bonus: boolean; weight?: number; cat_weight?: number; guessedCat?: boolean }
-export type ParsedStudent = { email: string; full_name: string; group: string | null; scores: Record<string, number> }
+export type ParsedStudent = { email: string; full_name: string; group: string | null; scores: Record<string, number>; adj?: { num: number | null; den: number | null } | null }
 export type ParsedCourse = {
   file: string
   name: string
@@ -255,6 +255,10 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
   const colOf = (...names: string[]) => { for (const n of names) { const i = keys.indexOf(n); if (i >= 0) return i } return -1 }
   const cFirst = colOf('firstname'), cLast = colOf('lastname'), cEmail = colOf('email')
   const cFull = colOf('studentname', 'fullname', 'student', 'name'), cId = colOf('orgdefinedid', 'orgid', 'studentid', 'username')
+  // The gradebook's own adjusted final grade. These two columns are never items - isIgnored() already
+  // drops them - but they are the grade the doctor corrected, so they are read per student.
+  const cAdjNum = head.findIndex(h => { const n = norm(h); return n.includes('adjusted') && n.includes('numerator') })
+  const cAdjDen = head.findIndex(h => { const n = norm(h); return n.includes('adjusted') && n.includes('denominator') })
   // the group column: "Group", "Section", or the Brightspace name "Project Groups"
   const cGroup = colOf('group', 'projectgroups', 'groupname', 'section')
 
@@ -436,7 +440,12 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
       }
       scores[it.name] = v
     }
-    students.push({ email, full_name: id.name, group: id.group, scores })
+    const adjNum = cAdjNum >= 0 ? Number((cells[cAdjNum] || '').trim().replace('%', '')) : NaN
+    const adjDen = cAdjDen >= 0 ? Number((cells[cAdjDen] || '').trim().replace('%', '')) : NaN
+    students.push({
+      email, full_name: id.name, group: id.group, scores,
+      adj: { num: Number.isFinite(adjNum) ? adjNum : null, den: Number.isFinite(adjDen) ? adjDen : null },
+    })
   })
   if (!students.length) fail(`${file}: no students`)
 

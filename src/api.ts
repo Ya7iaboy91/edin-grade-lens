@@ -22,7 +22,7 @@ import type { Assessment, CourseRow, CourseScores, CourseView, ItemBins, ItemRan
 type Course = { id: number; file: string; code: string; name: string; term: string; instructor: string; max_total: number; cap_total: boolean; credit_hours: number | null; weighted: boolean; drop_lowest?: Record<string, number>; drop_highest?: Record<string, boolean> }
 type Item = { id: number; course_id: number; name: string; category: string | null; max_points: number; is_bonus: boolean; weight: number | null; due_date?: string | null; sort_order: number }
 type Student = { id: string; email: string; full_name: string }
-type Enrol = { student_id: string; course_id: number; group_name: string | null }
+type Enrol = { student_id: string; course_id: number; group_name: string | null; adj?: { num: number | null; den: number | null } | null }
 type Score = { assessment_id: number; student_id: string; points: number }
 type Dataset = { generated: string; courses: Course[]; assessments: Item[]; students: Student[]; enrollments: Enrol[]; scores: Score[] }
 
@@ -35,6 +35,7 @@ const byId = new Map<string, Student>()
 const itemsOf = new Map<number, Item[]>()
 const enrolled = new Map<number, string[]>()
 const groupOf = new Map<string, string | null>()
+const adjOf = new Map<string, { num: number | null; den: number | null }>()
 // score lookup: course -> item -> student -> points
 const scoreOf = new Map<string, number>()
 
@@ -44,7 +45,7 @@ function reindex() {
   for (const s of data.students) byId.set(s.id, s)
   for (const a of data.assessments) { const l = itemsOf.get(a.course_id) ?? []; l.push(a); itemsOf.set(a.course_id, l) }
   for (const l of itemsOf.values()) l.sort((a, b) => a.sort_order - b.sort_order)
-  for (const e of data.enrollments) { const l = enrolled.get(e.course_id) ?? []; l.push(e.student_id); enrolled.set(e.course_id, l); groupOf.set(e.course_id + ':' + e.student_id, e.group_name) }
+  for (const e of data.enrollments) { const l = enrolled.get(e.course_id) ?? []; l.push(e.student_id); enrolled.set(e.course_id, l); groupOf.set(e.course_id + ':' + e.student_id, e.group_name); if (e.adj) adjOf.set(e.course_id + ':' + e.student_id, e.adj) }
   for (const s of data.scores) scoreOf.set(s.assessment_id + ':' + s.student_id, s.points)
 }
 reindex()
@@ -157,7 +158,14 @@ function standing(courseId: number): Standing[] {
     let pct: number | null
     if (course.weighted) pct = wgradedAll > 0 ? round(Math.min(100, 100 * wsumAll / wgradedAll)) : null
     else pct = fullMax > 0 ? round(Math.min(100, pts / fullMax * 100)) : null
-    const points = course.cap_total ? Math.min(pts, course.max_total) : pts
+    // A file that carries an adjusted final grade decides the student's grade; the item maths above
+    // still runs, so the item and category figures never move.
+    const adj = adjOf.get(courseId + ':' + student_id)
+    const adjusted = !!adj && adj.den !== null && adj.den > 0 && adj.num !== null
+    if (adj && adjusted) pct = round(Math.min(100, 100 * (adj.num as number) / (adj.den as number)))
+    let points = course.cap_total ? Math.min(pts, course.max_total) : pts
+    // the points printed beside a percentage follow that percentage, so "20 of 100" never sits next to 19.5
+    if (adjusted && pct !== null && fullMax > 0) points = pct * fullMax / 100
     return { student_id, points: round(points, 2), graded_max: round(fullMax, 2), pct, rank: 0 }
   })
   // rank(): ties share a rank, students with no score go last
@@ -363,7 +371,7 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
     for (const s of parsed.students) {
       let stu = byEmail.get(s.email)
       if (!stu) { stu = { id: 'st-' + hash12(s.email), email: s.email, full_name: s.full_name }; byEmail.set(s.email, stu); work.students.push(stu) }
-      work.enrollments.push({ student_id: stu.id, course_id: courseId, group_name: s.group })
+      work.enrollments.push({ student_id: stu.id, course_id: courseId, group_name: s.group, adj: s.adj })
       parsed.items.forEach((it, i) => { if (it.name in s.scores) work.scores.push({ assessment_id: courseId * 1000 + i + 1, student_id: stu!.id, points: s.scores[it.name] }) })
     }
     added.push(parsed.name)

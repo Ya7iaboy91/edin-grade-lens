@@ -49,3 +49,8 @@
 }
 
 @media (prefers-reduced-motion:reduce){.tabrow .ovtabs > .tabind{transition:none!important}}
+
+/* under 900px the active tab keeps its fill, so its white label is readable */
+@media (max-width:899px){
+  .tabrow .ovtabs.has-ind>button.on{background:var(--tabon,var(--or,currentColor))!important;color:#fff!important;border-color:transparent!important}
+}
