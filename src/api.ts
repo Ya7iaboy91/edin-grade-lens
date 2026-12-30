@@ -987,6 +987,10 @@ export const api = {
   removeCourse: (id: number) => Promise.resolve(removeCourseLocal(id)),
   // 'saved' = the added files are kept on this device and come back after a reload
   storageMode: () => (storageOK ? 'saved' : 'memory') as 'saved' | 'memory',
+  // Every view reads the data layer again, the same way adding a file makes it re-read: the page stays
+  // where it is, so a save shows its result without a document reload and without the page jumping back
+  // to the top. The caches are dropped by the listener the app already keeps for this event.
+  refresh: () => announce(),
   // the meta the app shows about the dataset itself
   dataset: () => ({ generated: data.generated, courses: data.courses.length, students: data.students.length, assessments: data.assessments.length, scores: data.scores.length }),
 }
