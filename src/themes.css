@@ -315,7 +315,7 @@ header.top{position:relative;z-index:60}
 /* Title Case for tab and card titles */
 [data-theme] h2,[data-theme] .panel h3,[data-theme] .ovtabs button,[data-theme] .tabs button{text-transform:capitalize}
 /* heading font: Cairo (body text unchanged) */
-[data-theme] h1,[data-theme] h2,[data-theme] .panel h3,[data-theme] .ovtabs button,[data-theme] .ovtabs button.on{font-family:'Cairo','Segoe UI',system-ui,sans-serif}
+[data-theme] h1,[data-theme] h2,[data-theme] .panel h3,[data-theme] .ovtabs button,[data-theme] .ovtabs button.on{font-family:'Cairo','Cairo Fallback','Segoe UI',system-ui,sans-serif}
 [data-theme] h1,[data-theme] h2{font-weight:800}
 [data-theme] .panel h3{font-weight:700}
 [data-theme] .ovtabs button{font-weight:600;font-size:16px}

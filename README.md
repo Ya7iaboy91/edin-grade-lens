@@ -49,6 +49,10 @@ npm run build && npm run check:deploy   # is the live page the build that was ju
 ```
 
 - `scripts/check-csv.mjs` reads the shapes a D2L export comes in.
+- `scripts/check-store.mjs` opens the page as several tabs over one storage: a file added in one tab
+  is not lost when another tab writes, and a synced course keeps its address and its place in the list.
+- `scripts/check-fonts.mjs` holds the Cairo fallback in place: every stack that names Cairo names the
+  face carrying its measurements, so the swap from the system font moves nothing.
 - `scripts/check-grades.mjs` puts forty generated gradebooks through the app and asserts the rules
   that must hold for all of them: percentages between 0 and 100, ties sharing a rank, quartiles in
   order, the student page and the class page agreeing, dropping the lowest never lowering a score.
