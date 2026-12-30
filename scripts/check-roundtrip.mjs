@@ -69,58 +69,69 @@ const readded = await second.addCourses([{ name: exported.name, text: exported.t
 const secondId = () => second.teacherCourses().then(list => list[0].id)
 const snapshot = async api => (await api.teacherOverview(await secondId())).students.map(s => ({ name: s.name, pct: s.percent_so_far, rank: s.rank, bucket: s.bucket }))
 
-await check('the copy opens on a fresh machine: the marks, the name, the term, the credit hours, the due date and the categories', async () => {
+await check('the copy opens on a fresh machine with every number and every setting', async () => {
   ok(readded.ids?.length, 'the copy was refused: ' + JSON.stringify(readded.failed))
   const rows = await snapshot(second)
   eq(rows.length, 17, 'students')
+  eq(rows, after, 'the class came back with different numbers')
   const view = await second.teacherViewAs(await secondId(), (await second.teacherOverview(await secondId())).students[0].student_id)
   eq(view.assessments.length, 13, 'items')
   eq(view.course.name, courseName, 'the course name')
   eq(view.course.term, 'Fall 2026', 'the term')
   eq(view.course.credit_hours, 3, 'the credit hours')
   eq(await second.itemDue(await secondId(), courseName, 'Midterm'), '2026-11-20', 'the due date')
-  eq(second.categoryInfo(await secondId()).map(c => c.name), settings.map(c => c.name), 'the categories')
+  eq(second.categoryInfo(await secondId()).map(c => [c.name, c.drop, c.highest]), settings.map(c => [c.name, c.drop, c.highest]), 'the rules')
   ok(view.assessments.some(a => a.name === 'Participation' && a.category === 'Assignments'), 'the category the teacher set did not come back')
 })
 
-// Found while writing this check, 30 December 2026, and reported rather than fixed: addCoursesFromFiles
-// takes the course's drop rules from the store BEFORE the file's own settings block is read into it, so
-// the rules travel in the file but the first open of the copy does not apply them. The dashboard recovers
-// through its writer (hydrateFromFile reads the meta file); the lens has no writer, so a colleague opening
-// the copy sees the marks without the teacher's rule. This check pins today's behaviour so the gap is
-// visible. When the fix lands, the last line turns into: eq(await snapshot(second), after, 'the rules').
-await check('KNOWN BUG: a dashboard copy does not apply its drop rules on the first open (no writer)', async () => {
-  eq(await snapshot(second), before, 'the rules were applied: flip this check to compare with `after`')
-  eq(second.categoryInfo(await secondId()).map(c => [c.name, c.drop, c.highest]), settings.map(c => [c.name, 0, false]), 'a rule survived into the first open')
-})
-
 let synced = null
-await check('re-uploading the plain export in sync mode keeps every student and item, and adds no marks of its own', async () => {
+await check('re-uploading the plain export in sync mode keeps the students, the items, the rules and the numbers', async () => {
   const merged = await second.applyAdd(FILE, original, 'sync')
   synced = merged
   ok(merged.merged, 'the file was not recognised as the same course')
   const rows = await snapshot(second)
   eq(rows.length, 17, 'students')
-  eq(second.categoryInfo(await secondId()).length, 5, 'categories')
-  eq(rows, before, 'a sync of the same file moved the numbers')
+  eq(rows, after, 'a sync of the same file moved the numbers')
+  eq(second.categoryInfo(await secondId()).map(c => [c.name, c.drop, c.highest]), settings.map(c => [c.name, c.drop, c.highest]), 'the rules after a sync')
 })
 
-// Found 30 December 2026, reported rather than fixed: the merge reads the file through the CSV reader,
-// which strips the quotes inside the settings JSON, and writes the line back without them
-// ('# course: {name:F,code:F,...}'). The block then no longer parses, so a sync drops the name, the code,
-// the term and the credit hours that only lived in the file. The dashboard recovers through its writer;
-// the lens has no writer. When the fix lands, this check turns into: ok(settings, 'the block parses').
-await check('KNOWN BUG: a sync merge writes the settings block back unreadable', async () => {
+// The merge used to read the settings block through the CSV reader, which strips the quotes inside the
+// JSON, so the block came back unreadable and a sync dropped the name, the code, the term and the
+// credit hours that only lived in the file. The block is now carried verbatim.
+await check('a sync keeps the settings block readable, quotes and all', async () => {
   const line = synced.merged.text.split(/\r?\n/).find(l => l.startsWith('# course:'))
   ok(line, 'the settings block is gone from the merged file')
-  ok(!line.includes('{"name"'), 'the block kept its quotes: flip this check to assert that it parses')
-  ok(!parseCourseFile('x.csv', synced.merged.text).settings?.course, 'the course line parsed, so the bug is gone')
+  ok(line.includes('{"name"'), 'the JSON in the block lost its quotes: ' + line.slice(0, 80))
+  ok(!/,\s*$/.test(line), 'the block line was padded like a grade row: ' + line.slice(0, 80))
+  const parsed = parseCourseFile('x.csv', synced.merged.text)
+  eq(parsed.settings?.course?.name, courseName, 'the name in the merged block')
+  eq(parsed.settings?.course?.term, 'Fall 2026', 'the term in the merged block')
+  eq(parsed.settings?.course?.credit_hours, 3, 'the credit hours in the merged block')
 })
 
-await check('replace is the file and nothing else: the marks are the file\'s and the rules go', async () => {
+// The other direction of the same rule: a colleague's dashboard copy synced onto a plain course brings
+// its settings with it, because the block belongs to the file just chosen.
+await check('syncing a dashboard copy onto a plain course brings its settings along', async () => {
+  const third = await loadApi('roundtrip-c', { fresh: true })
+  const plain = await third.addCourses([{ name: FILE, text: original }])
+  ok(plain.ids?.length, 'the plain file was refused')
+  eq((await third.teacherOverview(plain.ids[0])).students.map(s => s.percent_so_far), before.map(s => s.pct), 'the plain course starts with the plain numbers')
+  const merged = await third.applyAdd(exported.name, exported.text, 'sync')
+  ok(merged.merged, 'the copy was not recognised as the same course')
+  const id3 = (await third.teacherCourses())[0].id
+  eq((await third.teacherOverview(id3)).students.map(s => ({ pct: s.percent_so_far, rank: s.rank })), after.map(s => ({ pct: s.pct, rank: s.rank })), 'the copy did not bring its rules')
+  const view = await third.teacherViewAs(id3, (await third.teacherOverview(id3)).students[0].student_id)
+  eq(view.course.term, 'Fall 2026', 'the term from the copy')
+  eq(view.course.credit_hours, 3, 'the credit hours from the copy')
+  eq(await third.itemDue(id3, courseName, 'Midterm'), '2026-11-20', 'the due date from the copy')
+})
+
+await check('replace is the file and nothing else: the marks are the file\'s, the rules go, the credit hours stay', async () => {
   await second.applyAdd(FILE, original, 'replace')
   eq(await snapshot(second), before, 'replace did not put the plain file back')
   for (const c of second.categoryInfo(await secondId())) ok(c.drop === 0 && c.highest === false, `${c.name} kept a rule through a replace`)
+  const view = await second.teacherViewAs(await secondId(), (await second.teacherOverview(await secondId())).students[0].student_id)
+  eq(view.course.credit_hours, 3, 'the credit hours are carried over')
 })
 
 done('file round trip')
