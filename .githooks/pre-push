@@ -1,0 +1,15 @@
+#!/bin/sh
+# Runs on `git push`: nothing that fails a check reaches the branch Pages builds from. The build itself
+# is slow, so it stays in the workflow; the typecheck and the checks are the part worth catching here.
+# Enable it once per clone with: git config core.hooksPath .githooks
+set -e
+TSC=node_modules/.bin/tsc
+if [ ! -x "$TSC" ]; then
+  echo "pre-push: no node_modules here. Run npm ci first." >&2
+  exit 1
+fi
+echo "pre-push: typecheck"
+"$TSC" --noEmit
+echo "pre-push: the checks"
+npm run --silent check
+echo "pre-push: ok"

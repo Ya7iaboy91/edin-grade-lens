@@ -36,3 +36,29 @@ the folder. Promoting to production on `edin-grade-lens` happens only on his exp
 
 The survey form posts answers to the `survey_responses` table, as it always has. That is the only
 thing in this app that talks to a database; the app itself has no database client.
+
+## Checks
+
+No test framework, no dependency: the checks are node scripts over the same source the build reads.
+They need `npm ci` once (for `tsc` and the fixture), then:
+
+```
+npm run check           # the CSV reader, the grade maths, the file round trip
+npm run check:diff      # the same grade file through origin/preview and the working tree
+npm run build && npm run check:deploy   # is the live page the build that was just made
+```
+
+- `scripts/check-csv.mjs` reads the shapes a D2L export comes in.
+- `scripts/check-grades.mjs` puts forty generated gradebooks through the app and asserts the rules
+  that must hold for all of them: percentages between 0 and 100, ties sharing a rank, quartiles in
+  order, the student page and the class page agreeing, dropping the lowest never lowering a score.
+  The seed is printed, so a failure can be replayed.
+- `scripts/check-roundtrip.mjs` takes a file in, sets the things that live beside it, exports the
+  dashboard copy, and opens that copy on a machine that has never seen the course.
+- `scripts/diff-builds.mjs` is the guard against the maths drifting: it runs one grade file through a
+  git worktree of the base ref and through the working tree and prints every number that differs.
+- `scripts/verify-deploy.mjs` reads the live page, takes the bundle name out of it, and compares it
+  with `dist/`. It exits 2 when there is no build to compare with.
+
+`git config core.hooksPath .githooks` once per clone turns on the pre-push hook, which runs the
+typecheck and `npm run check` before anything leaves the machine.

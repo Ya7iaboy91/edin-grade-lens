@@ -214,11 +214,13 @@ export type DashboardSettings = {
 }
 const BLOCK_START = '# ===== DASHBOARD SETTINGS'
 const BLOCK_END = '# ===== END DASHBOARD SETTINGS'
-export function splitSettingsBlock(text: string): { text: string; settings: DashboardSettings | null } {
+export function splitSettingsBlock(text: string): { text: string; settings: DashboardSettings | null; block: string[] } {
   const at = text.indexOf(BLOCK_START)
-  if (at < 0) return { text, settings: null }
+  if (at < 0) return { text, settings: null, block: [] }
   const endAt = text.indexOf(BLOCK_END, at)
   const block = text.slice(at, endAt < 0 ? undefined : endAt)
+  // the lines as they were written, separators included, so a merge can put them back untouched
+  const blockLines = text.slice(at, endAt < 0 ? text.length : endAt + BLOCK_END.length).split(/\r?\n/).filter(l => l.trim() !== '')
   const clean = text.slice(0, at).replace(/[\r\n]+$/, '') + (text.includes('\r\n') ? '\r\n' : '\n')
   const settings: DashboardSettings = {}
   for (const line of block.split(/\r?\n/)) {
@@ -230,7 +232,7 @@ export function splitSettingsBlock(text: string): { text: string; settings: Dash
       else settings[m[1] as 'item_category' | 'drop_lowest' | 'drop_highest' | 'item_due'] = value
     } catch { /* a line that will not parse is ignored rather than failing the import */ }
   }
-  return { text: clean, settings }
+  return { text: clean, settings, block: blockLines }
 }
 
 // ---------- one file ----------
@@ -483,12 +485,15 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
 // itself - the columns and rows of the two files - so the course keeps the exact format of the file it
 // came from and only the cells the new file speaks about change.
 export type MergeMode = 'merge' | 'replace' | 'sync'
-export type CsvTable = { head: string[]; meta: string[] | null; rows: { id: string; cells: string[] }[] }
+// tail = the dashboard settings block the file carried, kept verbatim: it is not a gradebook row and
+// must not be read as one, or the JSON inside it loses its quotes on the way back out.
+export type CsvTable = { head: string[]; meta: string[] | null; rows: { id: string; cells: string[] }[]; tail?: string[] }
 
 const EMAIL_HEAD = new Set(['email', 'e-mail', 'mail'])
 
 export function readTable(text: string): CsvTable {
-  const rows = parseCsv(text, 'the file').map(r => r.cells)
+  const split = splitSettingsBlock(text)
+  const rows = parseCsv(split.text, 'the file').map(r => r.cells)
   const head = (rows[0] ?? []).map(h => h.trim())
   let meta: string[] | null = null
   let body = rows.slice(1)
@@ -503,7 +508,7 @@ export function readTable(text: string): CsvTable {
     if (at >= 0 && (cells[at] ?? '').trim()) return cells[at].trim().toLowerCase()
     return cells.slice(0, 4).map(c => c.trim().toLowerCase()).join('|')
   }
-  return { head, meta, rows: body.map(cells => ({ id: idOf(cells), cells })) }
+  return { head, meta, rows: body.map(cells => ({ id: idOf(cells), cells })), tail: split.block }
 }
 
 const quote = (v: string) => /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v
@@ -571,5 +576,9 @@ export function mergeTable(base: CsvTable, add: CsvTable, mode: MergeMode, eol: 
   }
   const removedColumns = base.head.filter(h => !keep(h))
   const lines = [head, ...(metaOut.some(v => v.trim() !== '') ? [metaOut] : []), ...rows]
-  return { text: toCsv(lines, eol), addedColumns: addOnly, removedColumns, newStudents, gradesSet }
+  // the settings block is written back byte for byte. The file just chosen wins when it carries one,
+  // because it is the newer word on the course; otherwise the course keeps the block it had.
+  const tail = add.tail?.length ? add.tail : (base.tail ?? [])
+  const body = toCsv(lines, eol)
+  return { text: tail.length ? body + tail.join(eol) + eol : body, addedColumns: addOnly, removedColumns, newStudents, gradesSet }
 }
