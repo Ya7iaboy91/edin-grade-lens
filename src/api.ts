@@ -283,16 +283,49 @@ let storageOK = true
 function storageAvailable() {
   try { const k = STORE_KEY + '-probe'; localStorage.setItem(k, '1'); localStorage.removeItem(k); return true } catch { return false }
 }
-function readStore(): { name: string; text: string }[] {
+// The revision this tab last saw. A second tab writing the same store moves it on, and this tab then
+// knows the list it remembers is stale and must not overwrite what the other tab added.
+let storeRev = 0
+
+function readStoreRaw(): { files: { name: string; text: string }[]; rev: number } {
   try {
     const raw = localStorage.getItem(STORE_KEY)
-    if (!raw) return []
-    const v = JSON.parse(raw)
-    return Array.isArray(v) ? v.filter(f => f && typeof f.name === 'string' && typeof f.text === 'string') : []
-  } catch { return [] }
+    if (!raw) return { files: [], rev: 0 }
+    const v = JSON.parse(raw) as unknown
+    // the first version of this store was a bare array of files, with no revision on it
+    const list: unknown[] = Array.isArray(v) ? v : Array.isArray((v as { files?: unknown[] })?.files) ? (v as { files: unknown[] }).files : []
+    const rev = Array.isArray(v) ? 0 : Math.max(0, Math.floor(Number((v as { rev?: number })?.rev) || 0))
+    const files = list.filter((f): f is { name: string; text: string } =>
+      !!f && typeof (f as { name?: unknown }).name === 'string' && typeof (f as { text?: unknown }).text === 'string')
+    return { files, rev }
+  } catch { return { files: [], rev: 0 } }
 }
 function writeStore(files: { name: string; text: string }[]) {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(files)); storedFiles = files; return true } catch { return false }
+  try {
+    const live = readStoreRaw()
+    let next = files
+    if (live.rev !== storeRev) {
+      // Another tab wrote since this one last looked, so the list in hand is a memory, not the store.
+      // What this tab meant to do is applied to the live list instead: the names it dropped go, the
+      // files it added or changed are written over, and everything the other tab added is left alone.
+      const was = new Map(storedFiles.map(f => [f.name, f.text]))
+      const now = new Map(files.map(f => [f.name, f.text]))
+      const dropped = new Set([...was.keys()].filter(n => !now.has(n)))
+      const upsert = files.filter(f => was.get(f.name) !== f.text)
+      const kept = live.files.filter(f => !dropped.has(f.name))
+      for (const f of upsert) {
+        const at = kept.findIndex(k => k.name === f.name)
+        if (at >= 0) kept[at] = f
+        else kept.push(f)
+      }
+      next = kept
+    }
+    const rev = live.rev + 1
+    localStorage.setItem(STORE_KEY, JSON.stringify({ rev, files: next }))
+    storedFiles = next
+    storeRev = rev
+    return true
+  } catch { return false }
 }
 
 // Drop one course out of a working copy of the dataset.
@@ -343,8 +376,12 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
     if (!/\.csv$/i.test(f.name)) { failed.push({ file: f.name, error: 'Only .csv grade files can be added.' }); continue }
     let parsed
     try { parsed = parseCourseFile(f.name, f.text) } catch (e) { failed.push({ file: f.name, error: (e as Error).message }); continue }
-    // the same file name replaces the course it made last time, so a corrected export does not double up
+    // the same file name replaces the course it made last time, so a corrected export does not double
+    // up. It keeps its id and its place in the list: the id is the course's address in the page's hash,
+    // and the order of this list is the order on screen, so a sync must not move the course to the end
+    // and leave an open #/overview/<n> pointing at a different course.
     const existing = work.courses.find(c => c.file === parsed.file)
+    const at = existing ? work.courses.findIndex(c => c.id === existing.id) : -1
     if (existing) dropCourse(work, existing.id)
     // A dashboard copy carries its settings in a block after the grades. The course's own name, code,
     // term and credit hours are applied to the parsed file BEFORE the course is built, so the record
@@ -368,8 +405,10 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
       if (st.item_due) dueStore[parsed.name] = { ...(dueStore[parsed.name] ?? {}), ...st.item_due }
       keepCatStore(); keepDropStore(); keepHighStore(); keepDueStore()
     }
-    const courseId = nextId++
-    work.courses.push({ id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: st?.course?.credit_hours !== undefined ? (st.course.credit_hours ?? null) : (previewCredits()[parsed.file] ?? parsed.credit_hours), weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } })
+    const courseId = existing ? existing.id : nextId++
+    const built: Course = { id: courseId, file: parsed.file, code: parsed.code, name: parsed.name, term: parsed.term, instructor: parsed.instructor, max_total: parsed.max_total, cap_total: parsed.cap_total, credit_hours: st?.course?.credit_hours !== undefined ? (st.course.credit_hours ?? null) : (previewCredits()[parsed.file] ?? parsed.credit_hours), weighted: parsed.weighted, drop_lowest: { ...(dropRules[parsed.name] ?? {}) }, drop_highest: { ...(highRules[parsed.name] ?? {}) } }
+    if (at >= 0) work.courses.splice(at, 0, built)
+    else work.courses.push(built)
     const over = catRules[parsed.name] ?? {}
     parsed.items.forEach((it, i) => work.assessments.push({ id: courseId * 1000 + i + 1, course_id: courseId, name: it.name, category: over[it.name] ?? it.category, max_points: it.max_points, is_bonus: it.is_bonus, weight: it.weight ?? null, sort_order: i }))
     for (const s of parsed.students) {
@@ -392,9 +431,13 @@ function addCoursesFromFiles(files: { name: string; text: string }[], restore = 
     }
     reindex()
     if (!restore) {
-      const names = new Set(files.filter(f => /\.csv$/i.test(f.name)).map(f => f.name))
-      const kept = storedFiles.filter(s => !names.has(s.name)).concat(files.filter(f => /\.csv$/i.test(f.name)))
-      writeStore(kept)
+      const incoming = files.filter(f => /\.csv$/i.test(f.name))
+      const byName = new Map(incoming.map(f => [f.name, f]))
+      // a file that was already here is written over in its own place, so the list keeps its order on
+      // the next load too; only a file new to this browser joins at the end
+      const replaced = storedFiles.map(s => byName.get(s.name) ?? s)
+      const fresh = incoming.filter(f => !storedFiles.some(s => s.name === f.name))
+      writeStore(replaced.concat(fresh))
     }
     void hydrateFromFile()
     announce()
@@ -430,8 +473,23 @@ function removeCourseLocal(id: number) {
 // declared here, above the first call, so the guard is initialised before it is read
 let hydrating = false
 storageOK = storageAvailable()
-storedFiles = readStore()
+{
+  const held = readStoreRaw()
+  storedFiles = held.files
+  storeRev = held.rev
+}
 if (storedFiles.length) addCoursesFromFiles(storedFiles, true)
+// Another tab wrote the store: take its version, so the next write from here rebases on it instead of
+// overwriting it. Nothing on screen moves by itself; the page re-reads when it next asks.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e: Event) => {
+    const key = (e as StorageEvent).key
+    if (key && key !== STORE_KEY) return
+    const held = readStoreRaw()
+    storedFiles = held.files
+    storeRev = held.rev
+  })
+}
 // and then take the categories and rules from the course file, which is the record
 void hydrateFromFile()
 
@@ -939,6 +997,10 @@ export const api = {
   removeCourse: (id: number) => Promise.resolve(removeCourseLocal(id)),
   // 'saved' = the added files are kept on this device and come back after a reload
   storageMode: () => (storageOK ? 'saved' : 'memory') as 'saved' | 'memory',
+  // Every view reads the data layer again, the same way adding a file makes it re-read: the page stays
+  // where it is, so a save shows its result without a document reload and without the page jumping back
+  // to the top. The caches are dropped by the listener the app already keeps for this event.
+  refresh: () => announce(),
   // the meta the app shows about the dataset itself
   dataset: () => ({ generated: data.generated, courses: data.courses.length, students: data.students.length, assessments: data.assessments.length, scores: data.scores.length }),
 }

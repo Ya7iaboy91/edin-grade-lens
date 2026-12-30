@@ -330,7 +330,7 @@ function CourseUpload() {
       // the term picked here is the course's term, the same field Course options offers later
       if (addSeason && addYear) for (const f of picked) setTermOverride(courseNameFromFile(f.name), addSeason + ' ' + addYear)
       setMsg(r.message); setFailed(r.failed ?? [])
-      if (addSeason && addYear) setTimeout(() => location.reload(), 900)
+      if (addSeason && addYear) setTimeout(() => api.refresh(), 900)
     } catch (x) { setFailed([{ file: 'That file', error: (x as Error).message }]) } finally { setBusy(false); if (inputRef.current) inputRef.current.value = '' }
   }
   const pick = () => inputRef.current?.click()
@@ -923,7 +923,7 @@ function DueCard({ id, course, item, due }: { id: number; course: string; item: 
       const r = await api.saveItemDue(id, course, item, v || null)
       setVal(v)
       // a date kept in the file is read back on reload; one kept only in this browser must not be
-      if (r.inFile) setTimeout(() => location.reload(), 1100)
+      if (r.inFile) setTimeout(() => api.refresh(), 1100)
     } catch { /* the tile carries no message by his instruction */ } finally { setBusy(false) }
   }
   // the tile carries the label, the glyph and the date or the short empty state: nothing else, in no
@@ -1021,8 +1021,8 @@ function CourseOptions({ id }: { id: number }) {
     }).catch(() => {})
   }, [id])
   // One Save for the whole popup: the term, every category the teacher changed, then the name and the
-  // code. Nothing is reported back in the popup - no confirmation, no warning - and the page reloads
-  // so every view reads the saved values from one place.
+  // code. Nothing is reported back in the popup - no confirmation, no warning - and every view re-reads
+  // the saved values from one place.
   const saveAll = async () => {
     setBusy(true)
     try {
@@ -1032,7 +1032,7 @@ function CourseOptions({ id }: { id: number }) {
         if ((cat || '') !== (now || '')) { try { await api.setItemCategory(id, item, cat) } catch { /* the rest still saves */ } }
       }
       try { await api.saveCourseName(id, name, code) } catch { /* the page keeps what did save */ }
-    } finally { setBusy(false); location.reload() }
+    } finally { setBusy(false); api.refresh() }
   }
   return <div className="coptwrap">
     <button className="coptbtn" aria-expanded={open} onClick={() => setOpen(!open)}>Course options</button>
@@ -1666,8 +1666,8 @@ const stats = (v: number[]) => {
   return { n, mean, med: q(0.5), q1: q(0.25), q3: q(0.75), min: s[0], max: s[n - 1], varc, sd: Math.sqrt(varc) }
 }
 // The drop-lowest control for one category: a number the teacher steps up or down. It writes at once,
-// into this browser and into the course's file, and the page reloads so every figure that depends on
-// the rule is computed again rather than patched in place.
+// into this browser and into the course's file, and every figure that depends on the rule is computed
+// again from the data rather than patched in place.
 function DropControl({ id, cat }: { id: number; cat: string }) {
   const [n, setN] = useState<number>(() => api.dropRules(id)[cat] ?? 0)
   const [high, setHigh] = useState<boolean>(() => !!api.highRules(id)[cat])
@@ -1676,13 +1676,13 @@ function DropControl({ id, cat }: { id: number; cat: string }) {
   const info = api.categoryInfo(id).find(c => c.name === cat)
   const toggleHigh = async () => {
     setBusy(true); setMsg('')
-    try { const r = await api.setDropHighest(id, cat, !high); setHigh(!high); setN(0); setMsg(r.message); setTimeout(() => location.reload(), 900) }
+    try { const r = await api.setDropHighest(id, cat, !high); setHigh(!high); setN(0); setMsg(r.message); setTimeout(() => api.refresh(), 900) }
     catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
   }
   const set = async (v: number) => {
     const clean = Math.max(0, Math.min(9, v))
     setBusy(true); setMsg('')
-    try { const r = await api.setDropLowest(id, cat, clean); setN(clean); setMsg(r.message); setTimeout(() => location.reload(), 900) }
+    try { const r = await api.setDropLowest(id, cat, clean); setN(clean); setMsg(r.message); setTimeout(() => api.refresh(), 900) }
     catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
   }
   return <div className="catdrop">
