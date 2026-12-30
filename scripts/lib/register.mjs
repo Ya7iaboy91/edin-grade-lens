@@ -1,0 +1,3 @@
+// Loads the resolver above for a check script: node --import ./scripts/lib/register.mjs ...
+import { register } from 'node:module'
+register('./ts.mjs', import.meta.url)

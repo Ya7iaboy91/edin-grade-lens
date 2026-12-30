@@ -9,7 +9,9 @@
     "build": "node generator/build.mjs && node generator/embed.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
     "build:single": "vite build --config vite.singlefile.config.ts",
-    "check:csv": "node --experimental-strip-types scripts/check-csv.mjs"
+    "check:csv": "node --experimental-strip-types scripts/check-csv.mjs",
+    "check:grades": "node --experimental-strip-types --import ./scripts/lib/register.mjs scripts/check-grades.mjs",
+    "check:roundtrip": "node --experimental-strip-types --import ./scripts/lib/register.mjs scripts/check-roundtrip.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
