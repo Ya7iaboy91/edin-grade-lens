@@ -286,8 +286,8 @@ export type ReportRow = {
 }
 
 // ---------- the palette the document prints in ----------
-export type Palette = { accent: string; ink: string; mute: string; line: string; tint: string; track: string }
-const PAL_FALLBACK: Palette = { accent: '#8F0D40', ink: '#1A1428', mute: '#5F5A72', line: '#D9DBE6', tint: '#F8E9F0', track: '#EFEAF0' }
+export type Palette = { accent: string; ink: string; mute: string; line: string; tint: string; track: string; series: string[]; letters: string[] }
+const PAL_FALLBACK: Palette = { accent: '#8F0D40', ink: '#1A1428', mute: '#5F5A72', line: '#D9DBE6', tint: '#F8E9F0', track: '#EFEAF0', series: ['#7d9a3a', '#e0bd55', '#e39a52', '#a8345a'], letters: ['#4d6a1f', '#5f7e2a', '#7d9a3a', '#a3b94c', '#cbc450', '#e0bd55', '#e8a94a', '#e39a52', '#d9803a', '#c9602f', '#b84a3a', '#a8345a', '#6e1530'] }
 
 const rgbOf = (c: string): [number, number, number] | null => {
   const h = c.trim()
@@ -329,6 +329,10 @@ export function themePalette(): Palette {
   const ink = v('--ink', PAL_FALLBACK.ink)
   let accent = raw
   for (let i = 0; i < 8 && contrastOnWhite(accent) < 4.5; i++) accent = mix(accent, ink, 0.22)
+  // the dashboard's own chart colours: the quartile ramp the screen draws with, read from the
+  // theme so the sheet and the page never disagree about what colour a quartile is
+  const series = ['--rq1', '--rq3', '--rq5', '--rq7'].map((n, i) => v(n, PAL_FALLBACK.series[i]))
+  const letters = Array.from({ length: 13 }, (_, i) => v('--rg' + (i + 1), PAL_FALLBACK.letters[i]))
   return {
     accent,
     ink,
@@ -336,13 +340,15 @@ export function themePalette(): Palette {
     line: v('--line', PAL_FALLBACK.line),
     tint: mix(accent, '#ffffff', 0.9),
     track: mix(accent, '#ffffff', 0.93),
+    series,
+    letters,
   }
 }
 
 // ---------- the page ----------
 const SECT = (t: string, pal: Palette): Record<string, unknown> => ({
   text: t.toUpperCase(), fontSize: 7.4, bold: true, color: pal.accent, characterSpacing: 1.1,
-  margin: [0, 5, 0, 2.5] as [number, number, number, number],
+  margin: [0, 14.17, 0, 3] as [number, number, number, number],
 })
 const rule = (pal: Palette, w = 0.9, top = 5, bottom = 5) => ({
   table: { widths: ['*'], body: [[{ text: '', fontSize: 1 }]] },
@@ -587,38 +593,38 @@ function gradeDistributionMatch(r: ReportRow, pal: Palette) {
   }
 }
 
-function itemsTable(r: ReportRow, pal: Palette) {
+function itemsTable(r: ReportRow, pal: Palette, s = 1) {
   const items = r.items ?? []
   const head = ['Item', 'Weight', 'Submitted', 'Rate', 'Average'].map((t, i) => ({
-    text: t.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute,
+    text: t.toUpperCase(), fontSize: 6.6 * s, bold: true, color: pal.mute,
     alignment: i === 0 ? 'left' as const : 'right' as const, characterSpacing: 0.5,
   }))
   const rows = items.map(i => {
     const rate = r.students ? (100 * i.graded) / r.students : 0
     return [
-      { text: i.name, fontSize: 8.6, color: pal.ink },
-      { text: i.weight ? one(i.weight) + '%' : '-', fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
-      { text: i.graded + ' of ' + r.students, fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
-      { text: one(rate) + '%', fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
-      { text: i.mean === null ? '-' : one(i.mean) + '%', fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
+      { text: i.name, fontSize: 8.6 * s, color: pal.ink },
+      { text: i.weight ? one(i.weight) + '%' : '-', fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
+      { text: i.graded + ' of ' + r.students, fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
+      { text: one(rate) + '%', fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
+      { text: i.mean === null ? '-' : one(i.mean) + '%', fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
     ]
   })
   const totalW = items.reduce((a, i) => a + (i.weight || 0), 0)
   const avgGraded = items.length ? Math.round(items.reduce((a, i) => a + i.graded, 0) / items.length) : 0
   const avgRate = items.length ? items.reduce((a, i) => a + (r.students ? (100 * i.graded) / r.students : 0), 0) / items.length : 0
   const total = [
-    { text: 'Course', fontSize: 8.8, bold: true, color: pal.accent },
-    { text: totalW ? '100%' : '-', fontSize: 8.8, bold: true, alignment: 'right' as const, color: pal.accent },
-    { text: avgGraded + ' of ' + r.students + ' avg', fontSize: 8.8, bold: true, alignment: 'right' as const, color: pal.accent },
-    { text: one(avgRate) + '%', fontSize: 8.8, bold: true, alignment: 'right' as const, color: pal.accent },
-    { text: pctTxt(r.mean), fontSize: 8.8, bold: true, alignment: 'right' as const, color: pal.accent },
+    { text: 'Course', fontSize: 8.8 * s, bold: true, color: pal.accent },
+    { text: totalW ? '100%' : '-', fontSize: 8.8 * s, bold: true, alignment: 'right' as const, color: pal.accent },
+    { text: avgGraded + ' of ' + r.students + ' avg', fontSize: 8.8 * s, bold: true, alignment: 'right' as const, color: pal.accent },
+    { text: one(avgRate) + '%', fontSize: 8.8 * s, bold: true, alignment: 'right' as const, color: pal.accent },
+    { text: pctTxt(r.mean), fontSize: 8.8 * s, bold: true, alignment: 'right' as const, color: pal.accent },
   ]
   return {
     table: { headerRows: 1, widths: ['*', 56, 74, 46, 46], body: [head, ...rows, total] },
     layout: {
       hLineWidth: (i: number) => i === 0 ? 0 : (i === 1 ? 0.6 : 0.3),
       vLineWidth: () => 0, hLineColor: (i: number) => i === 1 ? pal.accent : pal.line,
-      paddingTop: () => 1.2, paddingBottom: () => 1.2, paddingLeft: () => 0, paddingRight: () => 0,
+      paddingTop: () => 1.2 * s, paddingBottom: () => 1.2 * s, paddingLeft: () => 0, paddingRight: () => 0,
     },
   }
 }
@@ -774,18 +780,60 @@ function gradeDistributionSideBySide(r: ReportRow, pal: Palette) {
   }
 }
 
-// One A4 page in the approved design: masthead, summary prose, key figures, distribution,
-// assessments, engagement, then the evaluation numbers last. Numbers only, and the evaluation
-// file's question list and comments never reach the page.
+// ---------- the sheet ----------
+// A donut drawn as twenty segments, the same shape the screen draws, small enough to sit beside
+// its legend on one sheet.
+function donutSvg(total: number, slices: { n: number; color: string }[], pal: Palette, size: number) {
+  const N = 20
+  const raw = slices.map(sl => total > 0 ? sl.n * N / total : 0)
+  const cnt = raw.map(Math.floor)
+  let left = N - cnt.reduce((a, n) => a + n, 0)
+  raw.map((n, i) => ({ i, f: n - Math.floor(n) })).sort((a, b) => b.f - a.f).forEach(x => {
+    if (left > 0 && slices[x.i].n > 0) { cnt[x.i]++; left-- }
+  })
+  const own: number[] = []
+  cnt.forEach((n, i) => { for (let k = 0; k < n; k++) own.push(i) })
+  const point = (r: number, a: number) => `${(70 + r * Math.cos(a)).toFixed(2)} ${(70 + r * Math.sin(a)).toFixed(2)}`
+  const arc = (r0: number, r1: number, a0: number, a1: number) =>
+    `M${point(r1, a0)} A${r1} ${r1} 0 0 1 ${point(r1, a1)} L${point(r0, a1)} A${r0} ${r0} 0 0 0 ${point(r0, a0)} Z`
+  const segments = Array.from({ length: N }, (_, i) => {
+    const a0 = i / N * 2 * Math.PI - Math.PI / 2
+    const a1 = (i + 1) / N * 2 * Math.PI - Math.PI / 2 - 0.06
+    const idx = own[i]
+    const c = idx === undefined ? pal.track : slices[idx].color
+    return `<path d="${arc(55, 68, a0, a1)}" fill="${c}"/><path d="${arc(46, 54, a0, a1)}" fill="${c}"/>`
+  }).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 140 140">${segments}<text x="70" y="76" text-anchor="middle" font-family="Cairo, Arial" font-size="28" font-weight="700" fill="${pal.ink}">${total}</text></svg>`
+}
+
+const legendRow = (color: string, name: string, value: string, pal: Palette) => ({
+  columns: [
+    { width: 7, canvas: [{ type: 'rect', x: 0, y: 1.6, w: 7, h: 7, color }] },
+    { width: '*', text: name, fontSize: 7.4, color: pal.ink },
+    { width: 44, text: value, fontSize: 7.4, color: pal.ink, alignment: 'right' as const },
+  ],
+  margin: [0, 1.4, 0, 1.4] as [number, number, number, number],
+})
+
+const pieBlock = (title: string, svg: string, legend: unknown[], pal: Palette) => ({
+  stack: [
+    { text: title.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute, characterSpacing: 0.5, margin: [0, 0, 0, 3] as [number, number, number, number] },
+    { columns: [
+      { width: 76, svg, fit: [76, 76] as [number, number] },
+      { width: '*', stack: legend },
+    ], columnGap: 8 },
+  ],
+})
+
+// One A4 page: masthead, title, a one-line summary, the six key figures, the two distributions
+// side by side with their full legends, and the spread underneath. Nothing else is printed, so the
+// sheet stays a single page whatever the course holds.
 function pageOf(r: ReportRow, pal: Palette): unknown[] {
-  const s = r.survey
   const q = quart(r.pcts)
   const prepared = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })
-  const right: Record<string, unknown>[] = [{ text: r.term, fontSize: 9.5, bold: true, color: pal.ink, alignment: 'right' }]
+  const right: Record<string, unknown>[] = [{ text: r.term || 'No term', fontSize: 9.5, bold: true, color: pal.ink, alignment: 'right' }]
   right.push({ text: 'Prepared ' + prepared, fontSize: 7.6, color: pal.mute, alignment: 'right', margin: [0, 2, 0, 0] as [number, number, number, number] })
-  const meta = [r.students + ' students']
-  if (r.items) meta.push(r.items.length + (r.items.length === 1 ? ' assessment' : ' assessments'))
-  if (r.lectures !== null) meta.push(r.lectures + (r.lectures === 1 ? ' lecture' : ' lectures'))
+  const meta = [r.students + ' students', (r.items ?? []).length + ' assessments']
   right.push({ text: meta.join('  ·  '), fontSize: 7.6, color: pal.mute, alignment: 'right', margin: [0, 2, 0, 0] as [number, number, number, number] })
 
   const out: unknown[] = [
@@ -802,38 +850,100 @@ function pageOf(r: ReportRow, pal: Palette): unknown[] {
     rule(pal, 1.1, 8, 2),
   ]
 
-  // summary prose, built only from the figures the report actually holds
-  const parts: string[] = []
-  const lead = sentence(r.students) + ' on this course, with a mean of ' + pctTxt(r.mean) + (q ? ' and a median of ' + one(q.med) + '%' : '') + '.'
-  parts.push(lead.charAt(0).toUpperCase() + lead.slice(1))
-  if (q) parts.push('The middle half of the class sat between ' + one(q.q1) + '% and ' + one(q.q3) + '%, from ' + one(q.min) + '% to ' + one(q.max) + '%.')
-  if (r.pass !== null) parts.push(one(r.pass) + '% passed at 50% or above.')
-  if (r.items && r.items.length) {
-    const gradedItems = r.items.filter(i => i.graded > 0)
-    if (gradedItems.length) {
-      const avgRate = gradedItems.reduce((a, i) => a + (r.students ? (100 * i.graded) / r.students : 0), 0) / gradedItems.length
-      parts.push('Submissions averaged ' + one(avgRate) + '% across the ' + gradedItems.length + ' graded ' + (gradedItems.length === 1 ? 'item' : 'items') + '.')
-    }
-  }
-  if (r.attendance !== null) parts.push('Attendance averaged ' + one(r.attendance) + '%' + (r.lectures !== null ? ' over ' + r.lectures + ' lectures' : '') + '.')
-  if (s) parts.push('On the student evaluation the instructor scored ' + evalTxt(s.overall, s.scale).replace(' / 5', '').replace('%', '') + ' out of ' + (s.scale === 5 ? '5' : '100') + ' overall, from ' + (s.responses ?? '-') + ' responses.')
-  out.push(SECT('Summary', pal), { text: parts.join(' '), fontSize: 8.8, color: pal.ink, alignment: 'justify', lineHeight: 1.25 })
+  // the summary is one line: how many students, the average, and the pass rate
+  out.push(SECT('Summary', pal), {
+    text: [
+      r.students + (r.students === 1 ? ' student' : ' students') + ' on this course',
+      'average ' + pctTxt(r.mean),
+      'pass rate ' + pctTxt(r.pass),
+    ].join('  ·  ') + '.',
+    fontSize: 8, color: pal.ink, lineHeight: 1.15,
+  })
 
-  out.push(SECT('Key figures', pal), keyFigures(r, pal))
+  // the six figures the screen leads with, printed the same way
+  const items = r.items ?? []
+  const gradedMax = items.filter(i => i.graded > 0).reduce((t, i) => t + (i.weight || 0), 0)
+  const n = r.pcts.length
+  const atPass = r.pcts.filter(v => v >= 50).length
+  const ptsOf = (v: number | null) => v === null || gradedMax <= 0 ? 'no grades yet' : one(v * gradedMax / 100) + ' of ' + one(gradedMax) + ' pts'
+  const figs: [string, string, string][] = [
+    ['Class size', String(r.students), 'students enrolled'],
+    ['Assessments', String(items.length), 'items in this course'],
+    ['Average', pctTxt(r.mean), ptsOf(r.mean)],
+    ['Lowest', q ? one(q.min) + '%' : '-', ptsOf(q ? q.min : null)],
+    ['Highest', q ? one(q.max) + '%' : '-', ptsOf(q ? q.max : null)],
+    ['Pass rate', pctTxt(r.pass), n ? atPass + ' of ' + n + ' at 50%+' : 'no grades yet'],
+  ]
+  const figCell = ([label, value, note]: [string, string, string]) => ({
+    stack: [
+      { text: label, fontSize: 6.4, bold: true, color: pal.mute, characterSpacing: 0.3 },
+      { text: value, fontSize: 11, bold: true, color: pal.ink, margin: [0, 2, 0, 0] as [number, number, number, number] },
+      { text: note, fontSize: 6.4, color: pal.mute, margin: [0, 1, 0, 0] as [number, number, number, number] },
+    ],
+    margin: [5, 4, 5, 4] as [number, number, number, number],
+  })
+  out.push(SECT('Key figures', pal), {
+    table: { widths: ['*', '*', '*', '*', '*', '*'], body: [figs.map(figCell)] },
+    layout: {
+      hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => pal.line, vLineColor: () => pal.line,
+      paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0,
+    },
+  })
+
+  // the two distributions, side by side, each with its legend inside its own half
+  const LETTERS = LETTER_ROWS.map(([l]) => l)
+  const letterCounts = LETTERS.map(l => (r.gradeStudents ?? []).filter(s => s.pct !== null && letterOf(s.pct) === l).length)
+  const letterTotal = letterCounts.reduce((a, b) => a + b, 0)
+  const letterColors = LETTERS.map((_, i) => pal.letters[i] ?? pal.letters[pal.letters.length - 1])
+  const letterLegend = LETTERS.flatMap((l, i) => letterCounts[i] > 0
+    ? [legendRow(letterColors[i], l, letterCounts[i] + ' (' + one(letterTotal ? 100 * letterCounts[i] / letterTotal : 0) + '%)', pal)]
+    : [])
+
+  const qNames = ['Q4 (top)', 'Q3', 'Q2', 'Q1 (bottom)']
+  const qCounts = q === null ? [0, 0, 0, 0] : [
+    r.pcts.filter(v => v >= q.q3).length,
+    r.pcts.filter(v => v >= q.med && v < q.q3).length,
+    r.pcts.filter(v => v >= q.q1 && v < q.med).length,
+    r.pcts.filter(v => v < q.q1).length,
+  ]
+  const qTotal = qCounts.reduce((a, b) => a + b, 0)
+  const qColors = [pal.series[0], pal.series[1], pal.series[2], pal.series[3]]
+  const qLegend = qNames.flatMap((name, i) => qCounts[i] > 0
+    ? [legendRow(qColors[i], name, qCounts[i] + ' (' + one(qTotal ? 100 * qCounts[i] / qTotal : 0) + '%)', pal)]
+    : [])
 
   out.push(SECT('Grade distribution', pal))
-  if (r.gradeStudents?.length) {
-    out.push(gradeDistributionMatch(r, pal))
-  }
-
-  if (r.items) out.push(SECT('Assessments and submission', pal), itemsTable(r, pal))
-
-  out.push(contentAndSurvey(r, pal))
-
   out.push({
-    text: 'Pass is 50% or above. Percent so far is the grade over the weight graded to date. † Entered by the instructor; every other figure is computed from the export when the report is generated.',
-    fontSize: 6.8, color: pal.mute, margin: [0, 6, 0, 0] as [number, number, number, number],
+    columns: [
+      { width: '*', ...pieBlock('Students by letter', donutSvg(letterTotal, letterCounts.map((n2, i) => ({ n: n2, color: letterColors[i] })), pal, 76), letterLegend, pal) },
+      { width: '*', ...pieBlock('Students by quartile', donutSvg(qTotal, qCounts.map((n2, i) => ({ n: n2, color: qColors[i] })), pal, 76), qLegend, pal) },
+    ],
+    columnGap: 18,
   })
+
+  // the spread: ten bands, full width, each with its count and share on the right
+  out.push(SECT('How the class is spread', pal))
+  const counts = BAND_ROWS.map(([, lo, hi]) => r.pcts.filter(v => v >= lo && v < hi).length)
+  const max = Math.max(1, ...counts)
+  const TRACK = 358.35
+  BAND_ROWS.forEach(([label], i) => {
+    out.push({
+      columns: [
+        { width: 46, text: label, fontSize: 8, color: pal.ink },
+        { width: TRACK, canvas: [
+          { type: 'rect', x: 0, y: 2, w: TRACK, h: 6, color: pal.track },
+          ...(counts[i] > 0 ? [{ type: 'rect', x: 0, y: 2, w: Math.max(1.2, (TRACK * counts[i]) / max), h: 6, color: pal.accent }] : []),
+        ] },
+        { width: '*', text: counts[i] + ' · ' + one(n ? (100 * counts[i]) / n : 0) + '%', fontSize: 8, color: pal.ink, alignment: 'right' as const },
+      ],
+      margin: [0, 1.1, 0, 1.1] as [number, number, number, number],
+    })
+  })
+
+  // the sections the sheet has always carried, printed smaller so they share the one page
+  if (items.length) out.push(SECT('Assessments and submission', pal), itemsTable(r, pal, 0.72))
+  out.push({ ...(contentAndSurvey(r, pal) as Record<string, unknown>), margin: [0, 14.17, 0, 0] })
+
   return out
 }
 
