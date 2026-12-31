@@ -528,14 +528,19 @@ main.rpt{max-width:860px;margin:0 auto}
 /* Grade distribution: the letters and the quartiles are two halves of one row, and the spread runs
    the full width under them. Each half keeps its own panel and its own legend, so nothing overlaps:
    the columns are equal, the gap is fixed, and a legend wraps instead of spilling into its neighbour. */
-.rptpiegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
+.rptpiegrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,3fr) minmax(0,4fr);gap:18px;align-items:stretch}
 .rptpiegrid>*{min-width:0;width:100%}
 /* the two pies are twins: same box, same padding, same radius, same row rhythm, and the shorter
    one centres its ring so the pair reads as one row instead of two different-sized cards */
 .rptpiegrid .gcard{display:flex;flex-direction:column;padding:18px;border-radius:14px}
 .rptpiegrid .gcard .ringrow{flex:1;flex-wrap:wrap;align-items:center}
-.rptpiegrid .gcard .glegend li{white-space:normal;min-height:25px}
+.rptpiegrid .gcard .glegend{font-size:11.5px}
+.rptpiegrid .gcard .glegend li{white-space:normal;min-height:22px;flex-wrap:wrap;gap:2px 6px}
+.rptpiegrid .gcard .glegend li b{white-space:normal;overflow-wrap:anywhere}
 .rptpiegrid .gcard .glegend li b{margin-left:auto!important;text-align:right}
+.lvlchart{width:100%;height:auto;display:block}
+.lvlnote{margin:0 0 4px;font-size:12px}
+@media (max-width:1100px){.rptpiegrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media (max-width:900px){.rptpiegrid{grid-template-columns:1fr}}
 .rptfig{text-align:left;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
 .rptfig:hover{border-color:var(--or)}

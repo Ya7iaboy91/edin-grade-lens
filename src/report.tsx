@@ -264,7 +264,7 @@ function ensurePdf(): Promise<PdfMake> {
   return pdfLibs
 }
 
-export type ReportItem = { name: string; weight: number; graded: number; mean: number | null; disc?: number | null }
+export type ReportItem = { name: string; weight: number; graded: number; mean: number | null; disc?: number | null; bonus?: boolean }
 
 export type ReportRow = {
   code: string
@@ -603,14 +603,14 @@ function itemsTable(r: ReportRow, pal: Palette, s = 1) {
     const rate = r.students ? (100 * i.graded) / r.students : 0
     return [
       { text: i.name, fontSize: 8.6 * s, color: pal.ink },
-      { text: i.weight ? one(i.weight) + '%' : '-', fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
+      { text: i.bonus ? 'bonus' : i.weight ? one(i.weight) + '%' : '-', fontSize: 8.6 * s, alignment: 'right' as const, color: i.bonus ? pal.mute : pal.ink },
       { text: i.graded + ' of ' + r.students, fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
       { text: one(rate) + '%', fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
       { text: i.mean === null ? '-' : one(i.mean) + '%', fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
       { text: i.disc === null || i.disc === undefined ? '\u2013' : i.disc.toFixed(1), fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
     ]
   })
-  const totalW = items.reduce((a, i) => a + (i.weight || 0), 0)
+  const totalW = items.filter(i => !i.bonus).reduce((a, i) => a + (i.weight || 0), 0)
   const avgGraded = items.length ? Math.round(items.reduce((a, i) => a + i.graded, 0) / items.length) : 0
   const avgRate = items.length ? items.reduce((a, i) => a + (r.students ? (100 * i.graded) / r.students : 0), 0) / items.length : 0
   const total = [
@@ -783,6 +783,33 @@ function gradeDistributionSideBySide(r: ReportRow, pal: Palette) {
   }
 }
 
+
+// The class average on each graded assessment, drawn the same way on the page and on the sheet:
+// every item gets a point and its own name on the axis, rotated so a course with a dozen items
+// still shows all of them.
+function LevelChart({ items }: { items: { name: string; mean: number | null }[] }) {
+  const pts = items.filter((i): i is { name: string; mean: number } => i.mean !== null)
+  if (pts.length < 2) return <p className="muted">Not enough graded items to plot.</p>
+  const W = 380, H = 210, padL = 36, padR = 12, padT = 18, padB = 70
+  const iw = W - padL - padR, ih = H - padT - padB
+  const px = (i: number) => padL + (iw * i) / (pts.length - 1)
+  const py = (v: number) => padT + ih * (1 - Math.max(0, Math.min(100, v)) / 100)
+  const fs = Math.max(7.8, Math.min(11, 190 / pts.length))
+  const line = pts.map((it, i) => `${i ? 'L' : 'M'}${px(i).toFixed(1)} ${py(it.mean).toFixed(1)}`).join(' ')
+  return <svg className="lvlchart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Class average on each graded assessment">
+    {[0, 25, 50, 75, 100].map(v => <g key={v}>
+      <line x1={padL} y1={py(v)} x2={padL + iw} y2={py(v)} stroke="var(--line)" strokeWidth="0.7" />
+      <text x={padL - 5} y={py(v) + 3} textAnchor="end" fontSize="8" fill="var(--mute)">{v}</text>
+    </g>)}
+    <path d={line} fill="none" stroke="var(--or)" strokeWidth="1.8" strokeLinejoin="round" />
+    {pts.map((it, i) => <g key={it.name + i}>
+      <circle cx={px(i)} cy={py(it.mean)} r="2.6" fill="var(--or)" />
+      <text x={px(i)} y={py(it.mean) - 7} textAnchor="middle" fontSize="8" fontWeight="700" fill="var(--ink)">{Math.round(it.mean)}</text>
+      <text x={px(i)} y={H - padB + 8} transform={`rotate(-60 ${px(i)} ${H - padB + 8})`} textAnchor="end" fontSize={fs} fill="var(--mute)">{it.name}</text>
+    </g>)}
+  </svg>
+}
+
 // ---------- the sheet ----------
 // A donut drawn as twenty segments, the same shape the screen draws, small enough to sit beside
 // its legend on one sheet.
@@ -839,7 +866,7 @@ const pieBlock = (title: string, svg: string, legend: unknown[], pal: Palette) =
 function levelChartSvg(items: ReportItem[], pal: Palette, w: number, h: number) {
   const pts = items.filter(i => i.mean !== null)
   if (pts.length < 2) return ''
-  const padL = 26, padR = 6, padT = 16, padB = 42
+  const padL = 30, padR = 12, padT = 18, padB = 40
   const iw = w - padL - padR, ih = h - padT - padB
   const px = (i: number) => padL + (iw * i) / (pts.length - 1)
   const py = (v: number) => padT + ih * (1 - Math.max(0, Math.min(100, v)) / 100)
@@ -852,8 +879,10 @@ function levelChartSvg(items: ReportItem[], pal: Palette, w: number, h: number) 
     return `<circle cx="${px(i).toFixed(1)}" cy="${py(it.mean as number).toFixed(1)}" r="2.1" fill="${pal.accent}"/><text x="${(px(i) + dx).toFixed(1)}" y="${(py(it.mean as number) - 5).toFixed(1)}" text-anchor="${anchor}" font-family="Cairo, Arial" font-size="5.6" font-weight="700" fill="${pal.ink}">${Math.round(it.mean as number)}</text>`
   }).join('')
   const labels = pts.map((it, i) => {
-    const name = it.name.length > 17 ? it.name.slice(0, 16) + '…' : it.name
-    return `<text x="${px(i).toFixed(1)}" y="${h - padB + 7}" transform="rotate(-45 ${px(i).toFixed(1)} ${h - padB + 7})" text-anchor="end" font-family="Cairo, Arial" font-size="6.2" fill="${pal.mute}">${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`
+    // every item keeps its whole name: the label is rotated and the font shrinks as the count grows
+    const name = it.name
+    const fs = Math.max(4.6, Math.min(6.6, 160 / pts.length))
+    return `<text x="${px(i).toFixed(1)}" y="${h - padB + 7}" transform="rotate(-60 ${px(i).toFixed(1)} ${h - padB + 7})" text-anchor="end" font-family="Cairo, Arial" font-size="${fs.toFixed(1)}" fill="${pal.mute}">${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`
   }).join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${grid}<path d="${line}" fill="none" stroke="${pal.accent}" stroke-width="1.4" stroke-linejoin="round"/>${dots}${labels}</svg>`
 }
@@ -862,7 +891,7 @@ const levelBlock = (items: ReportItem[], pal: Palette, w: number) => ({
   stack: [
     { text: 'LEVEL ACROSS ASSESSMENTS', fontSize: 6.6, bold: true, color: pal.mute, characterSpacing: 0.5, margin: [0, 0, 0, 1] as [number, number, number, number] },
     { text: 'Class average (%) on each graded assessment.', fontSize: 5.8, color: pal.mute, margin: [0, 0, 0, 1] as [number, number, number, number] },
-    { svg: levelChartSvg(items, pal, w, 84), fit: [w, 84] as [number, number] },
+    { svg: levelChartSvg(items, pal, w, 100), fit: [w, 100] as [number, number] },
   ],
 })
 
@@ -891,25 +920,16 @@ function pageOf(r: ReportRow, pal: Palette): unknown[] {
     rule(pal, 1.1, 8, 2),
   ]
 
-  // the summary is one line: how many students, the average, and the pass rate
-  out.push(SECT('Summary', pal), {
-    text: [
-      r.students + (r.students === 1 ? ' student' : ' students') + ' on this course',
-      'average ' + pctTxt(r.mean),
-      'pass rate ' + pctTxt(r.pass),
-    ].join('  ·  ') + '.',
-    fontSize: 8, color: pal.ink, lineHeight: 1.15,
-  })
 
   // the six figures the screen leads with, printed the same way
   const items = r.items ?? []
-  const gradedMax = items.filter(i => i.graded > 0).reduce((t, i) => t + (i.weight || 0), 0)
+  const gradedMax = items.filter(i => !i.bonus && i.graded > 0).reduce((t, i) => t + (i.weight || 0), 0)
   const n = r.pcts.length
   const atPass = r.pcts.filter(v => v >= 50).length
   const ptsOf = (v: number | null) => v === null || gradedMax <= 0 ? 'no grades yet' : one(v * gradedMax / 100) + ' of ' + one(gradedMax) + ' pts'
   const figs: [string, string, string][] = [
     ['Class size', String(r.students), 'students enrolled'],
-    ['Assessments', String(items.length), 'items in this course'],
+    ['Assessments', String(items.filter(i => !i.bonus).length), 'items in this course'],
     ['Average', pctTxt(r.mean), ptsOf(r.mean)],
     ['Lowest', q ? one(q.min) + '%' : '-', ptsOf(q ? q.min : null)],
     ['Highest', q ? one(q.max) + '%' : '-', ptsOf(q ? q.max : null)],
@@ -956,11 +976,11 @@ function pageOf(r: ReportRow, pal: Palette): unknown[] {
   out.push(SECT('Grade distribution', pal))
   out.push({
     columns: [
-      { width: 152, ...pieBlock('Students by letter', donutSvg(letterTotal, letterCounts.map((n2, i) => ({ n: n2, color: letterColors[i] })), pal, 54), letterLegend, pal) },
-      { width: 152, ...pieBlock('Students by quartile', donutSvg(qTotal, qCounts.map((n2, i) => ({ n: n2, color: qColors[i] })), pal, 54), qLegend, pal) },
-      { width: '*', ...levelBlock(items, pal, 196) },
+      { width: 148, ...pieBlock('Students by letter', donutSvg(letterTotal, letterCounts.map((n2, i) => ({ n: n2, color: letterColors[i] })), pal, 54), letterLegend, pal) },
+      { width: 148, ...pieBlock('Students by quartile', donutSvg(qTotal, qCounts.map((n2, i) => ({ n: n2, color: qColors[i] })), pal, 54), qLegend, pal) },
+      { width: 198, ...levelBlock(items.filter(i => !i.bonus), pal, 198) },
     ],
-    columnGap: 12,
+    columnGap: 8,
   })
 
   // the spread: ten bands, full width, each with its count and share on the right
@@ -1181,9 +1201,10 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
       email: s.email,
       pct: s.percent_so_far,
     })),
-    items: (items ?? []).filter(i => !i.is_bonus).map(i => ({
+    items: (items ?? []).map(i => ({
       name: i.name,
       weight: i.max_points,
+      bonus: i.is_bonus,
       graded: i.graded_count,
       mean: i.class_average_points !== null && i.max_points ? (100 * i.class_average_points) / i.max_points : null,
       // the item-total correlation the course already computes for the item page, not a new measure
@@ -1261,14 +1282,20 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
                   ['Q3', 'Q2 to Q3', 'var(--rq3)', ov.median],
                   ['Q2', 'Q1 to Q2', 'var(--rq5)', ov.q1],
                   ['Q1 (bottom)', 'below Q1', 'var(--rq7)', null],
-                ].map(([name, bucket, color, cut]) => {
+                ].map(([name, bucket, color]) => {
                   const n = ov.students.filter(s => s.bucket === bucket).length
-                  return <li key={String(bucket)}><i style={{ background: String(color) }} />{String(name)}<b>{cut === null ? String(n) : `${one(Number(cut))}% (${n} stu)`}</b></li>
+                  const total = ov.students.filter(s => s.bucket !== 'no scores').length
+                  return <li key={String(bucket)}><i style={{ background: String(color) }} />{String(name)}<b>{n} ({one(total ? 100 * n / total : 0)}%)</b></li>
                 })}
               </ul>
             </div>
           </section>
           )}
+          <section className="panel gcard">
+            <h3>Level across assessments</h3>
+            <p className="muted lvlnote">Class average (%) on each graded assessment.</p>
+            <LevelChart items={(items ?? []).filter(i => !i.is_bonus).map(i => ({ name: i.name, mean: i.class_average_points !== null && i.max_points ? (100 * i.class_average_points) / i.max_points : null }))} />
+          </section>
         </div>
         <section className="panel rptHistogramBlock">
           <div className="rpth"><h3>How the class is spread</h3><span className="muted">Percent so far</span></div>
