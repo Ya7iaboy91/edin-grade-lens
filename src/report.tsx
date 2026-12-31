@@ -1282,9 +1282,10 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
                   ['Q3', 'Q2 to Q3', 'var(--rq3)', ov.median],
                   ['Q2', 'Q1 to Q2', 'var(--rq5)', ov.q1],
                   ['Q1 (bottom)', 'below Q1', 'var(--rq7)', null],
-                ].map(([name, bucket, color, cut]) => {
+                ].map(([name, bucket, color]) => {
                   const n = ov.students.filter(s => s.bucket === bucket).length
-                  return <li key={String(bucket)}><i style={{ background: String(color) }} />{String(name)}<b>{cut === null ? String(n) : `${one(Number(cut))}% (${n} stu)`}</b></li>
+                  const total = ov.students.filter(s => s.bucket !== 'no scores').length
+                  return <li key={String(bucket)}><i style={{ background: String(color) }} />{String(name)}<b>{n} ({one(total ? 100 * n / total : 0)}%)</b></li>
                 })}
               </ul>
             </div>
