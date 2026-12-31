@@ -900,6 +900,101 @@ async function download(rows: ReportRow[], filename: string): Promise<SavedPdf> 
   return saveDef(reportDocDef(rows), filename)
 }
 
+// ---------- the course report sheet ----------
+// One page a teacher can print or hand out: the histogram the course page is showing, on the left
+// half of the page, and beside it how many students sit at each letter grade. No student name is
+// printed anywhere, and a letter nobody is at is left out of the table. Everything comes from the
+// page the button was pressed on, at that moment: nothing here recalculates a course.
+export type CourseSheet = { code: string; name: string; term: string; pcts: number[]; hist: string | null }
+
+const LETTERS = LETTER_ROWS.map(([l]) => l as string)
+
+// The letters the class actually has, top grade first, with the number of students at each.
+function letterRows(pcts: number[]) {
+  return LETTERS.map(l => ({ l, c: pcts.filter(v => letterOf(v) === l).length })).filter(r => r.c > 0)
+}
+
+function letterTable(pcts: number[], pal: Palette) {
+  const head = ['Letter', 'Students'].map((t, i) => ({
+    text: t.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute, characterSpacing: 0.5,
+    alignment: (i === 0 ? 'left' : 'right') as 'left' | 'right',
+  }))
+  const body = letterRows(pcts).map(r => [
+    { text: r.l, fontSize: 10.5, bold: true, color: pal.ink },
+    { text: String(r.c), fontSize: 10.5, color: pal.ink, alignment: 'right' as const },
+  ])
+  return {
+    table: { headerRows: 1, widths: ['*', '*'], body: [head, ...body] },
+    layout: {
+      hLineWidth: (i: number) => (i <= 1 ? 0.9 : 0.4),
+      vLineWidth: () => 0,
+      hLineColor: (i: number) => (i <= 1 ? pal.accent : pal.line),
+      paddingTop: () => 3.5, paddingBottom: () => 3.5, paddingLeft: () => 0, paddingRight: () => 0,
+    },
+  }
+}
+
+export function courseSheetDef(s: CourseSheet, pal: Palette = themePalette()) {
+  const chart = s.hist
+    ? { svg: s.hist, width: 250 }
+    : { text: 'The histogram appears when three or more students have a grade.', fontSize: 9, color: pal.mute }
+  const foot = ['Course Report', [s.code, s.name].filter(Boolean).join(' '), s.term].filter(Boolean).join('  ·  ')
+  return {
+    pageSize: 'A4',
+    pageMargins: [42, 40, 42, 36],
+    defaultStyle: { font: 'PTSerif', fontSize: 10, color: pal.ink },
+    footer: footerFor(foot, pal),
+    content: [
+      { columns: [
+        { text: 'SCHOOL OF MATHEMATICAL AND COMPUTATIONAL SCIENCES', fontSize: 7.4, bold: true, color: pal.accent, characterSpacing: 1.1, width: '*' },
+        { text: s.term || '', fontSize: 9, bold: true, color: pal.ink, alignment: 'right', width: 'auto' },
+      ] },
+      { text: 'Course Report', fontSize: 22, bold: true, color: pal.ink, margin: [0, 6, 0, 2] },
+      { text: [s.code, s.name].filter(Boolean).join('  ·  '), fontSize: 11, color: pal.mute },
+      rule(pal, 1.2, 8, 10),
+      SECT('Grade distribution', pal),
+      { columns: [
+        { width: 255, stack: [chart] },
+        { width: '*', margin: [16, 0, 0, 0], stack: [letterTable(s.pcts, pal)] },
+      ] },
+    ],
+  }
+}
+
+// The histogram as the page draws it, copied into the document: every colour and size the chart
+// takes from the page's stylesheet is written onto the copy, because the PDF library cannot see
+// that stylesheet. The copy keeps the chart's own viewBox, so it prints at any size without blur.
+export function svgSnapshot(svg: SVGSVGElement): string {
+  const clone = svg.cloneNode(true) as SVGSVGElement
+  const live = [svg, ...Array.from(svg.querySelectorAll('*'))]
+  const copy = [clone, ...Array.from(clone.querySelectorAll('*'))]
+  const props = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'font-size', 'font-weight', 'font-family', 'text-anchor', 'opacity', 'fill-opacity', 'stroke-opacity']
+  copy.forEach((el, i) => {
+    const src = live[i] as Element | undefined
+    if (!src || typeof getComputedStyle !== 'function') return
+    const cs = getComputedStyle(src)
+    for (const p of props) {
+      const v = cs.getPropertyValue(p).trim()
+      // the library reads plain numbers: a unit it does not know is dropped here
+      if (v && v !== 'normal' && v !== 'none' && v !== 'auto') el.setAttribute(p, v.replace(/px$/, ''))
+    }
+  })
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+  const vb = svg.getAttribute('viewBox')
+  if (vb) {
+    const [x, y, w, h] = vb.split(/[\s,]+/).map(Number)
+    if ([x, y, w, h].every(n => Number.isFinite(n))) {
+      clone.setAttribute('width', String(w))
+      clone.setAttribute('height', String(h))
+    }
+  }
+  return new XMLSerializer().serializeToString(clone)
+}
+
+export async function saveCourseSheet(s: CourseSheet, filename: string): Promise<SavedPdf> {
+  return saveDef(courseSheetDef(s), filename)
+}
+
 // ---------- shared bits ----------
 function FigureCard({ label, value, unit, manual, exportValue, onEdit }: {
   label: string; value: number | null; unit?: string; manual: boolean; exportValue: number | null; onEdit: () => void
