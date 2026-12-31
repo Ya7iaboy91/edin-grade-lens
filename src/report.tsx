@@ -815,7 +815,7 @@ const legendRow = (color: string, name: string, value: string, pal: Palette) => 
   columns: [
     { width: 6, canvas: [{ type: 'rect', x: 0, y: 1.4, w: 6, h: 6, color }] },
     // name and count are one line so a narrow column can never push the number onto its own row
-    { width: '*', text: name + '   ' + value, fontSize: 6.5, color: pal.ink },
+    { width: '*', text: name + '  ' + value, fontSize: 6.1, color: pal.ink },
   ],
   columnGap: 3,
   margin: [0, 1.2, 0, 1.2] as [number, number, number, number],
@@ -826,7 +826,7 @@ const pieBlock = (title: string, svg: string, legend: unknown[], pal: Palette) =
     { text: title.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute, characterSpacing: 0.5, margin: [0, 0, 0, 3] as [number, number, number, number] },
     { columns: [
       { width: '*', text: '' },
-      { width: 62, svg, fit: [62, 62] as [number, number] },
+      { width: 54, svg, fit: [54, 54] as [number, number] },
       { width: 'auto', stack: legend },
       { width: '*', text: '' },
     ], columnGap: 4 },
@@ -839,16 +839,21 @@ const pieBlock = (title: string, svg: string, legend: unknown[], pal: Palette) =
 function levelChartSvg(items: ReportItem[], pal: Palette, w: number, h: number) {
   const pts = items.filter(i => i.mean !== null)
   if (pts.length < 2) return ''
-  const padL = 20, padR = 8, padT = 20, padB = 40
+  const padL = 26, padR = 6, padT = 16, padB = 42
   const iw = w - padL - padR, ih = h - padT - padB
   const px = (i: number) => padL + (iw * i) / (pts.length - 1)
   const py = (v: number) => padT + ih * (1 - Math.max(0, Math.min(100, v)) / 100)
   const grid = [0, 25, 50, 75, 100].map(v => `<line x1="${padL}" y1="${py(v).toFixed(1)}" x2="${padL + iw}" y2="${py(v).toFixed(1)}" stroke="${pal.line}" stroke-width="0.6"/><text x="${padL - 3}" y="${(py(v) + 2.4).toFixed(1)}" text-anchor="end" font-family="Cairo, Arial" font-size="6" fill="${pal.mute}">${v}</text>`).join('')
   const line = pts.map((it, i) => `${i ? 'L' : 'M'}${px(i).toFixed(1)} ${py(it.mean as number).toFixed(1)}`).join(' ')
-  const dots = pts.map((it, i) => `<circle cx="${px(i).toFixed(1)}" cy="${py(it.mean as number).toFixed(1)}" r="2.1" fill="${pal.accent}"/><text x="${px(i).toFixed(1)}" y="${(py(it.mean as number) - 5).toFixed(1)}" text-anchor="middle" font-family="Cairo, Arial" font-size="5.6" font-weight="700" fill="${pal.ink}">${Math.round(it.mean as number)}</text>`).join('')
+  // the first and last labels are anchored inward so they never sit on the axis
+  const dots = pts.map((it, i) => {
+    const anchor = i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'
+    const dx = i === 0 ? 3 : i === pts.length - 1 ? -3 : 0
+    return `<circle cx="${px(i).toFixed(1)}" cy="${py(it.mean as number).toFixed(1)}" r="2.1" fill="${pal.accent}"/><text x="${(px(i) + dx).toFixed(1)}" y="${(py(it.mean as number) - 5).toFixed(1)}" text-anchor="${anchor}" font-family="Cairo, Arial" font-size="5.6" font-weight="700" fill="${pal.ink}">${Math.round(it.mean as number)}</text>`
+  }).join('')
   const labels = pts.map((it, i) => {
-    const name = it.name.length > 14 ? it.name.slice(0, 13) + '…' : it.name
-    return `<text x="${px(i).toFixed(1)}" y="${h - padB + 7}" transform="rotate(-45 ${px(i).toFixed(1)} ${h - padB + 7})" text-anchor="end" font-family="Cairo, Arial" font-size="5.4" fill="${pal.mute}">${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`
+    const name = it.name.length > 17 ? it.name.slice(0, 16) + '…' : it.name
+    return `<text x="${px(i).toFixed(1)}" y="${h - padB + 7}" transform="rotate(-45 ${px(i).toFixed(1)} ${h - padB + 7})" text-anchor="end" font-family="Cairo, Arial" font-size="6.2" fill="${pal.mute}">${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`
   }).join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${grid}<path d="${line}" fill="none" stroke="${pal.accent}" stroke-width="1.4" stroke-linejoin="round"/>${dots}${labels}</svg>`
 }
@@ -856,9 +861,8 @@ function levelChartSvg(items: ReportItem[], pal: Palette, w: number, h: number) 
 const levelBlock = (items: ReportItem[], pal: Palette, w: number) => ({
   stack: [
     { text: 'LEVEL ACROSS ASSESSMENTS', fontSize: 6.6, bold: true, color: pal.mute, characterSpacing: 0.5, margin: [0, 0, 0, 1] as [number, number, number, number] },
-    { text: 'Class average on each graded assessment.', fontSize: 5.8, color: pal.mute, margin: [0, 0, 0, 2] as [number, number, number, number] },
-    { text: 'Class average (%)', fontSize: 5.8, color: pal.mute, margin: [0, 0, 0, 1] as [number, number, number, number] },
-    { svg: levelChartSvg(items, pal, w, 118), fit: [w, 118] as [number, number] },
+    { text: 'Class average (%) on each graded assessment.', fontSize: 5.8, color: pal.mute, margin: [0, 0, 0, 1] as [number, number, number, number] },
+    { svg: levelChartSvg(items, pal, w, 84), fit: [w, 84] as [number, number] },
   ],
 })
 
@@ -952,9 +956,9 @@ function pageOf(r: ReportRow, pal: Palette): unknown[] {
   out.push(SECT('Grade distribution', pal))
   out.push({
     columns: [
-      { width: '*', ...pieBlock('Students by letter', donutSvg(letterTotal, letterCounts.map((n2, i) => ({ n: n2, color: letterColors[i] })), pal, 62), letterLegend, pal) },
-      { width: '*', ...pieBlock('Students by quartile', donutSvg(qTotal, qCounts.map((n2, i) => ({ n: n2, color: qColors[i] })), pal, 62), qLegend, pal) },
-      { width: '*', ...levelBlock(items, pal, 158) },
+      { width: 152, ...pieBlock('Students by letter', donutSvg(letterTotal, letterCounts.map((n2, i) => ({ n: n2, color: letterColors[i] })), pal, 54), letterLegend, pal) },
+      { width: 152, ...pieBlock('Students by quartile', donutSvg(qTotal, qCounts.map((n2, i) => ({ n: n2, color: qColors[i] })), pal, 54), qLegend, pal) },
+      { width: '*', ...levelBlock(items, pal, 196) },
     ],
     columnGap: 12,
   })
