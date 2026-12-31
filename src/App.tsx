@@ -13,7 +13,7 @@ import { AppraisalTool } from './appraisalview'
 import { SEASONS, parseTerm, termYears, type Season } from './terms'
 import { setTermOverride } from './supa'
 import { courseNameFromFile } from './csv'
-import { CourseReport, SemesterReport, saveCourseSheet, svgSnapshot } from './report'
+import { CourseReport, SemesterReport } from './report'
 import { FacultyBody, SiteVisits, Overview as FacultyOverview, AssessmentLines, Legend, Table, Kpi, Hist, MIN, type FacultyData, type Series } from './faculty'
 import { teacherOverallData, type TeacherOverall } from './overall'
 import { Donut, SegRing, SegQuart, ClassTrend, DistChart, ItemSpread, ItemRanks, HistDensity, BoxPlot, Bar, ItemPolygon, ItemsChart, ScoreLines, VBar, ItemRankDots, CourseDots, ItemHist, HistChart, TrendSpark } from './charts'
@@ -336,7 +336,7 @@ function AppInner() {
   if (sc.s === 'semester') return <Shell onHome={home} tool=""><SemesterReport onBack={() => setSc({ s: 'picker', role: 'teacher' })} onCourse={id => setSc({ s: 'report', id })} /></Shell>
   if (sc.s === 'report') return <Shell onHome={home} tool=""><CourseReport id={sc.id} onBack={() => setSc(sc.from === 'overview' ? { s: 'overview', id: sc.id } : { s: 'semester' })} /></Shell>
   if (sc.s === 'picker') return <Picker onHome={home} onPick={id => setSc({ s: 'overview', id })} onSemester={() => setSc({ s: 'semester' })} />
-  if (sc.s === 'overview') return <TeacherOverview id={sc.id} tab={sc.tab} onTab={t => setSc({ s: 'overview', id: sc.id, tab: t })} onHome={home} onBack={() => setSc({ s: 'picker', role: 'teacher' })} onView={st => setSc({ s: 'course', role: 'teacher', id: sc.id, viewAs: st, fromTab: sc.tab })} />
+  if (sc.s === 'overview') return <TeacherOverview id={sc.id} tab={sc.tab} onTab={t => setSc({ s: 'overview', id: sc.id, tab: t })} onHome={home} onBack={() => setSc({ s: 'picker', role: 'teacher' })} onReport={() => setSc({ s: 'report', id: sc.id, from: 'overview' })} onView={st => setSc({ s: 'course', role: 'teacher', id: sc.id, viewAs: st, fromTab: sc.tab })} />
   return <CourseScreen sc={sc} onTab={i => setSc({ ...sc, tab: i })} onHome={home} onBack={() => setSc({ s: 'overview', id: sc.id, tab: sc.fromTab })} />
   }
   return <Frame key={ver} sc={sc} onHome={home} onSemester={() => setSc({ s: 'semester' })}
@@ -774,7 +774,7 @@ function CreditTile({ id }: { id: number }) {
     <em role="status" aria-live="polite">{msg === 'Saved' ? 'Saved' : msg || (val === null ? 'not set, students enter it themselves' : 'students see this')}</em></div>
 }
 
-function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: number; tab?: 'perf' | 'all' | 'groups' | 'res'; onTab: (t?: 'perf' | 'all' | 'groups' | 'res') => void; onHome: () => void; onBack: () => void; onView: (s: TeacherRow) => void }) {
+function TeacherOverview({ id, tab, onTab, onHome, onBack, onView, onReport }: { id: number; tab?: 'perf' | 'all' | 'groups' | 'res'; onTab: (t?: 'perf' | 'all' | 'groups' | 'res') => void; onHome: () => void; onBack: () => void; onView: (s: TeacherRow) => void; onReport: () => void }) {
   const TABKEYS = [undefined, 'perf', 'all', 'res'] as const
   const mainRef = useRef<HTMLElement | null>(null)
   useTabSwipe({
@@ -794,11 +794,6 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
   useEffect(() => { setItems(null); setViews(null); api.teacherOverview(id).then(ov => { if (!ov.students[0]) { setItems([]); setViews({}); return }; return Promise.all(ov.students.map(x => api.teacherViewAs(id, x.student_id).then(v => [x.student_id, v] as const))).then(vs => { const m = Object.fromEntries(vs); setViews(m); setItems(m[ov.students[0].student_id].assessments) }) }).catch(() => { setItems([]); setViews({}) }) }, [id])
   const reload = () => { api.teacherOverview(id).then(setO) }
   useEffect(() => { reload() }, [id])
-  // Course Report: the button sits under the course's own cards, and one press makes the PDF from
-  // the page as it stands - the histogram it is drawing and the letters of the same figures.
-  const [repBusy, setRepBusy] = useState(false)
-  const [repErr, setRepErr] = useState('')
-  const histRef = useRef<HTMLElement | null>(null)
   if (!o) return <main className="wide" />
   const pcts = o.students.map(x => x.percent_so_far).filter((x): x is number => x !== null); const mn = pcts.length ? Math.min(...pcts) : null; const mx = pcts.length ? Math.max(...pcts) : null
   const reg = (items ?? []).filter(x => !x.is_bonus); const gItems = (items ?? []).filter(x => x.graded_count > 0); const pItems = (items ?? []).filter(x => x.graded_count === 0)
@@ -827,20 +822,9 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
       <a className="alertbtn" href={lowGradeMailto({ email: s.email, name: s.name, percent: s.percent_so_far as number, points: s.points, gradedMax: gm, courseName: course?.name ?? '', courseCode: course?.code ?? '', term: course?.term, instructor: instr, threshold: lowTier })} title={'Write the alert email to ' + (s.name || s.email)}><BellIcon />Send Alert</a>
     </li>)}</ul>}
   </section>
-  const makeReport = async () => {
-    setRepBusy(true); setRepErr('')
-    try {
-      const el = histRef.current?.querySelector('svg') as SVGSVGElement | null
-      const file = 'Course report ' + (course?.code || course?.name || '') + ' ' + (course?.term || 'no term') + '.pdf'
-      await saveCourseSheet({
-        code: course?.code ?? '', name: course?.name ?? '', term: course?.term ?? '',
-        pcts, hist: el ? svgSnapshot(el) : null,
-      }, file)
-    } catch (e) { setRepErr((e as Error).message || 'The PDF could not be made.') } finally { setRepBusy(false) }
-  }
   // Course Report sits beside Course options, exactly as the dashboard has it: in the tab row on a
   // wide screen, and in its own row above the tabs on a phone, where the two would not fit there.
-  return <main className="wide" ref={mainRef}><button className="link" onClick={onBack}>← Courses</button><div className="tabrow"><SlideTabs tab={tab} onTab={onTab} /></div>
+  return <main className="wide" ref={mainRef}><button className="link" onClick={onBack}>← Courses</button><div className="rptctlrow"><span className="coptphone"><button className="rptopen" onClick={onReport}>Course Report</button><CourseOptions id={id} /></span></div><div className="tabrow"><SlideTabs tab={tab} onTab={onTab} /><span className="coptdesk"><button className="rptopen" onClick={onReport}>Course Report</button><CourseOptions id={id} /></span></div>
     {tab === undefined ? <div className="ovgrid"><div className="ovmain">
     <section className="summary"><h2>Course Summary</h2>
     <div className="kpis sumkpis">
@@ -857,13 +841,11 @@ function TeacherOverview({ id, tab, onTab, onHome, onBack, onView }: { id: numbe
       <button type="button" className={'kpi warn kpibtn' + (lowTier === 50 ? ' on' : '')} aria-expanded={lowTier === 50} aria-controls="lowlist" title={under(50).length ? 'Show the ' + under(50).length + ' student' + (under(50).length === 1 ? '' : 's') + ' below 50%' : 'No student is below 50%'} onClick={() => setLowTier(t => t === 50 ? null : 50)}><span className="kpihead"><small>Below 50% {chip}</small><i className="kpi-chev" aria-hidden="true">{lowTier === 50 ? '\u25B4' : '\u25BE'}</i></span><b>{halfN}</b><em>{pcts.length ? pct1(100 * halfN / pcts.length) : pct1(0)} of {pcts.length} students</em></button>
       {lowTier === 50 && lowPanel}
     </div></section>
-    <div className="rptbtns"><button className="rptopen" disabled={repBusy} onClick={() => void makeReport()}>{repBusy ? 'Preparing...' : 'Course Report'}</button><CourseOptions id={id} /></div>
-    {repErr ? <p className="err rpterr" role="status">{repErr}</p> : null}
     <div className="sumcharts sumdonuts">{done !== null && <section className="panel progress pcompact"><h3>Course progress</h3><div className="ringrow"><SegRing pct={done} label={done + ' percent of the course is graded'} tip={gItems.length + ' of ' + (items ?? []).length + ' items graded so far'} /><ul className="dlegend"><li><span><b>{pct1(done)}</b> of the course is done</span></li><li><span><b>{gItems.length} of {(items ?? []).length}</b> items graded</span></li></ul></div></section>}
       <section className="panel"><h3>Students by quartile</h3><div className="ringrow"><SegQuart label="Share of students in each quartile group" parts={[{ v: o.students.filter(x => x.bucket === 'above Q3').length, c: 'var(--rq1)', d: 'var(--rq2)', name: 'Q4 (top)', tip: o.students.filter(x => x.bucket === 'above Q3').map(x => x.name || x.email).join('\n') }, { v: o.students.filter(x => x.bucket === 'Q2 to Q3').length, c: 'var(--rq3)', d: 'var(--rq4)', name: 'Q3', tip: o.students.filter(x => x.bucket === 'Q2 to Q3').map(x => x.name || x.email).join('\n') }, { v: o.students.filter(x => x.bucket === 'Q1 to Q2').length, c: 'var(--rq5)', d: 'var(--rq6)', name: 'Q2', tip: o.students.filter(x => x.bucket === 'Q1 to Q2').map(x => x.name || x.email).join('\n') }, { v: o.students.filter(x => x.bucket === 'below Q1').length, c: 'var(--rq7)', d: 'var(--rq8)', name: 'Q1 (bottom)', tip: o.students.filter(x => x.bucket === 'below Q1').map(x => x.name || x.email).join('\n') }]} center={String(o.students.filter(x => x.bucket !== 'no scores').length)} /><ul className="dlegend">{[['Q4 (top)', 'above Q3', 'var(--rq1)'], ['Q3', 'Q2 to Q3', 'var(--rq3)'], ['Q2', 'Q1 to Q2', 'var(--rq5)'], ['Q1 (bottom)', 'below Q1', 'var(--rq7)']].map(([nm, bk, c], qi) => { const n = o.students.filter(x => x.bucket === bk).length, st = pcts.length ? stats(pcts) : null, top = st ? [st.max, st.q3, st.med, st.q1][qi] : null; return <li key={bk}><i style={{ background: c }} />{nm}<b>{top !== null ? `${pct1(top)} (${n} stu)` : n}</b></li> })}</ul></div></section>
       <GradeDonut scores={o.students.filter(x => x.percent_so_far !== null).map(x => x.percent_so_far as number)} /></div>
     <div className="sumcharts trendrow"><section className="panel sc-trend"><h3>Level across assessments</h3><p className="muted">Class average on each graded assessment.</p>{items === null ? <p className="muted">Loading...</p> : <ClassTrend items={items} />}</section>
-      <section className="panel spreadcard" ref={histRef}><h3>How the class is spread {chip}</h3><HistChart pct={pcts} mine={null} xLabel="Percent so far" title="" tall /></section></div>
+      <section className="panel spreadcard"><h3>How the class is spread {chip}</h3><HistChart pct={pcts} mine={null} xLabel="Percent so far" title="" tall /></section></div>
     </div>
     <aside className="panel itemspanel itm"><h3>Items</h3>{items === null ? <p className="muted">Loading...</p> : <>
       <div className="itm-sec"><span>Graded</span><em>{gItems.length}</em></div>{gItems.length === 0 && <p className="muted itm-none">Nothing graded yet.</p>}{gItems.map(x => <div key={x.id} className="itm-row done"><i /><div className="itm-name"><span>{x.name}</span>{x.graded_count < o.students.length && <small>{x.graded_count} of {o.students.length} graded</small>}</div><b>{x.max_points} pts</b></div>)}

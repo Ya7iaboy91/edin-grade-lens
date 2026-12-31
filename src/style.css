@@ -495,14 +495,18 @@ html[data-mode="dark"] .themepick>small{color:#9a9684}
 /* ---------- Appraisal Builder (added from the dashboard build; scoped to .appr/.rpt so no Lens rule changes) ---------- */
 
 /* ---------- course report ---------- */
+.rptctlrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.rptctlrow .coptwrap{margin-left:0}
 .rptopen{padding:7px 14px;border:1px solid var(--or);border-radius:999px;background:var(--or);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 .rptopen:hover{filter:brightness(1.06)}
-.rptopen:disabled{opacity:.6;cursor:default;filter:none}
-/* The Course Report and Course options buttons sit side by side under the course's own cards, on a
-   wide screen and on a phone alike: the pair is one row, and the row belongs to the cards it follows. */
-.rptbtns{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 0}
-.rptbtns .coptwrap{margin-left:0}
-.rpterr{margin:8px 0 0}
+/* The Course Report button and the Course options button share the right end of the tab row on a
+   wide screen; on a phone they move to their own row above the tabs, the place the dashboard gives
+   them, because the two buttons and the tab strip do not fit on one line there. */
+.coptphone{display:none}
+.coptdesk{display:flex;align-items:center;gap:8px;margin-left:auto;flex:0 0 auto}
+.coptdesk .coptwrap,.coptphone .coptwrap{margin-left:0}
+@media (min-width:900px){.rptctlrow{display:none}}
+@media (max-width:899px){.rptctlrow{display:flex}.coptphone{display:flex;align-items:center;gap:8px}.coptdesk{display:none}}
 main.rpt{max-width:860px;margin:0 auto}
 .rpthead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .rpthead h1{font-size:26px;margin:0}
@@ -1135,12 +1139,14 @@ html[data-edin] .catkpi.catkpibtn,.catkpi.catkpibtn{background:#f8e9f0;border:1p
 @media (min-width:900px){
   .tabrow .ovtabs{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:100%}
   .tabrow .ovtabs::-webkit-scrollbar{display:none}
+  .tabrow .coptwrap{margin-left:auto}
 }
 
 /* At phone widths the drawer is the only rail; all five overview tabs fit on one row. */
 @media (max-width:899px){
   html[data-edin] .themed[data-screen="generator"] > .siden{display:none}
   .tabrow{display:grid;min-width:0;gap:6px}
+  .tabrow .coptwrap{grid-row:1;justify-self:end;margin-left:0}
   .tabrow .ovtabs{display:flex;flex-wrap:nowrap;gap:4px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
   .tabrow .ovtabs button,html[data-edin] .tabrow .ovtabs button{flex:1 0 auto;white-space:nowrap;padding:8px 3px;font-size:11.5px;text-align:center;margin:0}
   .tabrow .ovtabs .tabind{display:none}
