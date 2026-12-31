@@ -264,7 +264,7 @@ function ensurePdf(): Promise<PdfMake> {
   return pdfLibs
 }
 
-export type ReportItem = { name: string; weight: number; graded: number; mean: number | null }
+export type ReportItem = { name: string; weight: number; graded: number; mean: number | null; disc?: number | null }
 
 export type ReportRow = {
   code: string
@@ -595,7 +595,7 @@ function gradeDistributionMatch(r: ReportRow, pal: Palette) {
 
 function itemsTable(r: ReportRow, pal: Palette, s = 1) {
   const items = r.items ?? []
-  const head = ['Item', 'Weight', 'Submitted', 'Rate', 'Average'].map((t, i) => ({
+  const head = ['Item', 'Weight', 'Submitted', 'Rate', 'Average', 'Discrimination'].map((t, i) => ({
     text: t.toUpperCase(), fontSize: 6.6 * s, bold: true, color: pal.mute,
     alignment: i === 0 ? 'left' as const : 'right' as const, characterSpacing: 0.5,
   }))
@@ -607,6 +607,7 @@ function itemsTable(r: ReportRow, pal: Palette, s = 1) {
       { text: i.graded + ' of ' + r.students, fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
       { text: one(rate) + '%', fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
       { text: i.mean === null ? '-' : one(i.mean) + '%', fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
+      { text: i.disc === null || i.disc === undefined ? '\u2013' : i.disc.toFixed(1), fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
     ]
   })
   const totalW = items.reduce((a, i) => a + (i.weight || 0), 0)
@@ -618,9 +619,11 @@ function itemsTable(r: ReportRow, pal: Palette, s = 1) {
     { text: avgGraded + ' of ' + r.students + ' avg', fontSize: 8.8 * s, bold: true, alignment: 'right' as const, color: pal.accent },
     { text: one(avgRate) + '%', fontSize: 8.8 * s, bold: true, alignment: 'right' as const, color: pal.accent },
     { text: pctTxt(r.mean), fontSize: 8.8 * s, bold: true, alignment: 'right' as const, color: pal.accent },
+    // the course as a whole is not an item: the figure has no meaning on this row
+    { text: '\u2013', fontSize: 8.8 * s, bold: true, alignment: 'right' as const, color: pal.accent },
   ]
   return {
-    table: { headerRows: 1, widths: ['*', 56, 74, 46, 46], body: [head, ...rows, total] },
+    table: { headerRows: 1, widths: ['*', 50, 66, 40, 40, 58], body: [head, ...rows, total] },
     layout: {
       hLineWidth: (i: number) => i === 0 ? 0 : (i === 1 ? 0.6 : 0.3),
       vLineWidth: () => 0, hLineColor: (i: number) => i === 1 ? pal.accent : pal.line,
@@ -810,9 +813,9 @@ function donutSvg(total: number, slices: { n: number; color: string }[], pal: Pa
 // of being pushed out to the edge of the sheet.
 const legendRow = (color: string, name: string, value: string, pal: Palette) => ({
   columns: [
-    { width: 7, canvas: [{ type: 'rect', x: 0, y: 1.6, w: 7, h: 7, color }] },
-    { width: '*', text: name, fontSize: 7.2, color: pal.ink },
-    { width: 'auto', text: value, fontSize: 7.2, color: pal.ink, margin: [7, 0, 0, 0] as [number, number, number, number] },
+    { width: 6, canvas: [{ type: 'rect', x: 0, y: 1.4, w: 6, h: 6, color }] },
+    // name and count are one line so a narrow column can never push the number onto its own row
+    { width: '*', text: name + '   ' + value, fontSize: 6.5, color: pal.ink },
   ],
   columnGap: 3,
   margin: [0, 1.2, 0, 1.2] as [number, number, number, number],
@@ -823,10 +826,39 @@ const pieBlock = (title: string, svg: string, legend: unknown[], pal: Palette) =
     { text: title.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute, characterSpacing: 0.5, margin: [0, 0, 0, 3] as [number, number, number, number] },
     { columns: [
       { width: '*', text: '' },
-      { width: 66, svg, fit: [66, 66] as [number, number] },
+      { width: 62, svg, fit: [62, 62] as [number, number] },
       { width: 'auto', stack: legend },
       { width: '*', text: '' },
     ], columnGap: 4 },
+  ],
+})
+
+
+// The class average on each graded assessment, drawn as a line the same way the screen draws it:
+// one point per item, the value above it, the item's name under the axis.
+function levelChartSvg(items: ReportItem[], pal: Palette, w: number, h: number) {
+  const pts = items.filter(i => i.mean !== null)
+  if (pts.length < 2) return ''
+  const padL = 20, padR = 8, padT = 20, padB = 40
+  const iw = w - padL - padR, ih = h - padT - padB
+  const px = (i: number) => padL + (iw * i) / (pts.length - 1)
+  const py = (v: number) => padT + ih * (1 - Math.max(0, Math.min(100, v)) / 100)
+  const grid = [0, 25, 50, 75, 100].map(v => `<line x1="${padL}" y1="${py(v).toFixed(1)}" x2="${padL + iw}" y2="${py(v).toFixed(1)}" stroke="${pal.line}" stroke-width="0.6"/><text x="${padL - 3}" y="${(py(v) + 2.4).toFixed(1)}" text-anchor="end" font-family="Cairo, Arial" font-size="6" fill="${pal.mute}">${v}</text>`).join('')
+  const line = pts.map((it, i) => `${i ? 'L' : 'M'}${px(i).toFixed(1)} ${py(it.mean as number).toFixed(1)}`).join(' ')
+  const dots = pts.map((it, i) => `<circle cx="${px(i).toFixed(1)}" cy="${py(it.mean as number).toFixed(1)}" r="2.1" fill="${pal.accent}"/><text x="${px(i).toFixed(1)}" y="${(py(it.mean as number) - 5).toFixed(1)}" text-anchor="middle" font-family="Cairo, Arial" font-size="5.6" font-weight="700" fill="${pal.ink}">${Math.round(it.mean as number)}</text>`).join('')
+  const labels = pts.map((it, i) => {
+    const name = it.name.length > 14 ? it.name.slice(0, 13) + '…' : it.name
+    return `<text x="${px(i).toFixed(1)}" y="${h - padB + 7}" transform="rotate(-45 ${px(i).toFixed(1)} ${h - padB + 7})" text-anchor="end" font-family="Cairo, Arial" font-size="5.4" fill="${pal.mute}">${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`
+  }).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${grid}<path d="${line}" fill="none" stroke="${pal.accent}" stroke-width="1.4" stroke-linejoin="round"/>${dots}${labels}</svg>`
+}
+
+const levelBlock = (items: ReportItem[], pal: Palette, w: number) => ({
+  stack: [
+    { text: 'LEVEL ACROSS ASSESSMENTS', fontSize: 6.6, bold: true, color: pal.mute, characterSpacing: 0.5, margin: [0, 0, 0, 1] as [number, number, number, number] },
+    { text: 'Class average on each graded assessment.', fontSize: 5.8, color: pal.mute, margin: [0, 0, 0, 2] as [number, number, number, number] },
+    { text: 'Class average (%)', fontSize: 5.8, color: pal.mute, margin: [0, 0, 0, 1] as [number, number, number, number] },
+    { svg: levelChartSvg(items, pal, w, 118), fit: [w, 118] as [number, number] },
   ],
 })
 
@@ -920,10 +952,11 @@ function pageOf(r: ReportRow, pal: Palette): unknown[] {
   out.push(SECT('Grade distribution', pal))
   out.push({
     columns: [
-      { width: '*', ...pieBlock('Students by letter', donutSvg(letterTotal, letterCounts.map((n2, i) => ({ n: n2, color: letterColors[i] })), pal, 66), letterLegend, pal) },
-      { width: '*', ...pieBlock('Students by quartile', donutSvg(qTotal, qCounts.map((n2, i) => ({ n: n2, color: qColors[i] })), pal, 66), qLegend, pal) },
+      { width: '*', ...pieBlock('Students by letter', donutSvg(letterTotal, letterCounts.map((n2, i) => ({ n: n2, color: letterColors[i] })), pal, 62), letterLegend, pal) },
+      { width: '*', ...pieBlock('Students by quartile', donutSvg(qTotal, qCounts.map((n2, i) => ({ n: n2, color: qColors[i] })), pal, 62), qLegend, pal) },
+      { width: '*', ...levelBlock(items, pal, 158) },
     ],
-    columnGap: 18,
+    columnGap: 12,
   })
 
   // the spread: ten bands, full width, each with its count and share on the right
@@ -1077,6 +1110,8 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
   const [items, setItems] = useState<Assessment[] | null>(null)
   const [instructor, setInstructor] = useState('')
   const [saved, setSaved] = useState<Saved>({ manual: {} })
+  // item-total correlation per assessment, read from the same api.itemStats the item page uses
+  const [stats, setStats] = useState<Record<number, number | null>>({})
   useEffect(() => {
     api.teacherCourses().then(l => {
       const c = l.find(x => x.id === id)
@@ -1094,6 +1129,14 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
   }, [id])
 
   useEffect(() => { if (term) setSaved(readSaved(id, term)) }, [id, term])
+
+  useEffect(() => {
+    if (!items || !items.length) return
+    let live = true
+    Promise.all(items.map(a => api.itemStats(id, a.id).then(st => [a.id, st.corr] as const).catch(() => [a.id, null] as const)))
+      .then(pairs => { if (live) setStats(Object.fromEntries(pairs)) })
+    return () => { live = false }
+  }, [id, items])
   const f = useMemo(() => figuresOf(o), [o])
   const ov = o
   const store = (next: Saved) => { setSaved(next); writeSaved(id, term, next) }
@@ -1139,6 +1182,8 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
       weight: i.max_points,
       graded: i.graded_count,
       mean: i.class_average_points !== null && i.max_points ? (100 * i.class_average_points) / i.max_points : null,
+      // the item-total correlation the course already computes for the item page, not a new measure
+      disc: stats[i.id] ?? null,
     })),
     survey: saved.survey ?? null,
   })
