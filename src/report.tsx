@@ -264,7 +264,7 @@ function ensurePdf(): Promise<PdfMake> {
   return pdfLibs
 }
 
-export type ReportItem = { name: string; weight: number; graded: number; mean: number | null; disc?: number | null }
+export type ReportItem = { name: string; weight: number; graded: number; mean: number | null; disc?: number | null; bonus?: boolean }
 
 export type ReportRow = {
   code: string
@@ -603,14 +603,14 @@ function itemsTable(r: ReportRow, pal: Palette, s = 1) {
     const rate = r.students ? (100 * i.graded) / r.students : 0
     return [
       { text: i.name, fontSize: 8.6 * s, color: pal.ink },
-      { text: i.weight ? one(i.weight) + '%' : '-', fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
+      { text: i.bonus ? 'bonus' : i.weight ? one(i.weight) + '%' : '-', fontSize: 8.6 * s, alignment: 'right' as const, color: i.bonus ? pal.mute : pal.ink },
       { text: i.graded + ' of ' + r.students, fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
       { text: one(rate) + '%', fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
       { text: i.mean === null ? '-' : one(i.mean) + '%', fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
       { text: i.disc === null || i.disc === undefined ? '\u2013' : i.disc.toFixed(1), fontSize: 8.6 * s, alignment: 'right' as const, color: pal.ink },
     ]
   })
-  const totalW = items.reduce((a, i) => a + (i.weight || 0), 0)
+  const totalW = items.filter(i => !i.bonus).reduce((a, i) => a + (i.weight || 0), 0)
   const avgGraded = items.length ? Math.round(items.reduce((a, i) => a + i.graded, 0) / items.length) : 0
   const avgRate = items.length ? items.reduce((a, i) => a + (r.students ? (100 * i.graded) / r.students : 0), 0) / items.length : 0
   const total = [
@@ -923,13 +923,13 @@ function pageOf(r: ReportRow, pal: Palette): unknown[] {
 
   // the six figures the screen leads with, printed the same way
   const items = r.items ?? []
-  const gradedMax = items.filter(i => i.graded > 0).reduce((t, i) => t + (i.weight || 0), 0)
+  const gradedMax = items.filter(i => !i.bonus && i.graded > 0).reduce((t, i) => t + (i.weight || 0), 0)
   const n = r.pcts.length
   const atPass = r.pcts.filter(v => v >= 50).length
   const ptsOf = (v: number | null) => v === null || gradedMax <= 0 ? 'no grades yet' : one(v * gradedMax / 100) + ' of ' + one(gradedMax) + ' pts'
   const figs: [string, string, string][] = [
     ['Class size', String(r.students), 'students enrolled'],
-    ['Assessments', String(items.length), 'items in this course'],
+    ['Assessments', String(items.filter(i => !i.bonus).length), 'items in this course'],
     ['Average', pctTxt(r.mean), ptsOf(r.mean)],
     ['Lowest', q ? one(q.min) + '%' : '-', ptsOf(q ? q.min : null)],
     ['Highest', q ? one(q.max) + '%' : '-', ptsOf(q ? q.max : null)],
@@ -978,7 +978,7 @@ function pageOf(r: ReportRow, pal: Palette): unknown[] {
     columns: [
       { width: 148, ...pieBlock('Students by letter', donutSvg(letterTotal, letterCounts.map((n2, i) => ({ n: n2, color: letterColors[i] })), pal, 54), letterLegend, pal) },
       { width: 148, ...pieBlock('Students by quartile', donutSvg(qTotal, qCounts.map((n2, i) => ({ n: n2, color: qColors[i] })), pal, 54), qLegend, pal) },
-      { width: 198, ...levelBlock(items, pal, 198) },
+      { width: 198, ...levelBlock(items.filter(i => !i.bonus), pal, 198) },
     ],
     columnGap: 8,
   })
@@ -1201,9 +1201,10 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
       email: s.email,
       pct: s.percent_so_far,
     })),
-    items: (items ?? []).filter(i => !i.is_bonus).map(i => ({
+    items: (items ?? []).map(i => ({
       name: i.name,
       weight: i.max_points,
+      bonus: i.is_bonus,
       graded: i.graded_count,
       mean: i.class_average_points !== null && i.max_points ? (100 * i.class_average_points) / i.max_points : null,
       // the item-total correlation the course already computes for the item page, not a new measure
