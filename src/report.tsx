@@ -68,6 +68,8 @@ function writeSaved(course: number, term: string, v: Saved) {
 // ---------- numbers ----------
 export const one = (v: number) => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1) }
 export const pctTxt = (v: number | null | undefined) => v === null || v === undefined ? '-' : one(v) + '%'
+// Points are printed to two places and no further: 69.22, 20, 98.
+const pts2 = (v: number) => String(Math.round(v * 100) / 100)
 // evaluation means come on the form's own scale: 1-5 on the university form, 0-100 on a percentage export
 // evaluation figures keep two decimals: on a 1-5 form 4.02 and 4.28 must not both print as 4
 const two2 = (v: number) => v.toFixed(2)
@@ -958,12 +960,6 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
   const [items, setItems] = useState<Assessment[] | null>(null)
   const [instructor, setInstructor] = useState('')
   const [saved, setSaved] = useState<Saved>({ manual: {} })
-  const [editing, setEditing] = useState<FigureKey | null>(null)
-  const [draft, setDraft] = useState('')
-  const [msg, setMsg] = useState('')
-  const editBox = useRef<HTMLDivElement | null>(null)
-  const editFrom = useRef<HTMLElement | null>(null)
-
   useEffect(() => {
     api.teacherCourses().then(l => {
       const c = l.find(x => x.id === id)
@@ -981,14 +977,10 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
   }, [id])
 
   useEffect(() => { if (term) setSaved(readSaved(id, term)) }, [id, term])
-
   const f = useMemo(() => figuresOf(o), [o])
   const ov = o
   const store = (next: Saved) => { setSaved(next); writeSaved(id, term, next) }
   const value = (k: FigureKey): number | null => saved.manual[k] ?? (k === 'mean' ? f.mean : k === 'pass' ? f.pass : k === 'attendance' ? f.attendance : f.lectures)
-  const exportOf = (k: FigureKey): number | null => k === 'mean' ? f.mean : k === 'pass' ? f.pass : k === 'attendance' ? f.attendance : f.lectures
-  const manualCount = (Object.keys(saved.manual) as FigureKey[]).filter(k => saved.manual[k] !== null && saved.manual[k] !== undefined).length
-
   const mean = value('mean'), pass = value('pass'), attendance = value('attendance'), lectures = value('lectures')
   const summary = [
     f.students + ' students',
@@ -996,37 +988,24 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
     'pass rate ' + pctTxt(pass),
   ].join(', ') + (attendance !== null && lectures !== null ? '. Attendance ' + one(attendance) + '% over ' + lectures + ' lectures.' : attendance !== null ? '. Attendance ' + one(attendance) + '%.' : '.')
 
-  const startEdit = (k: FigureKey) => { editFrom.current = document.activeElement as HTMLElement | null; setEditing(k); const v = value(k); setDraft(v === null ? '' : String(v)); setMsg('') }
-  // The dialog holds the keyboard while it is open: Escape closes it, Tab turns inside it instead of
-  // walking off into the page behind it, and the card that opened it takes the focus back when it goes.
-  const closeEdit = () => { setEditing(null); setMsg(''); requestAnimationFrame(() => editFrom.current?.focus()) }
-  useEffect(() => {
-    if (!editing) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEdit(); return }
-      if (e.key !== 'Tab') return
-      const box = editBox.current
-      if (!box) return
-      const f = Array.from(box.querySelectorAll<HTMLElement>('button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])')).filter(el => !el.hasAttribute('disabled') && el.offsetParent !== null)
-      if (!f.length) return
-      const first = f[0], last = f[f.length - 1]
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', onKey, true)
-    return () => document.removeEventListener('keydown', onKey, true)
-  }, [editing])
-  const commit = () => {
-    if (!editing) return
-    const raw = draft.trim()
-    if (raw === '') { const next = { ...saved, manual: { ...saved.manual } }; delete next.manual[editing]; store(next); closeEdit(); return }
-    const n = Number(raw.replace(',', '.'))
-    if (!isFinite(n) || n < 0) { setMsg('Enter a number.'); return }
-    if ((editing === 'mean' || editing === 'pass' || editing === 'attendance') && n > 100) { setMsg('A percentage is between 0 and 100.'); return }
-    store({ ...saved, manual: { ...saved.manual, [editing]: n } })
-    closeEdit()
-  }
-  const resetToExport = (k: FigureKey) => { const next = { ...saved, manual: { ...saved.manual } }; delete next.manual[k]; store(next); closeEdit() }
+  // The six figures the course page leads with, worked out from the course as it stands: the class
+  // size and the number of items come from the course itself, the three grade figures from the
+  // students' own percentages, and every "of N pts" line from what the graded items add up to.
+  const courseItems = (items ?? []).filter(i => !i.is_bonus)
+  const gradedMax = courseItems.filter(i => i.graded_count > 0).reduce((t, i) => t + i.max_points, 0)
+  const pcts = f.pcts
+  const lowest = pcts.length ? Math.min(...pcts) : null
+  const highest = pcts.length ? Math.max(...pcts) : null
+  const atPass = pcts.filter(v => v >= 50).length
+  const ptsOf = (v: number | null) => v === null || gradedMax <= 0 ? 'No grades yet' : pts2(v * gradedMax / 100) + ' of ' + pts2(gradedMax) + ' pts'
+  const keyFigures = [
+    { title: 'Class size', value: String(f.students), note: 'students enrolled' },
+    { title: 'Assessments', value: String(courseItems.length), note: 'items in this course' },
+    { title: 'Average', value: pctTxt(mean), note: ptsOf(mean) },
+    { title: 'Lowest', value: pctTxt(lowest), note: ptsOf(lowest) },
+    { title: 'Highest', value: pctTxt(highest), note: ptsOf(highest) },
+    { title: 'Pass rate', value: pctTxt(pass), note: pcts.length ? atPass + ' of ' + pcts.length + ' at 50%+' : 'No grades yet' },
+  ]
 
   const row = (): ReportRow => ({
     code: course?.code ?? '', name: course?.name ?? '', term, instructor,
@@ -1048,15 +1027,12 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
   })
   const [pdfBusy, setPdfBusy] = useState(false)
   const [pdfLink, setPdfLink] = useState<SavedPdf | null>(null)
+  const [msg, setMsg] = useState('')
   const getPdf = async () => {
     setPdfBusy(true); setMsg('')
     try { setPdfLink(await download([row()], 'Course report ' + (course?.code ?? '') + ' ' + (term || 'no term') + '.pdf')) }
     catch (e) { setMsg((e as Error).message); setPdfLink(null) } finally { setPdfBusy(false) }
   }
-
-  const label: Record<FigureKey, string> = { mean: 'Average', pass: 'Pass rate', attendance: 'Attendance', lectures: 'Lectures held' }
-  const unit = (k: FigureKey) => k === 'lectures' ? '' : '%'
-  const editingTitle = editing ? label[editing] : ''
 
   return <main className="wide rpt">
     <button className="link" onClick={onBack}>← {course ? course.code : 'Course'}</button>
@@ -1075,6 +1051,7 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
         {pdfBusy ? 'Preparing...' : 'Download PDF'}
       </button>
     </div>
+    {msg && <p className="err" role="alert">{msg}</p>}
     {pdfLink && <p className="rptdl muted">The PDF is ready ({pdfLink.kb} KB). If your phone did not save it, <a href={pdfLink.url} download={pdfLink.name} target="_blank" rel="noopener">open the PDF</a> and save it from there.</p>}
 
     <section className="panel rptsum">
@@ -1083,29 +1060,14 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
     </section>
 
     <section className="panel">
-      <div className="rpth"><h3>Key figures</h3><span className="muted">{manualCount} of 4 manual</span></div>
-      <div className="figgrid">
-        {(['mean', 'attendance', 'pass', 'lectures'] as FigureKey[]).map(k => <FigureCard key={k} label={label[k]} value={value(k)} unit={unit(k)}
-          manual={saved.manual[k] !== null && saved.manual[k] !== undefined} exportValue={exportOf(k)} onEdit={() => startEdit(k)} />)}
+      <div className="rpth"><h3>Key figures</h3></div>
+      <div className="figgrid six">
+        {keyFigures.map(k => <div className="rptfig static" key={k.title}>
+          <span className="rptfig-h">{k.title}</span>
+          <b>{k.value}</b>
+          <small>{k.note}</small>
+        </div>)}
       </div>
-      {editing && <div className="figedit" role="dialog" aria-modal="true" aria-label={'Edit ' + editingTitle} ref={editBox}>
-        <div className="figedit-h"><b>{editingTitle}</b>{saved.manual[editing] !== null && saved.manual[editing] !== undefined && <i className="rptchip">Manual</i>}
-          <button className="figedit-x" aria-label="Close" onClick={closeEdit}>×</button></div>
-        <div className="figedit-row">
-          <input inputMode="decimal" aria-label={editingTitle} value={draft} onChange={e => { setDraft(e.target.value); setMsg('') }} autoFocus />
-          {editing !== 'lectures' && <span className="figedit-u">%</span>}
-          <button className="small" onClick={commit}>Save</button>
-          <button className="small ghost" onClick={closeEdit}>Cancel</button>
-        </div>
-        <p className="muted figedit-note">
-          {exportOf(editing) === null
-            ? 'The export has no figure for this. What you type is what the report and the PDF print.'
-            : 'The export gives ' + one(exportOf(editing) as number) + (unit(editing) || '') + '. Your figure replaces it everywhere the report prints it, the PDF included.'}
-        </p>
-        {exportOf(editing) !== null && saved.manual[editing] !== null && saved.manual[editing] !== undefined &&
-          <button className="figedit-reset" onClick={() => resetToExport(editing)}>Use export value ({one(exportOf(editing) as number)}{unit(editing)})</button>}
-        {msg && <p className="err" role="alert">{msg}</p>}
-      </div>}
     </section>
 
     <section className="panel">
@@ -1127,7 +1089,7 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
                 ]}
                 center={String(ov.students.filter(s => s.bucket !== 'no scores').length)}
               />
-              <ul className="dlegend">
+              <ul className="dlegend glegend">
                 {[
                   ['Q4 (top)', 'above Q3', 'var(--rq1)', ov.q3],
                   ['Q3', 'Q2 to Q3', 'var(--rq3)', ov.median],
@@ -1246,6 +1208,7 @@ export function TermReports({ onBack }: { onBack: () => void }) {
       </select>
       <button className="primary rptpdf" disabled={busy || !inTerm.length} onClick={() => void get()}>{busy ? 'Preparing...' : 'Download all (PDF)'}</button>
     </div>
+    {msg && <p className="err" role="alert">{msg}</p>}
     {pdfLink && <p className="rptdl muted">The PDF is ready ({pdfLink.kb} KB). If your phone did not save it, <a href={pdfLink.url} download={pdfLink.name} target="_blank" rel="noopener">open the PDF</a> and save it from there.</p>}
     {courses === null ? <p className="muted">Loading...</p> : inTerm.length === 0 ? <p className="muted">No courses in this term.</p> :
       <section className="panel"><table className="rpttable">

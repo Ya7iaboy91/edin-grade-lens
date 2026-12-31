@@ -519,6 +519,24 @@ main.rpt{max-width:860px;margin:0 auto}
 .rpth h2,.rpth h3{margin:0}
 .rptsum p{margin:0;font-size:15px}
 .figgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+/* The six figures the course page leads with sit in one row on a wide screen, three across on a
+   tablet and two on a phone: the same card, a narrower grid. */
+.figgrid.six{grid-template-columns:repeat(6,minmax(0,1fr))}
+.figgrid.six .rptfig{cursor:default}
+@media (max-width:1100px){.figgrid.six{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:620px){.figgrid.six{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Grade distribution: the letters and the quartiles are two halves of one row, and the spread runs
+   the full width under them. Each half keeps its own panel and its own legend, so nothing overlaps:
+   the columns are equal, the gap is fixed, and a legend wraps instead of spilling into its neighbour. */
+.rptpiegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
+.rptpiegrid>*{min-width:0;width:100%}
+/* the two pies are twins: same box, same padding, same radius, same row rhythm, and the shorter
+   one centres its ring so the pair reads as one row instead of two different-sized cards */
+.rptpiegrid .gcard{display:flex;flex-direction:column;padding:18px;border-radius:14px}
+.rptpiegrid .gcard .ringrow{flex:1;flex-wrap:wrap;align-items:center}
+.rptpiegrid .gcard .glegend li{white-space:normal;min-height:25px}
+.rptpiegrid .gcard .glegend li b{margin-left:auto!important;text-align:right}
+@media (max-width:900px){.rptpiegrid{grid-template-columns:1fr}}
 .rptfig{text-align:left;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
 .rptfig:hover{border-color:var(--or)}
 .rptfig.is-manual{background:var(--card);border-color:var(--or)}
