@@ -790,7 +790,7 @@ function gradeDistributionSideBySide(r: ReportRow, pal: Palette) {
 function LevelChart({ items }: { items: { name: string; mean: number | null }[] }) {
   const pts = items.filter((i): i is { name: string; mean: number } => i.mean !== null)
   if (pts.length < 2) return <p className="muted">Not enough graded items to plot.</p>
-  const W = 380, H = 250, padL = 36, padR = 12, padT = 22, padB = 96
+  const W = 380, H = 210, padL = 36, padR = 12, padT = 18, padB = 70
   const iw = W - padL - padR, ih = H - padT - padB
   const px = (i: number) => padL + (iw * i) / (pts.length - 1)
   const py = (v: number) => padT + ih * (1 - Math.max(0, Math.min(100, v)) / 100)
@@ -866,7 +866,7 @@ const pieBlock = (title: string, svg: string, legend: unknown[], pal: Palette) =
 function levelChartSvg(items: ReportItem[], pal: Palette, w: number, h: number) {
   const pts = items.filter(i => i.mean !== null)
   if (pts.length < 2) return ''
-  const padL = 30, padR = 12, padT = 22, padB = 58
+  const padL = 30, padR = 12, padT = 18, padB = 40
   const iw = w - padL - padR, ih = h - padT - padB
   const px = (i: number) => padL + (iw * i) / (pts.length - 1)
   const py = (v: number) => padT + ih * (1 - Math.max(0, Math.min(100, v)) / 100)
@@ -891,7 +891,7 @@ const levelBlock = (items: ReportItem[], pal: Palette, w: number) => ({
   stack: [
     { text: 'LEVEL ACROSS ASSESSMENTS', fontSize: 6.6, bold: true, color: pal.mute, characterSpacing: 0.5, margin: [0, 0, 0, 1] as [number, number, number, number] },
     { text: 'Class average (%) on each graded assessment.', fontSize: 5.8, color: pal.mute, margin: [0, 0, 0, 1] as [number, number, number, number] },
-    { svg: levelChartSvg(items, pal, w, 96), fit: [w, 96] as [number, number] },
+    { svg: levelChartSvg(items, pal, w, 100), fit: [w, 100] as [number, number] },
   ],
 })
 
