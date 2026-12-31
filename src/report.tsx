@@ -806,22 +806,27 @@ function donutSvg(total: number, slices: { n: number; color: string }[], pal: Pa
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 140 140">${segments}<text x="70" y="76" text-anchor="middle" font-family="Cairo, Arial" font-size="28" font-weight="700" fill="${pal.ink}">${total}</text></svg>`
 }
 
+// The legend hugs its donut and the number follows the name, the way the screen draws it, instead
+// of being pushed out to the edge of the sheet.
 const legendRow = (color: string, name: string, value: string, pal: Palette) => ({
   columns: [
     { width: 7, canvas: [{ type: 'rect', x: 0, y: 1.6, w: 7, h: 7, color }] },
-    { width: '*', text: name, fontSize: 7.4, color: pal.ink },
-    { width: 44, text: value, fontSize: 7.4, color: pal.ink, alignment: 'right' as const },
+    { width: '*', text: name, fontSize: 7.2, color: pal.ink },
+    { width: 'auto', text: value, fontSize: 7.2, color: pal.ink, margin: [7, 0, 0, 0] as [number, number, number, number] },
   ],
-  margin: [0, 1.4, 0, 1.4] as [number, number, number, number],
+  columnGap: 3,
+  margin: [0, 1.2, 0, 1.2] as [number, number, number, number],
 })
 
 const pieBlock = (title: string, svg: string, legend: unknown[], pal: Palette) => ({
   stack: [
     { text: title.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute, characterSpacing: 0.5, margin: [0, 0, 0, 3] as [number, number, number, number] },
     { columns: [
-      { width: 76, svg, fit: [76, 76] as [number, number] },
-      { width: '*', stack: legend },
-    ], columnGap: 8 },
+      { width: '*', text: '' },
+      { width: 66, svg, fit: [66, 66] as [number, number] },
+      { width: 'auto', stack: legend },
+      { width: '*', text: '' },
+    ], columnGap: 4 },
   ],
 })
 
@@ -915,8 +920,8 @@ function pageOf(r: ReportRow, pal: Palette): unknown[] {
   out.push(SECT('Grade distribution', pal))
   out.push({
     columns: [
-      { width: '*', ...pieBlock('Students by letter', donutSvg(letterTotal, letterCounts.map((n2, i) => ({ n: n2, color: letterColors[i] })), pal, 76), letterLegend, pal) },
-      { width: '*', ...pieBlock('Students by quartile', donutSvg(qTotal, qCounts.map((n2, i) => ({ n: n2, color: qColors[i] })), pal, 76), qLegend, pal) },
+      { width: '*', ...pieBlock('Students by letter', donutSvg(letterTotal, letterCounts.map((n2, i) => ({ n: n2, color: letterColors[i] })), pal, 66), letterLegend, pal) },
+      { width: '*', ...pieBlock('Students by quartile', donutSvg(qTotal, qCounts.map((n2, i) => ({ n: n2, color: qColors[i] })), pal, 66), qLegend, pal) },
     ],
     columnGap: 18,
   })
@@ -925,7 +930,7 @@ function pageOf(r: ReportRow, pal: Palette): unknown[] {
   out.push(SECT('How the class is spread', pal))
   const counts = BAND_ROWS.map(([, lo, hi]) => r.pcts.filter(v => v >= lo && v < hi).length)
   const max = Math.max(1, ...counts)
-  const TRACK = 358.35
+  const TRACK = 379
   BAND_ROWS.forEach(([label], i) => {
     out.push({
       columns: [
@@ -934,8 +939,10 @@ function pageOf(r: ReportRow, pal: Palette): unknown[] {
           { type: 'rect', x: 0, y: 2, w: TRACK, h: 6, color: pal.track },
           ...(counts[i] > 0 ? [{ type: 'rect', x: 0, y: 2, w: Math.max(1.2, (TRACK * counts[i]) / max), h: 6, color: pal.accent }] : []),
         ] },
-        { width: '*', text: counts[i] + ' · ' + one(n ? (100 * counts[i]) / n : 0) + '%', fontSize: 8, color: pal.ink, alignment: 'right' as const },
+        { width: 24, text: String(counts[i]), fontSize: 8, color: pal.ink, alignment: 'right' as const },
+        { width: 40, text: one(n ? (100 * counts[i]) / n : 0) + '%', fontSize: 8, color: pal.ink, alignment: 'right' as const },
       ],
+      columnGap: 6,
       margin: [0, 1.1, 0, 1.1] as [number, number, number, number],
     })
   })
