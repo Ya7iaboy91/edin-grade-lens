@@ -2058,19 +2058,27 @@ function AllStudents({ o, items, views, onView, course }: { o: Overview; items: 
 
 const ordn = (n: number) => { const t = n % 100, u = n % 10; return n + (t >= 11 && t <= 13 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th') }
 function HeroCard({ v, mp }: { v: CourseView; mp: number | null }) {
-  const T = Math.max(v.course.max_total, v.graded_max, 0.0001), got = Math.max(0, v.points), gm = Math.min(Math.max(v.graded_max, got), T)
-  const lost = Math.max(0, gm - got), rem = Math.max(0, T - gm), R = 56, C = 2 * Math.PI * R
-  const e = Math.min(C, C * got / T), l = Math.min(C - e, C * lost / T), pct = Math.round(100 * got / T)
+  const T = Math.max(v.course.max_total, v.graded_max, 0.0001)
+  // One source for the ring, the big number and the letter: the same percentage the course uses
+  // everywhere else - the adjusted final grade when the file carries one, otherwise the percent of
+  // the graded work. The ring is drawn from that percentage, and the three figures under it are the
+  // points that percentage stands for, so nothing in the card can disagree with the number.
+  const pct = v.percent_so_far === null ? 0 : Math.max(0, Math.min(100, v.percent_so_far))
+  const got = pct * T / 100
+  const gm = Math.min(Math.max(v.graded_max, 0), T)
+  const lost = Math.max(0, Math.min(gm - got, T - got))
+  const rem = Math.max(0, T - got - lost), R = 56, C = 2 * Math.PI * R
+  const e = Math.min(C, C * got / T), l = Math.min(C - e, C * lost / T)
   const line = mp === null ? 'No grades in this course yet.' : `You're ${ordn(v.rank)} of ${v.class_size} in this course.`
   return <div className="stat hero">
     <small>Your standing</small>
     <div className="heroring-wrap">
-      <svg className="heroring" viewBox="0 0 140 140" role="img" aria-label={`${pct} percent of the course total earned`} style={{ '--C': C } as React.CSSProperties}>
+      <svg className="heroring" viewBox="0 0 140 140" role="img" aria-label={`${pct1(pct)} the grade so far in this course`} style={{ '--C': C } as React.CSSProperties}>
         <circle cx="70" cy="70" r={R} className="hr-track" />
         {l > 0 && <circle cx="70" cy="70" r={R} className="hr-lost" strokeDasharray={`${l} ${C - l}`} strokeDashoffset={-e} />}
         {e > 0 && <circle cx="70" cy="70" r={R} className="hr-got" strokeDasharray={`${e} ${C - e}`} />}
       </svg>
-      <div className="heronum"><b>{pct1(pct)}</b></div>
+      <div className="heronum"><b>{pct1(Math.round(pct))}</b></div>
     </div>
     <div className="herobody">
       <h4 className="heroline">{mp === null ? line : <>You're <b className="ranknum">{v.rank}<span className="affix">{ordn(v.rank).slice(String(v.rank).length)}</span></b> of {v.class_size} in this course.</>}</h4>
