@@ -920,15 +920,6 @@ function pageOf(r: ReportRow, pal: Palette): unknown[] {
     rule(pal, 1.1, 8, 2),
   ]
 
-  // the summary is one line: how many students, the average, and the pass rate
-  out.push(SECT('Summary', pal), {
-    text: [
-      r.students + (r.students === 1 ? ' student' : ' students') + ' on this course',
-      'average ' + pctTxt(r.mean),
-      'pass rate ' + pctTxt(r.pass),
-    ].join('  ·  ') + '.',
-    fontSize: 8, color: pal.ink, lineHeight: 1.15,
-  })
 
   // the six figures the screen leads with, printed the same way
   const items = r.items ?? []
