@@ -107,6 +107,18 @@ check('a plain two-column sheet still reads', () => {
   eq(p.max_total, 30, 'max_total')
 })
 
+check('adjusted numerator and denominator replace the final course percentage', () => {
+  const p = parseCourseFile('Adjusted.csv', 'Name,Email,Quiz (10),Adjusted Numerator,Adjusted Denominator\nAda Lovelace,ada@example.edu,8,90,100\nAlan Turing,turing@example.edu,6,,\n')
+  eq(p.students[0].adj, { num: 90, den: 100 }, 'adjusted student')
+  eq(p.students[1].adj, { num: null, den: null }, 'missing adjusted values fall back')
+})
+
+check('a single final adjusted grade is read as course points or percent', () => {
+  const p = parseCourseFile('Adjusted.csv', 'Name,Email,Quiz (10),Final Adjusted Grade\nAda Lovelace,ada@example.edu,8,9\nAlan Turing,turing@example.edu,6,75%\n')
+  eq(p.students[0].adj, { num: 9, den: 10 }, 'adjusted points')
+  eq(p.students[1].adj, { num: 75, den: 100 }, 'adjusted percent')
+})
+
 check('a score above the maximum is refused, and an ID is named as the likely cause', () => {
   const row = lines[1].split(',')
   row[5] = '900000001'          // a student ID dropped into the Participation column

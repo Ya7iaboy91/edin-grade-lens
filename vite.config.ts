@@ -15,4 +15,10 @@ function vercelAnalytics() {
   }
 }
 
-export default defineConfig({ plugins: [react(), localWriter(), vercelAnalytics()] })
+export default defineConfig({
+  plugins: [react(), localWriter(), vercelAnalytics()],
+  server: {
+    host: '0.0.0.0',
+    allowedHosts: true,
+  },
+})

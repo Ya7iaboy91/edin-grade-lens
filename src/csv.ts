@@ -261,6 +261,8 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
   // drops them - but they are the grade the doctor corrected, so they are read per student.
   const cAdjNum = head.findIndex(h => { const n = norm(h); return n.includes('adjusted') && n.includes('numerator') })
   const cAdjDen = head.findIndex(h => { const n = norm(h); return n.includes('adjusted') && n.includes('denominator') })
+  const cAdjSingle = cAdjNum >= 0 || cAdjDen >= 0 ? -1
+    : head.findIndex(h => { const n = norm(h); return n.includes('adjusted') && (n.includes('grade') || n.includes('percent')) })
   // the group column: "Group", "Section", or the Brightspace name "Project Groups"
   const cGroup = colOf('group', 'projectgroups', 'groupname', 'section')
 
@@ -298,6 +300,7 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
       const h = head[i]
       if (!h) continue
       if (isMeta(h)) continue
+      if (i === cAdjNum || i === cAdjDen || i === cAdjSingle) continue
       if (isIgnored(h)) continue
       let name = '', max: number | null = null, category: string | null = null
       let catWeight: number | null = null, itemWeight: number | null = null
@@ -362,6 +365,7 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
       const h = head[i]
       if (!h) fail(`${file}: column ${i + 1} has no header`)
       if (isMeta(h)) continue
+      if (i === cAdjNum || i === cAdjDen || i === cAdjSingle) continue
       const m = PLAIN_MAX.exec(h)
       const name = (m ? m[1] : h).trim()
       if (isIgnored(name) || isIgnored(h)) continue
@@ -416,6 +420,7 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
   // students and scores
   const students: ParsedStudent[] = []
   const seenEmail = new Map<string, number>()
+  const adjustedDenominator = items.filter(i => !i.is_bonus).reduce((t, i) => t + i.max_points, 0)
   rows.slice(firstDataRow).forEach(({ cells, line }) => {
     if (cells[0] === undefined) return
     if (weightRow && cells === weightRow.cells) return
@@ -442,8 +447,15 @@ export function parseCourseFile(file: string, rawText: string): ParsedCourse {
       }
       scores[it.name] = v
     }
-    const adjNum = cAdjNum >= 0 ? Number((cells[cAdjNum] || '').trim().replace('%', '')) : NaN
-    const adjDen = cAdjDen >= 0 ? Number((cells[cAdjDen] || '').trim().replace('%', '')) : NaN
+    const adjNumRaw = cAdjNum >= 0 ? (cells[cAdjNum] || '').trim().replace('%', '') : ''
+    const adjDenRaw = cAdjDen >= 0 ? (cells[cAdjDen] || '').trim().replace('%', '') : ''
+    let adjNum = adjNumRaw === '' ? NaN : Number(adjNumRaw)
+    let adjDen = adjDenRaw === '' ? NaN : Number(adjDenRaw)
+    if (cAdjNum < 0 && cAdjDen < 0 && cAdjSingle >= 0) {
+      const raw = (cells[cAdjSingle] || '').trim()
+      adjNum = raw === '' ? NaN : Number(raw.replace('%', ''))
+      adjDen = raw.includes('%') ? 100 : adjustedDenominator
+    }
     students.push({
       email, full_name: id.name, group: id.group, scores,
       adj: { num: Number.isFinite(adjNum) ? adjNum : null, den: Number.isFinite(adjDen) ? adjDen : null },

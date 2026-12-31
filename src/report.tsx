@@ -15,8 +15,8 @@ import { sortTerms } from './terms'
 import { fakeApi } from './fake'
 import { realApi } from './supa'
 import type { Assessment, CourseRow, Overview, TeacherRow } from './types'
-import { HistChart } from './charts'
-import { BANDS } from './whatif'
+import { BANDS, GradeDonut } from './whatif'
+import { SegQuart } from './charts'
 
 const api = (SAMPLE_MODE ? fakeApi : realApi) as typeof realApi
 
@@ -277,6 +277,7 @@ export type ReportRow = {
   lectures: number | null
   manual: FigureKey[]
   pcts: number[]
+  gradeStudents?: { name: string; email: string; pct: number | null }[]
   // null when the caller does not know the assessments (term reports), which drops the block
   items: ReportItem[] | null
   survey: Survey | null
@@ -435,6 +436,155 @@ function distributionTable(r: ReportRow, pal: Palette, labelSize = 8.6) {
   }
 }
 
+const LETTER_ROWS = [
+  ['A+', 91], ['A', 85], ['A-', 80], ['B+', 77], ['B', 74], ['B-', 70],
+  ['C+', 67], ['C', 64], ['C-', 60], ['D+', 57], ['D', 54], ['D-', 50], ['F', 0],
+] as const
+
+function letterOf(pct: number): string {
+  const rounded = Math.round(pct)
+  return LETTER_ROWS.find(([, min]) => rounded >= min)?.[0] ?? 'F'
+}
+
+function studentsByLetterTable(r: ReportRow, pal: Palette) {
+  const students = r.gradeStudents ?? []
+  const head = ['Grade', 'Count'].map((t, i) => ({
+    text: t.toUpperCase(), fontSize: 6.6, bold: true, color: pal.mute,
+    alignment: i === 0 ? 'left' as const : 'right' as const, characterSpacing: 0.5,
+  }))
+  const rows = LETTER_ROWS.flatMap(([letter]) => {
+    const members = students
+      .filter(s => s.pct !== null && letterOf(s.pct) === letter)
+      .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email))
+    return members.length ? [[
+      { text: letter, fontSize: 8.6, bold: true, color: pal.ink },
+      { text: String(members.length), fontSize: 8.6, alignment: 'right' as const, color: pal.ink },
+    ]] : []
+  })
+  return {
+    table: { headerRows: 1, widths: [46, '*'], body: [head, ...rows] },
+    layout: {
+      hLineWidth: (i: number) => i === 0 ? 0 : (i === 1 ? 0.6 : 0.3),
+      vLineWidth: () => 0, hLineColor: (i: number) => i === 1 ? pal.accent : pal.line,
+      paddingTop: () => 1.2, paddingBottom: () => 1.2, paddingLeft: () => 0, paddingRight: () => 0,
+    },
+  }
+}
+
+function gradeLetterDonut(r: ReportRow, pal: Palette) {
+  const letters = LETTER_ROWS.map(([letter]) => letter)
+  const counts = LETTER_ROWS.map(([letter]) =>
+    (r.gradeStudents ?? []).filter(s => s.pct !== null && letterOf(s.pct) === letter).length)
+  const total = counts.reduce((a, n) => a + n, 0)
+  const colors = ['#4d6a1f', '#5f7e2a', '#7d9a3a', '#a3b94c', '#cbc450', '#e0bd55',
+    '#e8a94a', '#e39a52', '#d9803a', '#c9602f', '#b84a3a', '#a8345a', '#6e1530']
+  const N = 20
+  const raw = counts.map(count => total > 0 ? count * N / total : 0)
+  const cnt = raw.map(Math.floor)
+  let left = N - cnt.reduce((a, n) => a + n, 0)
+  raw.map((n, i) => ({ i, f: n - Math.floor(n) })).sort((a, b) => b.f - a.f).forEach(x => {
+    if (left > 0 && counts[x.i] > 0) { cnt[x.i]++; left-- }
+  })
+  const own: number[] = []
+  cnt.forEach((n, i) => { for (let k = 0; k < n; k++) own.push(i) })
+  const point = (r: number, a: number) => `${(70 + r * Math.cos(a)).toFixed(2)} ${(70 + r * Math.sin(a)).toFixed(2)}`
+  const arc = (r0: number, r1: number, a0: number, a1: number) =>
+    `M${point(r1, a0)} A${r1} ${r1} 0 0 1 ${point(r1, a1)} L${point(r0, a1)} A${r0} ${r0} 0 0 0 ${point(r0, a0)} Z`
+  const segments = Array.from({ length: N }, (_, i) => {
+    const a0 = i / N * 2 * Math.PI - Math.PI / 2
+    const a1 = (i + 1) / N * 2 * Math.PI - Math.PI / 2 - 0.06
+    const letterIndex = own[i]
+    if (letterIndex === undefined) {
+      return `<path d="${arc(55, 68, a0, a1)}" fill="${pal.track}"/><path d="${arc(46, 54, a0, a1)}" fill="${pal.track}"/>`
+    }
+    return `<path d="${arc(55, 68, a0, a1)}" fill="${colors[letterIndex]}"/><path d="${arc(46, 54, a0, a1)}" fill="${colors[letterIndex]}"/>`
+  }).join('')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140">${segments}<text x="70" y="76" text-anchor="middle" font-family="Cairo, Arial" font-size="28" font-weight="700" fill="${pal.ink}">${total}</text></svg>`
+  const legend = letters.flatMap((letter, i) => counts[i] > 0 ? [{
+    columns: [
+      { width: 8, canvas: [{ type: 'rect', x: 0, y: 2, w: 8, h: 8, color: colors[i] }] },
+      { width: 34, text: letter, fontSize: 8.2, bold: true, color: pal.ink },
+      { width: '*', text: `${counts[i]} (${one(total ? 100 * counts[i] / total : 0)}%)`, fontSize: 8.2, color: pal.ink, alignment: 'right' as const },
+    ],
+    margin: [0, 1.5, 0, 1.5] as [number, number, number, number],
+  }] : [])
+  return {
+    columns: [
+      { width: 150, svg, fit: [150, 150] as [number, number] },
+      { width: '*', stack: legend },
+    ],
+  }
+}
+
+function gradeDistributionMatch(r: ReportRow, pal: Palette) {
+  const counts = BAND_ROWS.map(([, lo, hi]) => r.pcts.filter(v => v >= lo && v < hi).length)
+  const max = Math.max(1, ...counts)
+  const bars = BAND_ROWS.map(([label], i) => ({
+    columns: [
+      { width: 58, text: label, fontSize: 8.2, color: pal.ink },
+      { width: '*', canvas: [
+        { type: 'rect', x: 0, y: 2, w: 420, h: 5.5, color: pal.track },
+        ...(counts[i] > 0 ? [{ type: 'rect', x: 0, y: 2, w: Math.max(1.2, 420 * counts[i] / max), h: 5.5, color: pal.accent }] : []),
+      ] },
+      { width: 58, text: counts[i] + ' · ' + one(r.pcts.length ? 100 * counts[i] / r.pcts.length : 0) + '%', fontSize: 8.2, color: pal.ink, alignment: 'right' as const },
+    ],
+    margin: [0, 0, 0, 0] as [number, number, number, number],
+  }))
+  const q = quart(r.pcts)
+  const quartileNames = ['Q4 (top)', 'Q3', 'Q2', 'Q1 (bottom)']
+  const quartileCounts = [
+    r.pcts.filter(v => q !== null && v >= q.q3).length,
+    r.pcts.filter(v => q !== null && v >= q.med && v < q.q3).length,
+    r.pcts.filter(v => q !== null && v >= q.q1 && v < q.med).length,
+    r.pcts.filter(v => q !== null && v < q.q1).length,
+  ]
+  const quartileTotal = quartileCounts.reduce((a, n) => a + n, 0)
+  const quartileColors = ['#7d9a3a', '#e0bd55', '#e39a52', '#a8345a']
+  const qRaw = quartileCounts.map(n => quartileTotal > 0 ? n * 20 / quartileTotal : 0)
+  const qCnt = qRaw.map(Math.floor)
+  let qLeft = 20 - qCnt.reduce((a, n) => a + n, 0)
+  qRaw.map((n, i) => ({ i, f: n - Math.floor(n) })).sort((a, b) => b.f - a.f).forEach(x => {
+    if (qLeft > 0 && quartileCounts[x.i] > 0) { qCnt[x.i]++; qLeft-- }
+  })
+  const qOwn: number[] = []
+  qCnt.forEach((n, i) => { for (let k = 0; k < n; k++) qOwn.push(i) })
+  const qPoint = (r: number, a: number) => `${(70 + r * Math.cos(a)).toFixed(2)} ${(70 + r * Math.sin(a)).toFixed(2)}`
+  const qArc = (r0: number, r1: number, a0: number, a1: number) =>
+    `M${qPoint(r1, a0)} A${r1} ${r1} 0 0 1 ${qPoint(r1, a1)} L${qPoint(r0, a1)} A${r0} ${r0} 0 0 0 ${qPoint(r0, a0)} Z`
+  const qSegments = Array.from({ length: 20 }, (_, i) => {
+    const a0 = i / 20 * 2 * Math.PI - Math.PI / 2
+    const a1 = (i + 1) / 20 * 2 * Math.PI - Math.PI / 2 - 0.06
+    const idx = qOwn[i]
+    if (idx === undefined) return `<path d="${qArc(55, 68, a0, a1)}" fill="${pal.track}"/><path d="${qArc(46, 54, a0, a1)}" fill="${pal.track}"/>`
+    return `<path d="${qArc(55, 68, a0, a1)}" fill="${quartileColors[idx]}"/><path d="${qArc(46, 54, a0, a1)}" fill="${quartileColors[idx]}"/>`
+  }).join('')
+  const qSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140">${qSegments}<text x="70" y="76" text-anchor="middle" font-family="Cairo, Arial" font-size="28" font-weight="700" fill="${pal.ink}">${quartileTotal}</text></svg>`
+  const qLegend = quartileNames.flatMap((name, i) => quartileCounts[i] > 0 ? [{
+    columns: [
+      { width: 8, canvas: [{ type: 'rect', x: 0, y: 2, w: 8, h: 8, color: quartileColors[i] }] },
+      { width: 58, text: name, fontSize: 8.2, bold: true, color: pal.ink },
+      { width: '*', text: `${quartileCounts[i]} (${one(quartileTotal ? 100 * quartileCounts[i] / quartileTotal : 0)}%)`, fontSize: 8.2, color: pal.ink, alignment: 'right' as const },
+    ],
+    margin: [0, 1.5, 0, 1.5] as [number, number, number, number],
+  }] : [])
+  return {
+    stack: [
+      {
+        columns: [
+          { width: '*', stack: [SECT('Students by letter', pal), gradeLetterDonut(r, pal)] },
+          { width: '*', stack: [
+            SECT('Students by quartile', pal),
+            { columns: [{ width: 150, svg: qSvg, fit: [150, 150] as [number, number] }, { width: '*', stack: qLegend }] },
+          ] },
+        ],
+        columnGap: 12,
+      },
+      SECT('How the class is spread', pal),
+      ...bars,
+    ]
+  }
+}
+
 function itemsTable(r: ReportRow, pal: Palette) {
   const items = r.items ?? []
   const head = ['Item', 'Weight', 'Submitted', 'Rate', 'Average'].map((t, i) => ({
@@ -590,6 +740,38 @@ function contentAndSurvey(r: ReportRow, pal: Palette) {
   return { table: { widths: ['*', SURVEY_W], body: [[left, right]] }, layout: 'noBorders' }
 }
 
+function horizontalHistogram(pcts: number[], pal: Palette) {
+  const counts = BAND_ROWS.map(([, lo, hi]) => pcts.filter(v => v >= lo && v < hi).length)
+  const max = Math.max(1, ...counts)
+  return {
+    stack: [
+      ...BAND_ROWS.map(([label], i) => ({
+        columns: [
+          { width: 40, text: label, fontSize: 7.1, color: pal.ink },
+          { width: 130, canvas: [
+            { type: 'rect', x: 0, y: 2, w: 130, h: 5.5, color: pal.track },
+            ...(counts[i] > 0 ? [{ type: 'rect', x: 0, y: 2, w: Math.max(2, 130 * counts[i] / max), h: 5.5, color: pal.accent }] : []),
+          ] },
+        ],
+        margin: [0, 1.2, 0, 1.2] as [number, number, number, number],
+      })),
+    ]
+  }
+}
+
+function gradeDistributionSideBySide(r: ReportRow, pal: Palette) {
+  return {
+    columns: [
+      { width: 170, stack: [horizontalHistogram(r.pcts, pal)] },
+      { width: 104, stack: [
+        { text: 'STUDENTS BY GRADE', fontSize: 6.6, bold: true, color: pal.mute, characterSpacing: 0.5, margin: [0, 0, 0, 4] as [number, number, number, number] },
+        studentsByLetterTable(r, pal),
+      ] },
+    ],
+    columnGap: 28,
+  }
+}
+
 // One A4 page in the approved design: masthead, summary prose, key figures, distribution,
 // assessments, engagement, then the evaluation numbers last. Numbers only, and the evaluation
 // file's question list and comments never reach the page.
@@ -637,7 +819,10 @@ function pageOf(r: ReportRow, pal: Palette): unknown[] {
 
   out.push(SECT('Key figures', pal), keyFigures(r, pal))
 
-  out.push(SECT('Grade distribution', pal), distributionTable(r, pal))
+  out.push(SECT('Grade distribution', pal))
+  if (r.gradeStudents?.length) {
+    out.push(gradeDistributionMatch(r, pal))
+  }
 
   if (r.items) out.push(SECT('Assessments and submission', pal), itemsTable(r, pal))
 
@@ -798,6 +983,7 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
   useEffect(() => { if (term) setSaved(readSaved(id, term)) }, [id, term])
 
   const f = useMemo(() => figuresOf(o), [o])
+  const ov = o
   const store = (next: Saved) => { setSaved(next); writeSaved(id, term, next) }
   const value = (k: FigureKey): number | null => saved.manual[k] ?? (k === 'mean' ? f.mean : k === 'pass' ? f.pass : k === 'attendance' ? f.attendance : f.lectures)
   const exportOf = (k: FigureKey): number | null => k === 'mean' ? f.mean : k === 'pass' ? f.pass : k === 'attendance' ? f.attendance : f.lectures
@@ -847,6 +1033,11 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
     students: f.students, graded: f.graded, mean, pass, attendance, lectures,
     manual: (Object.keys(saved.manual) as FigureKey[]).filter(k => saved.manual[k] !== null && saved.manual[k] !== undefined),
     pcts: f.pcts,
+    gradeStudents: (o?.students ?? []).map(s => ({
+      name: s.name,
+      email: s.email,
+      pct: s.percent_so_far,
+    })),
     items: (items ?? []).filter(i => !i.is_bonus).map(i => ({
       name: i.name,
       weight: i.max_points,
@@ -920,8 +1111,45 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
     <section className="panel">
       <div className="rpth"><h3>Grade distribution</h3><span className="muted">Percent so far</span></div>
       {f.graded === 0 ? <p className="muted">No grades in this course yet.</p> : <>
-        <HistChart pct={(o?.students ?? []).map(s => s.percent_so_far).filter((v): v is number => v !== null)} mine={null} xLabel="Percent so far" title="" tall />
-        {f.quart && <div className="rptq"><span>Q1 <b>{one(f.quart.q1)}</b></span><span>Median <b>{one(f.quart.med)}</b></span><span>Q3 <b>{one(f.quart.q3)}</b></span></div>}
+        <div className="rptpiegrid">
+          <GradeDonut scores={(ov?.students ?? []).map(s => s.percent_so_far).filter((v): v is number => v !== null)} mine={null} />
+          {ov && (
+          <section className="panel gcard">
+            <h3>Students by quartile</h3>
+            <div className="ringrow">
+              <SegQuart
+                label="Share of students in each quartile group"
+                parts={[
+                  { v: ov.students.filter(s => s.bucket === 'above Q3').length, c: 'var(--rq1)', d: 'var(--rq2)', name: 'Q4 (top)' },
+                  { v: ov.students.filter(s => s.bucket === 'Q2 to Q3').length, c: 'var(--rq3)', d: 'var(--rq4)', name: 'Q3' },
+                  { v: ov.students.filter(s => s.bucket === 'Q1 to Q2').length, c: 'var(--rq5)', d: 'var(--rq6)', name: 'Q2' },
+                  { v: ov.students.filter(s => s.bucket === 'below Q1').length, c: 'var(--rq7)', d: 'var(--rq8)', name: 'Q1 (bottom)' },
+                ]}
+                center={String(ov.students.filter(s => s.bucket !== 'no scores').length)}
+              />
+              <ul className="dlegend">
+                {[
+                  ['Q4 (top)', 'above Q3', 'var(--rq1)', ov.q3],
+                  ['Q3', 'Q2 to Q3', 'var(--rq3)', ov.median],
+                  ['Q2', 'Q1 to Q2', 'var(--rq5)', ov.q1],
+                  ['Q1 (bottom)', 'below Q1', 'var(--rq7)', null],
+                ].map(([name, bucket, color, cut]) => {
+                  const n = ov.students.filter(s => s.bucket === bucket).length
+                  return <li key={String(bucket)}><i style={{ background: String(color) }} />{String(name)}<b>{cut === null ? String(n) : `${one(Number(cut))}% (${n} stu)`}</b></li>
+                })}
+              </ul>
+            </div>
+          </section>
+          )}
+        </div>
+        <section className="panel rptHistogramBlock">
+          <div className="rpth"><h3>How the class is spread</h3><span className="muted">Percent so far</span></div>
+        <ul className="subs">{BAND_ROWS.map(([label, lo, hi]) => {
+          const n = (o?.students ?? []).filter(s => s.percent_so_far !== null && s.percent_so_far >= lo && s.percent_so_far < hi).length
+          const share = f.students ? (100 * n) / f.students : 0
+          return <li key={label}><span className="subs-n">{label}</span><span className="subs-t"><i style={{ width: share + '%' }} /></span><em>{n} · {one(share)}%</em></li>
+        })}</ul>
+        </section>
       </>}
     </section>
 

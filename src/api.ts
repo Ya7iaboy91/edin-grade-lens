@@ -41,7 +41,7 @@ const scoreOf = new Map<string, number>()
 
 // Every index is rebuilt from `data`, so adding or removing a course is one assignment away.
 function reindex() {
-  byId.clear(); itemsOf.clear(); enrolled.clear(); groupOf.clear(); scoreOf.clear()
+  byId.clear(); itemsOf.clear(); enrolled.clear(); groupOf.clear(); adjOf.clear(); scoreOf.clear()
   for (const s of data.students) byId.set(s.id, s)
   for (const a of data.assessments) { const l = itemsOf.get(a.course_id) ?? []; l.push(a); itemsOf.set(a.course_id, l) }
   for (const l of itemsOf.values()) l.sort((a, b) => a.sort_order - b.sort_order)
@@ -120,6 +120,11 @@ function droppedFor(course: Course, items: Item[], studentId: string): Set<numbe
 
 type Standing = { student_id: string; points: number; graded_max: number; pct: number | null; rank: number }
 
+function adjustedPercent(adj: { num: number | null; den: number | null } | undefined): number | null {
+  if (!adj || adj.num === null || adj.den === null || adj.den <= 0 || adj.num < 0) return null
+  return round(Math.max(0, Math.min(100, 100 * adj.num / adj.den)))
+}
+
 function standing(courseId: number): Standing[] {
   const course = data.courses.find(c => c.id === courseId)
   if (!course) return []
@@ -158,11 +163,11 @@ function standing(courseId: number): Standing[] {
     let pct: number | null
     if (course.weighted) pct = wgradedAll > 0 ? round(Math.min(100, 100 * wsumAll / wgradedAll)) : null
     else pct = fullMax > 0 ? round(Math.min(100, pts / fullMax * 100)) : null
-    // A file that carries an adjusted final grade decides the student's grade; the item maths above
-    // still runs, so the item and category figures never move.
-    const adj = adjOf.get(courseId + ':' + student_id)
-    const adjusted = !!adj && adj.den !== null && adj.den > 0 && adj.num !== null
-    if (adj && adjusted) pct = round(Math.min(100, 100 * (adj.num as number) / (adj.den as number)))
+    // The adjusted final grade becomes the course-level percentage for every class/letter/rank
+    // analysis. The item and category figures above remain the raw values from their assessments.
+    const adjPct = adjustedPercent(adjOf.get(courseId + ':' + student_id))
+    const adjusted = adjPct !== null
+    if (adjPct !== null) pct = adjPct
     let points = course.cap_total ? Math.min(pts, course.max_total) : pts
     // the points printed beside a percentage follow that percentage, so "20 of 100" never sits next to 19.5
     if (adjusted && pct !== null && fullMax > 0) points = pct * fullMax / 100
