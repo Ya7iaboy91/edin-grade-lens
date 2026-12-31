@@ -252,6 +252,40 @@ function Top({ onHome, extra, actions }: { onHome: () => void; extra?: React.Rea
     </div>}{picker && <ThemePicker theme={theme} onPick={pickTheme} onClose={() => setPicker(false)} />}</span></span></header><div id="cfhost" className="cfhost" /></>}
 
 
+// The on-screen keyboard is not part of the page: it covers the bottom of it. The visual viewport is
+// what is left, so the difference between it and the window is how much the keyboard took, published as
+// --kb for the stylesheet to keep a popover above it. A field that opens the keyboard is scrolled back
+// into view once the keyboard has taken its space, because the browser's own attempt happens first.
+function useKeyboardInset() {
+  useEffect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null
+    if (!vv) return
+    const root = document.documentElement
+    const apply = () => {
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+      root.style.setProperty('--kb', kb + 'px')
+    }
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null
+      if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return
+      window.setTimeout(() => {
+        apply()
+        try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }) } catch { el.scrollIntoView() }
+      }, 300)
+    }
+    apply()
+    vv.addEventListener('resize', apply)
+    vv.addEventListener('scroll', apply)
+    document.addEventListener('focusin', onFocus)
+    return () => {
+      vv.removeEventListener('resize', apply)
+      vv.removeEventListener('scroll', apply)
+      document.removeEventListener('focusin', onFocus)
+      root.style.removeProperty('--kb')
+    }
+  }, [])
+}
+
 function AppInner() {
   const [sc, setSc] = useState<Screen>(() => parseHash(location.hash))
   const home = () => setSc({ s: 'picker', role: 'teacher' })
@@ -262,6 +296,7 @@ function AppInner() {
     const onData = () => { coursesCache = null; overallCache = null; statsCache.clear(); ptsCache.clear(); setVer(v => v + 1) }
     addEventListener('sd-data', onData); return () => removeEventListener('sd-data', onData)
   }, [])
+  useKeyboardInset()
   const ready = useRef(false); const fromHash = useRef(false); const prev = useRef<Screen | null>({ s: 'picker', role: 'teacher' }); const first = useRef(true)
   // The address bar is the only router: no session to wait for, so the app opens on the course list.
   useEffect(() => {

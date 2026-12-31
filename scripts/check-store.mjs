@@ -98,4 +98,23 @@ await check('syncing a course keeps its place in the list and the address it was
   ok((await again.exportCourse(1)).text.includes('Renamed01'), 'the sync did not land')
 })
 
+// The store's shape changed when the revision went on it. Expand and contract: the new code reads the
+// old shape, and the first write turns it into the new one without losing a file. A reader that only
+// knew the old shape still finds what it expects inside it until it is taught otherwise.
+await check('a store from the version before the revision is upgraded in place on the next write', async () => {
+  const legacy = memoryStorage({ 'sd-course-files-v1': JSON.stringify([{ name: 'OLD1-Fall2026.csv', text }, { name: 'OLD2-Fall2026.csv', text }]) })
+  globalThis.localStorage = legacy
+  const t = await loadApi('tab-migrate', { fresh: false })
+  eq((await t.teacherCourses()).length, 2, 'the old store loads')
+  await t.addCourses([{ name: 'NEW-Fall2026.csv', text }])
+  const raw = JSON.parse(globalThis.localStorage.getItem('sd-course-files-v1'))
+  ok(!Array.isArray(raw), 'the store kept the old shape after a write')
+  eq(raw.files.length, 3, 'files after the upgrade')
+  ok(raw.rev > 0, 'the upgraded store carries a revision')
+  eq(raw.files.map(f => f.name), ['OLD1-Fall2026.csv', 'OLD2-Fall2026.csv', 'NEW-Fall2026.csv'], 'the order after the upgrade')
+  const again = await loadApi('tab-migrate-2', { fresh: false })
+  eq((await again.teacherCourses()).length, 3, 'the upgraded store loads')
+  globalThis.localStorage = shared
+})
+
 done('the browser store')
