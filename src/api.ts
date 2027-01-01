@@ -118,7 +118,7 @@ function droppedFor(course: Course, items: Item[], studentId: string): Set<numbe
   return out
 }
 
-type Standing = { student_id: string; points: number; graded_max: number; pct: number | null; rank: number }
+type Standing = { student_id: string; points: number; graded_max: number; pct: number | null; rank: number; adjusted: boolean }
 
 function adjustedPercent(adj: { num: number | null; den: number | null } | undefined): number | null {
   if (!adj || adj.num === null || adj.den === null || adj.den <= 0 || adj.num < 0) return null
@@ -171,7 +171,7 @@ function standing(courseId: number): Standing[] {
     let points = course.cap_total ? Math.min(pts, course.max_total) : pts
     // the points printed beside a percentage follow that percentage, so "20 of 100" never sits next to 19.5
     if (adjusted && pct !== null && fullMax > 0) points = pct * fullMax / 100
-    return { student_id, points: round(points, 2), graded_max: round(fullMax, 2), pct, rank: 0 }
+    return { student_id, points: round(points, 2), graded_max: round(fullMax, 2), pct, rank: 0, adjusted }
   })
   // rank(): ties share a rank, students with no score go last
   for (const r of rows) r.rank = 1 + rows.filter(o => o.pct !== null && (r.pct === null || o.pct > r.pct)).length
@@ -202,7 +202,7 @@ function courseView(courseId: number, studentId: string): CourseView {
   })
   return {
     course: { id: course.id, name: shownName(course), code: shownCode(course), term: course.term, instructor: course.instructor, max_total: course.max_total, credit_hours: course.credit_hours },
-    points: me.points, graded_max: me.graded_max, percent_so_far: me.pct, rank: me.rank, class_size: st.length,
+    points: me.points, graded_max: me.graded_max, percent_so_far: me.pct, rank: me.rank, class_size: st.length, adjusted: me.adjusted,
     grade: gradeOf(me.pct),
     class_average_percent: avg, class_average_rank_position: avgPos,
     assessments,
