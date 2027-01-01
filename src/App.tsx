@@ -8,6 +8,7 @@ import { useTabSwipe } from './tabswipe'
 import { createPortal, flushSync } from 'react-dom'
 import { reduced } from './motion'
 import { mountGenerator, type GenStatus } from './genhost'
+import { countVisit } from './genanalytics'
 import { WhatIf, HowItWorks, GradeDonut } from './whatif'
 import { AppraisalTool } from './appraisalview'
 import { SEASONS, parseTerm, termYears, type Season } from './terms'
@@ -884,6 +885,8 @@ function GenHost() {
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
+    // Opening the generator is a page view, and the first one in a browser session is also a visit.
+    countVisit()
     try {
       const h = mountGenerator(el, setGenState)
       genHandle = h

@@ -1797,7 +1797,6 @@ async function generate() {
   // cannot compile, and that has to reach the person instead of a cheerful message.
   setMsg('Building the PDF...', '');
   try {
-    if (window.COGAnalytics) COGAnalytics.track('generate_pdf');
     const printer = (await __lib()).createPdf(docDef);
     const buffer = await new Promise((resolve, reject) => {
       try {
@@ -1816,6 +1815,8 @@ async function generate() {
     a.remove();
     setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ } }, 10000);
     setMsg('Compiled successfully in your browser. ' + Math.round(buffer.byteLength / 1024) + ' KB, saved to your downloads.', 'ok');
+    // Counted once, and only here: a file that failed to compile is not a generated outline.
+    if (window.COGAnalytics) COGAnalytics.track('generate_pdf');
   } catch (e) {
     setMsg('The PDF could not be built: ' + ((e && e.message) ? e.message : String(e)), 'err');
   }
