@@ -10,11 +10,15 @@ export const letterOf = (p: number) => (BANDS.find(b => Math.round(p) >= b[0]) ?
 
 // What-if for ONE course, from that course's own data only: the student's points so far, the items nobody has been graded on yet, and the grading scale.
 export function WhatIf({ v }: { v: CourseView }) {
-  const T = v.course.max_total
+  // The course-level arithmetic reads the same figure the course reads everywhere else: the adjusted
+  // final grade when the file carries one (percent_so_far holds that percentage then), otherwise the
+  // points earned on the items. The items themselves are read as they are, so what is left is the raw
+  // maximum of the items nobody has been graded on yet.
+  const T = v.adjusted ? Math.max(v.course.max_total, v.graded_max, 0.0001) : v.course.max_total
   const reg = v.assessments.filter(a => !a.is_bonus)
   const remaining = reg.filter(a => a.my_points === null && a.graded_count === 0)
   const remMax = remaining.reduce((t, a) => t + a.max_points, 0)
-  const earned = v.points
+  const earned = v.adjusted && v.percent_so_far !== null ? v.percent_so_far * T / 100 : v.points
   const [target, setTarget] = useState<number>(() => { const p = (earned / T) * 100; const up = [...BANDS].reverse().find(b => b[0] > Math.round(p)); return up ? up[0] : 91 })
   const [x, setX] = useState(70)
   // Optional GPA step. The student's own GPA and credits stay on this device (localStorage), never sent anywhere.

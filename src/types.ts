@@ -3,6 +3,9 @@ export type Assessment = { id: number; name: string; category: string; max_point
 export type CourseView = {
   course: { id: number; name: string; code: string; term: string; instructor: string; max_total: number; credit_hours?: number | null }
   points: number; graded_max: number; percent_so_far: number | null; rank: number; class_size: number
+  // true when the file carries an adjusted final grade, so percent_so_far is that grade and not the
+  // percent of the graded items; the course-level arithmetic follows the percentage either way
+  adjusted: boolean
   grade: { letter: string; gp: number; descriptor: string } | null
   class_average_percent: number | null; class_average_rank_position: number | null
   assessments: Assessment[]
