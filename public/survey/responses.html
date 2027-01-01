@@ -79,8 +79,8 @@
 
 <script>
 (function(){
-  var SUPABASE_URL = "https://egsagalwjmhiijuulamg.supabase.co";
-  var SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVnc2FnYWx3am1oaWlqdXVsYW1nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNDY4MTksImV4cCI6MjExMTcyMjgxOX0.QX9O9nr1VKukSjYVzD6Ah8qH2LGx2PbhBJMQ9hlJw_8";
+  var SUPABASE_URL = "https://xgktphcotoyipradgblx.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_IpdsvbzwfsmlJlbbX7SUUA_QvDWav80";
   var token = '';
   var rows = [];
 
@@ -103,19 +103,6 @@
     var d = new Date(v);
     if (isNaN(d)) return String(v);
     return d.toLocaleString(undefined,{year:'numeric',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-  }
-  // The visit counter. The browser keeps a random id for itself; nothing about the person is sent.
-  function visitor(){
-    try {
-      var k = 'sd-visitor', v = localStorage.getItem(k);
-      if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem(k, v); }
-      return v;
-    } catch (e) { return ''; }
-  }
-  function ping(){
-    try {
-      fetch('/api/visit', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ path: '/survey/responses', visitor: visitor() }) }).catch(function(){});
-    } catch (e) {}
   }
   function loadStats(pw){
     return fetch(SUPABASE_URL + '/rest/v1/rpc/page_view_stats', {
@@ -231,7 +218,6 @@
     load(token).then(function(data){ rows = data || []; render(); });
   });
   document.getElementById('csv').addEventListener('click', download);
-  ping();
 })();
 </script>
 </body>
