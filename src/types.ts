@@ -11,7 +11,7 @@ export type CourseView = {
   assessments: Assessment[]
 }
 export type Bucket = 'below Q1' | 'Q1 to Q2' | 'Q2 to Q3' | 'above Q3' | 'no scores'
-export type TeacherRow = { student_id: string; name: string; email: string; group: string | null; points: number; percent_so_far: number | null; rank: number; bucket: Bucket }
+export type TeacherRow = { student_id: string; name: string; email: string; group: string | null; points: number; percent_so_far: number | null; rank: number; bucket: Bucket; adjusted?: boolean }
 export type Overview = { q1: number; median: number; q3: number; students: TeacherRow[] }
 export type ItemRank = { assessment_id: number; rank: number; n: number; mean: number; scores: number[] }
 export type CourseScores = { rank: number; n: number; mean: number; scores: number[] }

@@ -279,6 +279,9 @@ export type ReportRow = {
   lectures: number | null
   manual: FigureKey[]
   pcts: number[]
+  // true when any student in the course carries an adjusted final grade, so the legend can say what
+  // "percent so far" means on this page
+  adjusted?: boolean
   gradeStudents?: { name: string; email: string; pct: number | null }[]
   // null when the caller does not know the assessments (term reports), which drops the block
   items: ReportItem[] | null
@@ -1196,6 +1199,7 @@ export function CourseReport({ id, onBack }: { id: number; onBack: () => void })
     students: f.students, graded: f.graded, mean, pass, attendance, lectures,
     manual: (Object.keys(saved.manual) as FigureKey[]).filter(k => saved.manual[k] !== null && saved.manual[k] !== undefined),
     pcts: f.pcts,
+    adjusted: (o?.students ?? []).some(s => s.adjusted === true),
     gradeStudents: (o?.students ?? []).map(s => ({
       name: s.name,
       email: s.email,
@@ -1430,7 +1434,7 @@ export function TermReports({ onBack }: { onBack: () => void }) {
 // ---------- the semester report ----------
 // One page for the whole term: the same design language as the course report, with the figures
 // pooled across every course in the term and the change against the term before it.
-export type SemCourse = { id: number; code: string; name: string; students: number; mean: number | null; pass: number | null; evalMean: number | null; row: ReportRow }
+export type SemCourse = { id: number; code: string; name: string; students: number; mean: number | null; pass: number | null; evalMean: number | null; adjusted: boolean; row: ReportRow }
 export type SemData = { term: string; courses: SemCourse[]; pcts: number[]; students: number; mean: number | null; pass: number | null; evalMean: number | null }
 
 export async function semesterData(term: string, all: CourseRow[]): Promise<SemData> {
@@ -1453,6 +1457,7 @@ export async function semesterData(term: string, all: CourseRow[]): Promise<SemD
       attendance: saved.manual.attendance ?? null, lectures: saved.manual.lectures ?? null,
       manual: (Object.keys(saved.manual) as FigureKey[]).filter(k => saved.manual[k] !== null && saved.manual[k] !== undefined),
       pcts: f.pcts,
+      adjusted: (ovs[i]?.students ?? []).some(s => s.adjusted === true),
       items: assessments.map(a => ({
         name: a.name,
         weight: a.max_points,
@@ -1461,7 +1466,7 @@ export async function semesterData(term: string, all: CourseRow[]): Promise<SemD
       })),
       survey: sv ?? null,
     }
-    return { id: c.id, code: c.code, name: c.name, students: f.students, mean: f.mean, pass: f.pass, evalMean: sv?.overall ?? null, row }
+    return { id: c.id, code: c.code, name: c.name, students: f.students, mean: f.mean, pass: f.pass, evalMean: sv?.overall ?? null, adjusted: (ovs[i]?.students ?? []).some(s => s.adjusted === true), row }
   })
   const pcts = ovs.flatMap(o => (o?.students ?? []).map(x => x.percent_so_far).filter((v): v is number => v !== null))
   const evals = courses.map(c => c.evalMean).filter((v): v is number => v !== null)
@@ -1499,6 +1504,15 @@ function arrowCell(change: number | null, suffix: string, pal: Palette) {
     ],
   }
 }
+
+// What "percent so far" means under the figures. A file with no adjusted column reads the grade over
+// the weight graded to date; a course whose final grade has been adjusted reads the adjusted grade.
+// One sentence for both cases, and the same one in the PDF and in the Word report.
+export const percentLegend = (adjusted: boolean, oneCourse = false): string => adjusted
+  ? (oneCourse
+    ? 'This course\'s final grade has been adjusted, so percent so far is the adjusted grade.'
+    : 'Where a course\'s final grade has been adjusted, percent so far is the adjusted grade; elsewhere it is the grade over the weight graded to date.')
+  : 'Percent so far is the grade over the weight graded to date.'
 
 function semesterPage(d: SemData, prev: SemData | null, pal: Palette): unknown[] {
   const prepared = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })
@@ -1593,7 +1607,7 @@ function semesterPage(d: SemData, prev: SemData | null, pal: Palette): unknown[]
   if (closing.length) out.push(rule(pal, 0.5, 9, 4), { text: closing.join(' '), fontSize: 8.2, color: pal.ink })
 
   out.push({
-    text: 'Pass is 50% or above. Percent so far is the grade over the weight graded to date. The evaluation column is the overall rating from each course\'s uploaded evaluation file.',
+    text: 'Pass is 50% or above. ' + percentLegend(d.courses.some(c => c.adjusted)) + ' The evaluation column is the overall rating from each course\'s uploaded evaluation file.',
     fontSize: 6.8, color: pal.mute, margin: [0, 8, 0, 0] as [number, number, number, number],
   })
   return out

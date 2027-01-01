@@ -221,7 +221,7 @@ function overview(courseId: number): Overview {
       return {
         student_id: s.student_id, name: stu?.full_name ?? '', email: stu?.email ?? '',
         group: groupOf.get(courseId + ':' + s.student_id) ?? null,
-        points: s.points, percent_so_far: s.pct, rank: s.rank, bucket: bucket(s.pct),
+        points: s.points, percent_so_far: s.pct, rank: s.rank, bucket: bucket(s.pct), adjusted: s.adjusted,
       }
     })
     .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))

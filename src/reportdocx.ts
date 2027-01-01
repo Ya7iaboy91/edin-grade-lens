@@ -2,7 +2,7 @@
 // pasted in as a picture. It follows the PDF the dashboard prints: the same masthead, the same
 // section labels, the same figures, the same tables and the same accent colour, laid out for the
 // form's own page (Letter, one inch margins, 9360 twips of text width).
-import { BAND_ROWS, delta, evalTxt, one, pctTxt, quart, sentence, type Palette, type ReportRow, type SemData } from './report'
+import { BAND_ROWS, delta, evalTxt, one, pctTxt, percentLegend, quart, sentence, type Palette, type ReportRow, type SemData } from './report'
 
 const FONT = 'Times New Roman'
 const TEXT_W = 9360
@@ -171,7 +171,7 @@ export function semesterReportBlock(d: SemData, prev: SemData | null, pal: Palet
     out.push(para(run(closing.join(' '), { size: 8.2, color: pal.ink }), { after: 2 }))
   }
 
-  out.push(para(run('Pass is 50% or above. Percent so far is the grade over the weight graded to date. The evaluation column is the overall rating from each course\'s uploaded evaluation file.', { size: 6.8, color: pal.mute }), { before: 8, after: 0 }))
+  out.push(para(run('Pass is 50% or above. ' + percentLegend(d.courses.some(c => c.adjusted)) + ' The evaluation column is the overall rating from each course\'s uploaded evaluation file.', { size: 6.8, color: pal.mute }), { before: 8, after: 0 }))
 
   return out.join('')
 }
@@ -300,6 +300,6 @@ export function courseReportBlock(r: ReportRow, pal: Palette): string {
     }
   }
 
-  out.push(para(run('Pass is 50% or above. Percent so far is the grade over the weight graded to date. † Entered by the instructor; every other figure is computed from the export when the report is generated.', { size: 6.8, color: pal.mute }), { before: 8, after: 0 }))
+  out.push(para(run('Pass is 50% or above. ' + percentLegend(r.adjusted === true, true) + ' † Entered by the instructor; every other figure is computed from the export when the report is generated.', { size: 6.8, color: pal.mute }), { before: 8, after: 0 }))
   return out.join('')
 }
